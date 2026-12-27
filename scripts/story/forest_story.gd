@@ -1,0 +1,1378 @@
+class_name ForestStory
+extends Node
+
+
+
+
+const LINES_PATH: = "res://data/forest_story.json"
+const SOLO_REPAIR: = 18.0
+const REPAIR_RANGE: = 4.2
+const PART_RANGE: = 1.7
+const CAMP: = Vector3(-250, 0, -70)
+const TOWER: = Vector3(-378, 0, -24)
+const REPAIR_AT: = Vector3(-362, 0, -22)
+const PARTS: Array[Vector3] = [
+	Vector3(-300, 0, -96), Vector3(-332, 0, -48), Vector3(-276, 0, -28), 
+	Vector3(-352, 0, -110), Vector3(-220, 0, -58), 
+]
+
+
+var game: Node
+var lines: Dictionary = {}
+var jones: Player
+var fade: ColorRect
+var card: PanelContainer
+var speaker_label: Label
+var line_label: Label
+var choice_box: GridContainer
+var tutorial_card: PanelContainer
+var tutorial_label: Label
+var tutorial_next: Button
+var tutorial_origin: Vector3 = Vector3.INF
+var bar_wrap: Control
+var bar: ProgressBar
+var bar_label: Label
+var lights: Array[OmniLight3D] = []
+var part_nodes: Array[Node3D] = []
+var _hp: = -1.0
+var _hold: = false
+var _cut_t: = 0.0
+var _dialogue_kind: = ""
+
+
+static func attach(game: Node) -> void :
+	if game == null or game.get("run") == null or game.run.is_empty():
+		return
+	if game.get_node_or_null("ForestStory") != null:
+		var existing = game.get_node("ForestStory")
+		existing.announced = -1
+		existing.route_refresh = 0
+		existing.cooldown = 0
+		existing.actor.visible = false
+		existing.beacon.visible = int(ensure(game.run).chapter) >= 6
+		existing.card.visible = false
+		existing.choice_box.visible = false
+		existing.hazards.clear()
+		existing._cut_t = 0
+		existing._dialogue_kind = ""
+		existing.fade.visible=false
+		game.remove_meta("forest_lock")
+		game.remove_meta("forest_cam")
+		if StoryState.has_watch(game.run): existing._begin_after_opening()
+		return
+	ensure(game.run)
+	if str(ensure(game.run).step) == "done":
+		return
+	var node: = ForestStory.new()
+	node.name = "ForestStory"
+	node.game = game
+	game.add_child(node)
+
+
+static func begin_after_opening(game: Node) -> void :
+	var node: = _node(game)
+	if node == null:
+		return
+	node._begin_after_opening()
+
+
+static func objective(game: Node) -> String:
+	if game == null or game.get("run") == null or game.run.is_empty():
+		return ""
+	var st: Dictionary = ensure(game.run)
+	if st.step in ["campaign","complete"]: return ""
+	var lines: = _read_lines()
+	match str(st.step):
+		"generator":
+			return str(lines.get("generator", "Start the generator"))
+		"radio":
+			return "%s %d/5" % [str(lines.get("parts", "Radio parts")), int(st.parts)]
+		"repair":
+			return str(lines.get("repair_prompt", "Hold to repair the tower"))
+		"signal":
+			return str(lines.get("signal", "Follow the signal"))
+		_:
+			return ""
+
+
+static func prompt(game: Node) -> String:
+	var node: = _node(game)
+	if node == null:
+		return ""
+	return node._prompt()
+
+
+static func interact(game: Node) -> bool:
+	var node: = _node(game)
+	if node == null:
+		return false
+	return node._interact()
+
+
+static func ensure(run: Dictionary) -> Dictionary:
+	var raw: Variant = run.get("forest_story", null)
+	var st: Dictionary = raw if typeof(raw) == TYPE_DICTIONARY else {}
+	var fresh: = raw == null
+	if fresh and (int(run.get("day", 1)) > 1 or bool(run.get("look_chosen", false)) or StoryState.has_watch(run)):
+		st["step"] = "campaign"
+	st["step"] = str(st.get("step", "pending"))
+	st.chapter = clampi(int(st.get("chapter",0)),0,10)
+	st.count = maxi(0,int(st.get("count",0)))
+	if st.step in ["generator","radio","repair","signal","done"]:
+		st.chapter = {"generator":5,"radio":7,"repair":9,"signal":10,"done":0}[st.step]
+		st.count = 0
+		st.step = "campaign"
+	if st.step == "complete" or (st.chapter == 10 and st.step != "cutscene"):
+		st.step = "complete"
+		st.chapter = 10
+	if st.chapter >= 5:
+		st.lusth_rescued = true
+		st.food_truck_known = true
+	if st.chapter >= 6:
+		st.generator_unlocked = true
+	if st.chapter >= 7:
+		st.radio_heard = true
+		st.radio_unlocked = true
+	if st.chapter >= 8:
+		st.school_known = true
+	if st.chapter >= 4:
+		st.jones_departed = true
+	if st.step == "campaign":
+		st.count = mini(st.count, GOALS[st.chapter]-1)
+		if st.chapter == 9:
+			st.wave_kills = clampi(int(st.get("wave_kills",0)),0,3+st.count)
+	st["pistol"] = bool(st.get("pistol", false))
+	st["fists"] = bool(st.get("fists", false))
+	st["parts"] = clampi(int(st.get("parts", 0)), 0, 5)
+	var got: Array = []
+	var prev: Variant = st.get("got", [])
+	for i in 5:
+		var on: = false
+		if typeof(prev) == TYPE_ARRAY and i < prev.size():
+			on = bool(prev[i])
+		got.append(on)
+	st["got"] = got
+	st["repair"] = clampf(float(st.get("repair", 0.0)), 0.0, 1.0)
+	st.tutorial_stage = clampi(int(st.get("tutorial_stage", 0)), 0, 7)
+	run["forest_story"] = st
+	return st
+
+
+static func self_check() -> bool:
+	var lines: = _read_lines()
+	if lines.is_empty() or not lines.has("choices") or lines.has("wake"):
+		return false
+	var run: = {"day": 1}
+	var st: = ensure(run)
+	if str(st.step) != "pending":
+		return false
+	st.step = "radio"
+	st.parts = 5
+	if objective_from(st, lines) != "Radio parts 5/5":
+		return false
+	var old: = {"day": 3, "look_chosen": true}
+	if str(ensure(old).step) != "campaign":
+		return false
+	return true
+
+
+static func objective_from(st: Dictionary, lines: Dictionary) -> String:
+	if str(st.step) != "radio":
+		return ""
+	return "%s %d/5" % [str(lines.get("parts", "Radio parts")), int(st.parts)]
+
+
+static func _read_lines() -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(LINES_PATH))
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
+
+static func _node(game: Node) -> ForestStory:
+	if game == null:
+		return null
+	return game.get_node_or_null("ForestStory") as ForestStory
+
+
+func _ready() -> void :
+	lines = _read_lines()
+	ensure(game.run)
+	_build_ui()
+	_place_world()
+	_spawn_jones()
+	if jones:
+		jones.visible = false
+	var char_shot: = OS.get_environment("BJ_CHAR_SHOT")
+	if char_shot != "":
+		_char_shot(char_shot)
+		return
+	var frame: = OS.get_environment("BJ_FOREST_FRAME")
+	if frame != "":
+		if jones:
+			jones.visible = true
+		_present_frame(frame)
+	elif StoryState.has_watch(game.run):
+		_begin_after_opening()
+
+
+func _process(delta:float) -> void:
+	if game.mode != "play" or game.run.is_empty() or game.ui.loading_hold:
+		if basement and game.mode == "menu":
+			_leave_school()
+		if route_label:
+			route_label.visible = false
+		if tutorial_card:
+			tutorial_card.visible = false
+		announced = -1
+		return
+	var st := ensure(game.run)
+	_tutorial_tick(st)
+	if generator_model:
+		generator_model.visible = bool(st.get("generator_unlocked", false))
+	if jones:
+		jones.visible = not bool(st.get("jones_departed", false)) and st.chapter <= 3 and st.step != "complete"
+	if _dialogue_kind != "" or st.step != "campaign":
+		route_label.visible = false
+	if _dialogue_kind != "":
+		StoryDirector.of(game)._tracker.visible = false
+		return
+	if st.step == "campaign" and st.chapter == 3 and not bool(st.get("jones_departed", false)):
+		_mark_route(CAMP, "Agent Jones")
+		var tracker := StoryDirector.of(game)._tracker
+		tracker.text = "03/10  Supplies Secured\nReturn to camp • Speak to Agent Jones" + trail_hint
+		tracker.visible = game.profile.settings.get("show_objective",true)
+		return
+	if st.step == "complete":
+		beacon.visible = true
+		actor.visible=false
+		food_truck.visible = bool(st.get("food_truck_known", false))
+		lusth.visible = bool(st.get("lusth_rescued", false))
+		var final_tracker := StoryDirector.of(game)._tracker
+		var needs_school := not bool(game.run.get("school_passed", false))
+		final_tracker.visible = needs_school and game.profile.settings.get("show_objective", true)
+		if needs_school:
+			_mark_route(SCHOOL, "Abandoned school")
+			final_tracker.text = "Deep Forest secured\nFind the school • Inspect the flood valve" + trail_hint
+	if st.step == "campaign" and not game.run.get("downed",false):
+		_campaign(delta,st)
+	elif st.step == "cutscene":
+		_tick_cutscene(delta)
+
+func _begin_after_opening() -> void :
+	if jones:
+		var st: Dictionary = ensure(game.run)
+		jones.visible = not bool(st.get("jones_departed", false)) and st.chapter <= 3
+	var step: = str(ensure(game.run).step)
+	if step == "pending":
+		_set_step("talk")
+		_open_talk()
+	else:
+		_show_step(step)
+
+
+func _open_talk() -> void :
+	_look_at_camp()
+	game.set_meta("forest_lock", true)
+	# The opening conversation already covers the rescue. Resume directly into play.
+	_clear_choices()
+	choice_box.visible = false
+
+	call_deferred("_finish_talk")
+
+
+func _finish_talk() -> void :
+	if game == null or typeof(game.get("run")) != TYPE_DICTIONARY:
+		return
+	if str(ensure(game.run).step) != "talk":
+		return
+	await _release_to_play()
+
+
+
+
+func _release_to_play() -> void :
+	var t0: = Time.get_ticks_msec()
+	if fade:
+		fade.visible = true
+		fade.color = Color(0, 0, 0, 0)
+		var tw: = create_tween()
+		tw.tween_property(fade, "color:a", 1.0, 0.2)
+		await tw.finished
+	card.visible = false
+	_jones_quiet()
+	game.remove_meta("forest_cam")
+	if game.has_method("_frame_camera"):
+		game._frame_camera("play")
+	if game.get("camera") and game.get("cam_pos") != null:
+		game.camera.position = game.cam_pos
+		game.cam_look = game.cam_target
+		game.camera.look_at(game.cam_look)
+	if game.has_method("_warm_play_forest"):
+		await game._warm_play_forest()
+	for _i in 4:
+		await get_tree().process_frame
+	print("forest_story: release_to_play %d ms" % (Time.get_ticks_msec() - t0))
+	if fade:
+		var tw2: = create_tween()
+		tw2.tween_property(fade, "color:a", 0.0, 0.3)
+		await tw2.finished
+		fade.visible = false
+	game.remove_meta("forest_lock")
+	_set_step("campaign")
+	_save()
+
+
+func _show_step(step: String) -> void :
+	match step:
+		"talk":
+			_open_talk()
+		"campaign":
+			card.visible = false
+			_jones_quiet()
+			game.remove_meta("forest_lock")
+			game.remove_meta("forest_cam")
+		"cutscene":
+			_start_cutscene()
+		"done":
+			card.visible = false
+			_jones_quiet()
+
+
+const SCHOOL := Vector3(-322, 0, 22)
+var basement: Node3D
+var school_floor := 0
+
+func _school_room(level: int) -> void:
+	if basement:
+		basement.queue_free()
+	basement = Node3D.new()
+	basement.name = "SchoolBasement"
+	game.add_child(basement)
+	school_floor = level
+	var origin := SCHOOL - Vector3.UP * (12 + level * 4)
+	basement.position = origin
+	var source := "boiler" if level == 3 else "classroom"
+	var room := load("res://assets/env/models/tevy/" + source + ".glb") as PackedScene
+	if not room:
+		_leave_school()
+		return
+	basement.add_child(room.instantiate())
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, 2.4, 0)
+	lamp.omni_range = 10
+	lamp.light_energy = 1.1
+	lamp.light_color = Color("c3d6ed") if level == 3 else Color("ffd69a")
+	basement.add_child(lamp)
+	game.ui.visible = false
+	var eye: Vector3 = origin + [Vector3(-2.6, 2.5, 3.4), Vector3(3.1, 2.6, 2.8), Vector3(3.9, 2.5, 3.3)][level - 1]
+	var focus: Vector3 = origin + [Vector3(-1.5, 0.3, -2.6), Vector3(-2.4, 0.2, -1.4), Vector3(-2.5, 0.2, 0)][level - 1]
+	game.set_meta("forest_cam", [eye, focus])
+	game.camera.position = eye
+	game.cam_look = focus
+	game.camera.look_at(focus)
+	_open_dialogue("school")
+
+func _leave_school() -> void:
+	if basement:
+		basement.queue_free()
+		basement = null
+	game.remove_meta("forest_cam")
+	game.ui.visible = true
+	game._frame_camera("play")
+	game.camera.position = game.cam_pos
+	game.cam_look = game.cam_target
+	_close_dialogue()
+
+func _inspect_school() -> void:
+	var st := ensure(game.run)
+	st.school_searched = maxi(int(st.get("school_searched",0)), school_floor)
+	if school_floor == 3:
+		game.on_school_passed()
+		game._update_markers()
+	_save()
+	_show_dialogue_root()
+
+func _prompt() -> String:
+	var st := ensure(game.run)
+	if _dialogue_kind != "":
+		return ""
+	if st.get("school_known",false) and game.player.position.distance_to(SCHOOL) <= 6:
+		return "Enter abandoned school"
+	if st.step == "campaign" and st.chapter == 3 and not bool(st.get("jones_departed", false)) :
+		return "Speak to Agent Jones" if game.player.position.distance_to(CAMP) < 6.0 else ""
+	if bool(st.get("lusth_rescued", false)) and game.player.position.distance_to(FOOD_TRUCK + Vector3(2.5, 0, 2.0)) < 3.0:
+		return "Talk to Lusth"
+	if bool(st.get("food_truck_known", false)) and game.player.position.distance_to(FOOD_TRUCK) < 5.0:
+		return "Enter food truck gun shop"
+	if st.step == "campaign" and _near(st.chapter,st.count):
+		return _action(st.chapter,st.count)
+	return ""
+
+func _interact() -> bool:
+	if _dialogue_kind != "":
+		return true
+	if _prompt() == "Enter abandoned school":
+		_school_room(1)
+		return true
+	if _prompt() == "Speak to Agent Jones":
+		_open_dialogue("jones_departure")
+		return true
+	if _prompt() == "Talk to Lusth":
+		_open_dialogue("lusth_social")
+		return true
+	if _prompt() == "Enter food truck gun shop":
+		game._shop_return = {"pos": game.player.position, "rot": game.player.rotation}
+		game._enter_shop()
+		return true
+	var st := ensure(game.run)
+	if st.chapter == 3 and not st.get("jones_departed",false):
+		return false
+	return _search()
+
+func _start_cutscene() -> void :
+	_cut_t = 0.0
+	_set_step("cutscene")
+	game.set_meta("forest_lock", true)
+	var eye: = REPAIR_AT + Vector3(8, 3.2, 7)
+	game.set_meta("forest_cam", [eye, TOWER + Vector3(0, 5, 0)])
+	for lamp in lights:
+		lamp.light_energy = 0.2
+	speaker_label.text = "RADIO • LAST TRANSMISSION"
+	line_label.text = Case.CALL[0]
+	card.visible = true
+	game.audio.play("radio_static",TOWER,-6,0.0)
+	choice_box.visible = false
+
+
+func _tick_cutscene(delta: float) -> void :
+	_cut_t += delta
+	var on: = _cut_t < 4.2
+	var flicker: = 1.4 + sin(_cut_t * 28.0) * 0.6 if on else 0.0
+	for i in lights.size():
+		lights[i].light_energy = flicker if on and (i == 0 or sin(_cut_t * 40.0 + float(i)) > 0.0) else 0.0
+	var beat := mini(6,int(_cut_t / 3.2))
+	line_label.text = Case.CALL[beat]
+	if beat >= 4:
+		var rise := minf(1.0,(_cut_t-12.8)/7.0)
+		game.set_meta("forest_cam",[REPAIR_AT+Vector3(8,3.2+rise*24,7+12*rise),TOWER+Vector3(0,5,-rise*16)])
+		if _cut_t-delta < 12.8: game.audio.play("siren",null,-9,0.0)
+	if _cut_t >= 22.4 and ensure(game.run).step == "cutscene":
+		for lamp in lights:
+			lamp.light_energy = 0.0
+		card.visible = false
+		_jones_quiet()
+		game.remove_meta("forest_lock")
+		game.remove_meta("forest_cam")
+		_set_step("complete")
+		game.ui.flash_banner("Deep Forest secured")
+		game.ui.toast("Free roam • Deep Forest remains open. New evidence in your journal.")
+		_save()
+		if game.audio and game.audio.has_method("play"):
+			game.audio.play("radio_static", TOWER, -4, 0.0)
+
+
+func _char_shot(which: String) -> void :
+	fade.visible = false
+	card.visible = false
+	if jones:
+		jones.visible = which == "jones"
+	if which == "female" and game.player:
+		game.player.apply_look({"body": 1, "tone": 1, "hair": 0, "hair_color": 1, "eyes": 0, "shirt_color": 0, "pants_color": 0})
+	if which == "pistol" and game.player:
+		game.run.weapon = "pistol"
+		game.run.pistol_owned = true
+		game.run.gun = "pistol"
+		game.run.guns = ["pistol"]
+		if game.player.avatar:
+			game.player.avatar.hold("gun", "pistol", false, "")
+	if which == "jones" and jones and jones.avatar:
+		jones.avatar.set_talk("talk")
+	var focus: Vector3 = CAMP + Vector3(0, 1.1, 0)
+	var cam_from: = focus + Vector3(2.4, 0.6, 3.2)
+	if which == "jones" and jones:
+		focus = jones.position + Vector3(0, 1.25, 0)
+
+		var fwd: = jones.global_transform.basis.z
+		fwd.y = 0.0
+		if fwd.length() < 0.01:
+			fwd = Vector3(0, 0, 1)
+		cam_from = focus + fwd.normalized() * 2.8 + Vector3(0, 0.35, 0)
+	elif game.player:
+		focus = game.player.position + Vector3(0, 1.1, 0)
+		cam_from = focus + Vector3(2.4, 0.6, 3.2)
+	game.set_meta("forest_cam", [cam_from, focus])
+	game.set_meta("forest_lock", true)
+	if str(game.get("shot_path")) != "":
+		get_tree().create_timer(0.8).timeout.connect( func():
+			if game.has_method("_take_shot"):
+				game._take_shot(str(game.shot_path), true)
+		)
+
+
+func _present_frame(frame: String) -> void :
+	fade.visible = false
+	match frame:
+		"talk":
+			_set_step("talk")
+			_open_talk()
+		"parts":
+			_set_step("radio")
+			card.visible = false
+			if game.player:
+				game.player.position = PARTS[0] + Vector3(3.5, 0, 3.5)
+			game.set_meta("forest_cam", [PARTS[0] + Vector3(7, 2.2, 6), PARTS[0] + Vector3(0, 0.6, 0)])
+		"repair":
+			_set_step("repair")
+			ensure(game.run).repair = 0.45
+			ensure(game.run).parts = 5
+			bar_wrap.visible = true
+			bar.value = 45
+			bar_label.text = str(lines.get("repairing", ""))
+			card.visible = false
+			if game.player:
+				game.player.position = REPAIR_AT
+			game.set_meta("forest_cam", [REPAIR_AT + Vector3(5, 2.0, 4), TOWER + Vector3(0, 3, 0)])
+		"cutscene":
+			_set_step("cutscene")
+			_cut_t = 1.2
+			var eye: = REPAIR_AT + Vector3(9, 4, 8)
+			game.set_meta("forest_cam", [eye, TOWER + Vector3(0, 6, 0)])
+			game.set_meta("forest_lock", true)
+			for lamp in lights:
+				lamp.light_energy = 2.2
+			line_label.text = str(lines.get("pilot", ""))
+			card.visible = true
+	if str(game.get("shot_path")) != "":
+		get_tree().create_timer(0.8).timeout.connect( func():
+			if game.has_method("_take_shot"):
+				game._take_shot(str(game.shot_path), true)
+		)
+
+
+func _place_world() -> void :
+	var root: = Node3D.new()
+	root.name = "ForestStoryProps"
+	route_label = Label3D.new()
+	route_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	route_label.font_size = 42
+	route_label.pixel_size = 0.008
+	route_label.modulate = Color("ffcf83")
+	route_label.no_depth_test = true
+	route_label.visible = false
+	root.add_child(route_label)
+	game.add_child(root)
+	generator_model = _mesh(root, "factory/machine", "StoryGenerator", CAMP + Vector3(6.2, 0, -3.4), 0.4, 0.75)
+	generator_model.visible = bool(ensure(game.run).get("generator_unlocked", false))
+	beacon = OmniLight3D.new()
+	beacon.position = GEN + Vector3.UP * 2
+	beacon.light_color = Color("ffb45e")
+	beacon.omni_range = 9
+	root.add_child(beacon)
+	beacon.visible = false
+	actor = _mesh(root,"pirate/crate","Evidence",PACK,0,1)
+	actor.visible = false
+	lusth = Player.new()
+	lusth.name = "Lusth"
+	lusth.collision_layer = 0
+	lusth.collision_mask = 0
+	root.add_child(lusth)
+	lusth.setup()
+	lusth.apply_look({"body": 0, "tone": 3, "hair": 1, "shirt_color": 2, "pants_color": 1})
+	lusth.position = PACK + Vector3(1.2, 0, 0)
+	var lusth_name: = Label3D.new()
+	lusth_name.text = "LUSTH"
+	lusth_name.position = Vector3(0, 2.15, 0)
+	lusth.add_child(lusth_name)
+	lusth.visible = false
+	food_truck = Node3D.new()
+	food_truck.name = "HotMealsGunShop"
+	food_truck.position = FOOD_TRUCK
+	food_truck.add_to_group("map_safe_ground")
+	food_truck.set_meta("radius", 9.0)
+	root.add_child(food_truck)
+	_mesh(food_truck, "quaternius/sushi-truck", "FoodTruck", Vector3.ZERO, PI * 0.5, 0.7)
+	var shop_sign: = Label3D.new()
+	shop_sign.text = "HOT MEALS\nGUNS • AMMO"
+	shop_sign.position = Vector3(0, 5.5, 0)
+	shop_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	shop_sign.font_size = 64
+	food_truck.add_child(shop_sign)
+	food_truck.visible = false
+	_mesh(root,"pirate/boat-row-small","GroundedSkiff",REPAIR_AT+Vector3(5,0,7),0.65,1.6)
+	_mesh(root,"survival/signpost","Quarantine",NEST+Vector3(4,0,-3),0.3,1.4)
+	var warning := Label3D.new()
+	warning.text = "ARMY SURVEY  /  06\nWATER UNSAFE"
+	warning.position = NEST+Vector3(4,1.7,-2.9)
+	warning.rotation.y=0.3
+	warning.font_size=22
+	warning.modulate = Color("e9bd75")
+	warning.visibility_range_end = 9
+	root.add_child(warning)
+	for k in 7:
+		var radial:=Vector3.RIGHT.rotated(Vector3.UP,TAU*k/7)
+		var stone:=_mesh(root,"nature/rock_smallA","SealStone",NEST+radial*2.3,k*1.25,1.15)
+		stone.scale.y*=1.8
+		_mesh(root,"nature/grass_large","MarshGrass",NEST+radial*2.9,k*0.7,1.25)
+		_mesh(root,"nature/mushroom_tanGroup","Fungus",NEST+radial*1.9,k,0.85)
+		_mesh(root,"nature/grass_large","Reeds",REPAIR_AT+Vector3(5,0,7)+radial*2.5,k,1.6)
+	var mud:=MeshInstance3D.new()
+	var stain:=CylinderMesh.new()
+	stain.height=0.024
+	stain.top_radius=2.65
+	stain.bottom_radius=2.7
+	mud.mesh=stain
+	mud.position=NEST
+	var ooze:=StandardMaterial3D.new()
+	ooze.albedo_color=Color("202821")
+	ooze.roughness=0.18
+	mud.material_override=ooze
+	root.add_child(mud)
+	var dress: Array = [
+		["survival/fence-fortified", TOWER + Vector3(6, 0, 4), 0.4, 1.0], 
+		["survival/fence-fortified", TOWER + Vector3(6, 0, -2), 0.4, 1.0], 
+		["suburban/fence-low", TOWER + Vector3(-5, 0, 5), 1.2, 1.0], 
+		["pirate/crate", TOWER + Vector3(3.2, 0, 2.2), 0.6, 1.2], 
+		["survival/box-large", TOWER + Vector3(-3.0, 0, 3.4), 0.2, 1.15], 
+		["survival/barrel", TOWER + Vector3(2.4, 0, -2.6), 1.0, 1.1], 
+	]
+	for i in dress.size():
+		var spec: Array = dress[i]
+		_mesh(root, str(spec[0]), "TowerDress%d" % i, spec[1], float(spec[2]), float(spec[3]))
+	for i in 3:
+		var lamp: = OmniLight3D.new()
+		lamp.light_color = Color(1.0, 0.82, 0.45) if i == 0 else Color(0.8, 0.9, 1.0)
+		lamp.omni_range = 14.0 if i == 0 else 6.0
+		lamp.light_energy = 0.0
+		lamp.position = TOWER + Vector3(0, 7.5 - float(i), 0.4 * float(i))
+		root.add_child(lamp)
+		lights.append(lamp)
+
+
+func _mesh(parent: Node3D, key: String, node_name: String, at: Vector3, yaw: float, scale: float) -> MeshInstance3D:
+	var mi: = MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = EnvAssets.mesh(key)
+	mi.position = at
+	mi.rotation.y = yaw
+	mi.scale = Vector3.ONE * scale
+	parent.add_child(mi)
+	return mi
+
+
+func _jones_say(text: String) -> void :
+	line_label.text = text
+	card.visible = true
+	if jones and jones.visible:
+		jones.set_talk("talk")
+
+
+func _jones_quiet() -> void :
+	if jones:
+		jones.set_talk("")
+
+
+func _spawn_jones() -> void :
+	jones = StoryDirector.of(game).omj
+	if jones == null:
+		return
+
+	jones.position = CAMP + Vector3(4.6, 0, 0.2)
+	jones.rotation.y = atan2(-2.9, 0.3)
+	jones.visible = true
+
+
+func _look_at_camp() -> void :
+	var eye: = CAMP + Vector3(5.2, 1.7, 4.6)
+	game.set_meta("forest_cam", [eye, CAMP + Vector3(0.6, 1.0, 0.2)])
+
+
+func _build_ui() -> void :
+	var layer: = CanvasLayer.new()
+	layer.layer = 40
+	add_child(layer)
+	fade = ColorRect.new()
+	fade.color = Color.BLACK
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade.visible = false
+	layer.add_child(fade)
+	card = PanelContainer.new()
+	card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var half_width: float = PortraitFit.story_width(vp) * 0.5
+	card.offset_left = -half_width
+	card.offset_right = half_width
+	card.offset_bottom = -12.0 if vp.x < 500 else -28.0
+	card.offset_top = card.offset_bottom
+	card.add_theme_stylebox_override("panel", _story_box(OmjIntro.C_BG, OmjIntro.C_EDGE, 12))
+	card.visible = false
+	layer.add_child(card)
+	var box: = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+	speaker_label = Label.new()
+	var font: Font = load(OmjIntro.FONT_PATH) if ResourceLoader.exists(OmjIntro.FONT_PATH) else null
+	if font:
+		speaker_label.add_theme_font_override("font", font)
+	speaker_label.add_theme_font_size_override("font_size", 18)
+	speaker_label.add_theme_color_override("font_color", OmjIntro.C_GLOW)
+	box.add_child(speaker_label)
+	line_label = Label.new()
+	line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line_label.custom_minimum_size = Vector2(half_width*2-40, 0)
+	line_label.add_theme_font_size_override("font_size", 17 if vp.x < 500 else 22)
+	line_label.add_theme_color_override("font_color", OmjIntro.C_TEXT)
+	box.add_child(line_label)
+	choice_box = GridContainer.new()
+	choice_box.columns = 1 if vp.x < 500 else 2
+	choice_box.add_theme_constant_override("h_separation", 8)
+	choice_box.add_theme_constant_override("v_separation", 8)
+	choice_box.visible = false
+	box.add_child(choice_box)
+	get_viewport().size_changed.connect(_fit_dialogue_card)
+	tutorial_card = PanelContainer.new()
+	tutorial_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	tutorial_card.offset_left = -210
+	tutorial_card.offset_right = 210
+	tutorial_card.offset_top = 65
+	tutorial_card.offset_bottom = 65
+	tutorial_card.grow_vertical = Control.GROW_DIRECTION_END
+	tutorial_card.add_theme_stylebox_override("panel", _story_box(OmjIntro.C_BG, OmjIntro.C_EDGE, 10))
+	tutorial_card.visible = false
+	layer.add_child(tutorial_card)
+	var tutorial_box := VBoxContainer.new()
+	tutorial_box.add_theme_constant_override("separation", 6)
+	tutorial_card.add_child(tutorial_box)
+	tutorial_label = Label.new()
+	tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_label.add_theme_color_override("font_color", OmjIntro.C_TEXT)
+	tutorial_label.add_theme_font_size_override("font_size", 16)
+	tutorial_box.add_child(tutorial_label)
+	var tutorial_actions := HBoxContainer.new()
+	tutorial_box.add_child(tutorial_actions)
+	tutorial_next = Button.new()
+	tutorial_next.text = "Next"
+	tutorial_next.pressed.connect(_tutorial_advance)
+	tutorial_actions.add_child(tutorial_next)
+	var tutorial_skip := Button.new()
+	tutorial_skip.text = "Skip tutorial"
+	tutorial_skip.pressed.connect(_tutorial_skip)
+	tutorial_actions.add_child(tutorial_skip)
+	bar_wrap = VBoxContainer.new()
+	bar_wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar_wrap.offset_left = -160
+	bar_wrap.offset_right = 160
+	bar_wrap.offset_top = -120
+	bar_wrap.offset_bottom = -64
+	bar_wrap.visible = false
+	layer.add_child(bar_wrap)
+	bar_label = Label.new()
+	bar_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bar_wrap.add_child(bar_label)
+	bar = ProgressBar.new()
+	bar.max_value = 100
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(300, 16)
+	bar_wrap.add_child(bar)
+	if game.ui and game.ui.interact_btn:
+		game.ui.interact_btn.button_down.connect( func(): _hold = true)
+		game.ui.interact_btn.button_up.connect( func(): _hold = false)
+
+
+func _story_box(bg: Color, edge: Color, pad: int) -> StyleBoxFlat:
+	var s: = StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = edge
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(10)
+	s.set_content_margin_all(pad)
+	s.shadow_color = Color(OmjIntro.C_GLOW, 0.25)
+	s.shadow_size = 6
+	return s
+
+
+func _fit_dialogue_card() -> void:
+	if card == null:
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var w: float = PortraitFit.story_width(vp)
+	card.offset_left = -w * 0.5
+	card.offset_right = w * 0.5
+	card.offset_bottom = -12.0 if vp.x < 500 else -28.0
+	card.offset_top = card.offset_bottom
+	line_label.custom_minimum_size.x = maxf(140.0, w - 40.0)
+	choice_box.columns = 1 if vp.x < 500 else 2
+	if tutorial_card:
+		var tw: float = minf(420.0, vp.x - 24.0)
+		tutorial_card.offset_left = -tw * 0.5
+		tutorial_card.offset_right = tw * 0.5
+
+
+func _tutorial_tick(st: Dictionary) -> void:
+	if tutorial_card == null:
+		return
+	var stage: int = int(st.tutorial_stage)
+	tutorial_card.visible = stage < 7 and st.step == "campaign" and _dialogue_kind == "" and game.mode == "play" and not game.ui.loading_hold
+	if not tutorial_card.visible:
+		return
+	var hints: Array[String] = [
+		"Move away from the fire with W A S D or the left movement control.",
+		"Sprint with Shift or push the phone movement control fully forward.",
+		"Swing the bat with left click, Space, or the attack control.",
+		"Defeat the nearby infected. Watch the mission count at the upper left.",
+		"Use E or the Interact control when an action prompt appears. Follow the marked objective.",
+		"The minimap is at the upper right. Trails lead to the trucks, thicket, and school.",
+		"If you fall, recover your marked gear bag. Escape or the gear button pauses the game."
+	]
+	tutorial_label.text = "FIELD GUIDE %d/7  •  %s" % [stage + 1, hints[stage]]
+	tutorial_next.text = "Got it" if stage >= 4 else "Next"
+	if tutorial_origin == Vector3.INF:
+		tutorial_origin = game.player.position
+	var done: bool = false
+	match stage:
+		0: done = game.player.position.distance_to(tutorial_origin) >= 3.0
+		1: done = game.player.motion.sprinting
+		2: done = float(game.run.get("fire_cd", 0.0)) > 0.0
+		3: done = st.chapter >= 1
+	if done:
+		_tutorial_advance()
+
+
+func _tutorial_advance() -> void:
+	if game == null or game.run.is_empty():
+		return
+	var st: Dictionary = ensure(game.run)
+	st.tutorial_stage = mini(7, int(st.tutorial_stage) + 1)
+	if tutorial_card:
+		tutorial_card.visible = false
+	_save()
+
+
+func _tutorial_skip() -> void:
+	if game == null or game.run.is_empty():
+		return
+	ensure(game.run).tutorial_stage = 7
+	tutorial_card.visible = false
+	_save()
+
+
+func _clear_choices() -> void :
+	for c in choice_box.get_children():
+		choice_box.remove_child(c)
+		c.queue_free()
+
+
+func _near_part(p: Vector3) -> int:
+	var got: Array = ensure(game.run).got
+	for i in PARTS.size():
+		if i < got.size() and bool(got[i]):
+			continue
+		if p.distance_to(PARTS[i]) <= PART_RANGE:
+			return i
+	return -1
+
+
+func _near_repair(p: Vector3) -> bool:
+	return Vector2(p.x, p.z).distance_to(Vector2(REPAIR_AT.x, REPAIR_AT.z)) <= REPAIR_RANGE
+
+
+func _set_step(step: String) -> void :
+	ensure(game.run).step = step
+
+
+func _save() -> void :
+	if game.has_method("_save_run"):
+		game._save_run()
+
+const Case = preload("res://scripts/story/case_file.gd")
+const TITLES = Case.TITLES
+const BRIEF = Case.BRIEF
+const TRUCK = Vector3(-299,0,-104)
+const TRUCK2 = Vector3(-316,0,-40)
+const HELI = Vector3(-314,0,-16)
+const GATE = CAMP + Vector3(0,0,-7)
+const PACK = Vector3(-332,0,-48)
+const SHOP_SITE = preload("res://scripts/map/zones_v1.gd").FOOD_TRUCK
+const FOOD_TRUCK = Vector3(SHOP_SITE.x,0,SHOP_SITE.y)
+const GEN = CAMP + Vector3(6,0,-3)
+const NEST = Vector3(-350,0,-26)
+const GOALS = [2,5,2,2,4,2,1,5,7,3]
+const CHAPTER_PAY = [100,150,200,250,350,450,600,800,1000,1400]
+var cooldown := 0.0
+var beacon: OmniLight3D
+var actor: Node3D
+var lusth: Player
+var food_truck: Node3D
+var generator_model: Node3D
+var announced := -1
+var route_label: Label3D
+var route_goal := Vector3.INF
+var route_refresh := 0
+var trail_hint := ""
+var next_turn := Vector3.INF
+
+func _target(i:int,n:int) -> Vector3:
+	match i:
+		2: return TRUCK if n == 0 else TRUCK2
+		3: return TRUCK2 if n == 0 else GATE
+		4: return PACK
+		5: return TRUCK if n == 0 else GEN
+		7: return HELI
+		8: return NEST
+		9: return REPAIR_AT
+	return CAMP
+
+func _action(i:int,n:int) -> String:
+	match i:
+		2: return "Search supply truck" if n == 0 else "Search medical truck"
+		3:
+			if n==0: return "Salvage boards"
+			var pieces:Array=game.run.get("defenses",[])
+			for piece in pieces:
+				if Vector2(piece.x-GATE.x,piece.z-GATE.z).length()<3: return "Reinforce existing barricade"
+			return "Move nearest stakes to gate" if pieces.size()>=game.defenses.MAX_COUNT else "Build barricade"
+		4: return "Rescue Lusth" if n == 3 else ""
+		5: return "Siphon fuel" if n == 0 else "Refuel generator"
+		7: return "Take black box + modules" if n == 4 else ""
+	return ""
+
+func _near(i:int,n:int) -> bool:
+	var d:Vector3 = game.player.position - _target(i,n)
+	return Vector2(d.x,d.z).length() <= (7.0 if i == 7 else 4.5)
+
+func _advance(st:Dictionary) -> void:
+	var i := int(st.chapter)
+	st.count += 1
+	if st.count >= GOALS[i]:
+		st.chapter += 1
+		var payout: int = CHAPTER_PAY[i]
+		game.profile.coins += payout
+		if game.bot:
+			game.bot.record("missions", payout)
+		game.ui.toast("%s complete • +$%d" % [TITLES[i], payout])
+		game._update_hud()
+		if i == 5:
+			st.generator_unlocked = true
+			if generator_model:
+				generator_model.visible = true
+			game.ui.toast("Generator unlocked at camp")
+		if i == 7:
+			st.school_known = true
+			game.ui.toast("School location added to map")
+			game._update_markers()
+		game.audio.play("mission_done",null,-8,0.0)
+		st.wave_kills = 0
+		st.count = 0
+		cooldown = 0.0
+		if st.chapter == 10:
+			for z in game.zombies:
+				if not z.dead and z.has_meta("escort"): z.kill()
+			_start_cutscene()
+	_save()
+
+func _search() -> bool:
+	var st := ensure(game.run)
+	var i := int(st.chapter)
+	var n := int(st.count)
+	if st.step != "campaign" or _action(i,n).is_empty() or not _near(i,n):
+		return false
+	if i == 4 and n == 3:
+		_open_dialogue("lusth")
+		return true
+	match i:
+		2:
+			if n == 0: game.run.food += 3
+			else:
+				game.run.medicine += 2
+				game.run.ammo_reserve += 24
+		3:
+			st.boards = n == 0
+			if n == 1:
+				var pieces:Array = game.run.get("defenses",[])
+				var existing := false
+				for piece in pieces:
+					if Vector2(piece.x-GATE.x,piece.z-GATE.z).length() < 3:
+						piece.hp = maxf(120,piece.hp)
+						existing = true
+						break
+				if not existing:
+					if pieces.size() >= game.defenses.MAX_COUNT:
+						var nearest:Dictionary = pieces[0]
+						for piece in pieces:
+							if Vector2(piece.x-GATE.x,piece.z-GATE.z).length()<Vector2(nearest.x-GATE.x,nearest.z-GATE.z).length(): nearest=piece
+						nearest.x=GATE.x
+						nearest.z=GATE.z
+						nearest.hp=maxf(120,nearest.hp)
+					else:
+						pieces.append({"x":GATE.x,"z":GATE.z,"hp":120.0})
+				game.run.defenses = pieces
+				game.defenses.rebuild()
+		5: st.fuel_can = n == 0
+		7:
+			st.parts = 5
+			st.black_box = true
+	_advance(st)
+	return true
+
+
+func _dialogue_choice(label: String, callback: Callable) -> void:
+	var button: = Button.new()
+	button.text = label
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(150, 44)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 16 if get_viewport().get_visible_rect().size.x < 500 else 20)
+	button.add_theme_color_override("font_color", OmjIntro.C_TEXT)
+	button.add_theme_color_override("font_hover_color", OmjIntro.C_GLOW)
+	button.add_theme_stylebox_override("normal", _story_box(Color(0.03, 0.07, 0.04, 0.95), Color(OmjIntro.C_EDGE, 0.55), 10))
+	button.add_theme_stylebox_override("hover", _story_box(Color(0.05, 0.12, 0.06, 0.95), OmjIntro.C_EDGE, 10))
+	button.add_theme_stylebox_override("pressed", _story_box(Color(0.08, 0.2, 0.1, 0.95), OmjIntro.C_GLOW, 10))
+	button.pressed.connect(callback)
+	choice_box.add_child(button)
+	choice_box.visible = true
+
+
+func _open_dialogue(kind: String) -> void:
+	_dialogue_kind = kind
+	game.set_meta("forest_lock", true)
+	_show_dialogue_root()
+
+
+func _show_dialogue_root() -> void:
+	_clear_choices()
+	card.visible = true
+	match _dialogue_kind:
+		"school":
+			var st := ensure(game.run)
+			var searched := int(st.get("school_searched",0)) >= school_floor
+			speaker_label.text = "ABANDONED SCHOOL • B%d" % school_floor
+			var descriptions := ["A class roster lies on the teacher’s desk.", "A ledger sits among the classroom records.", "Black water seeps through the boiler room drain."]
+			var clues := ["The last class was sent downstairs. Someone circled the basement archive.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "Seven rings mark the valve. The flooded passage leads to the swamp."]
+			line_label.text = clues[school_floor-1] if searched else descriptions[school_floor-1]
+			if not searched:
+				_dialogue_choice(["Read roster", "Read ledger", "Inspect flood valve"][school_floor-1], _inspect_school)
+			elif school_floor < 3:
+				_dialogue_choice("Descend to B%d" % (school_floor+1), _school_room.bind(school_floor+1))
+			if school_floor > 1:
+				_dialogue_choice("Go up one floor", _school_room.bind(school_floor-1))
+			_dialogue_choice("Return outside", _leave_school)
+		"lusth":
+			speaker_label.text = "LUSTH"
+			line_label.text = "You came back for me. I thought that pack had me."
+			_dialogue_choice("Are you hurt?", _dialogue_reply.bind("Mostly scared. I can walk."))
+			_dialogue_choice("Where did you get that ammo?", _dialogue_reply.bind("From a food truck in the woods. The sign still says HOT MEALS."))
+			_dialogue_choice("Show me the truck.", _finish_lusth)
+		"lusth_social":
+			speaker_label.text = "LUSTH"
+			line_label.text = "The truck is open. I have been watching the western trail."
+			_dialogue_choice("Is the trail safe?", _dialogue_reply.bind("Safe enough to walk. Keep the dead trees to your left, then follow the broken boards."))
+			_dialogue_choice("Know anything about the school?", _dialogue_reply.bind("Only that the ground under it sounds hollow. Three floors, someone said."))
+			_dialogue_choice("See you later.", _close_dialogue)
+		"radio":
+			speaker_label.text = "OLD MAN JONES • RADIO"
+			line_label.text = "Hello? Is somebody there? The bell keeps ringing."
+			_dialogue_choice("Who is this?", _dialogue_reply.bind("My name is Jones. I think. Is it morning?"))
+			_dialogue_choice("Where are you?", _dialogue_reply.bind("There was a bell. Children running downstairs. Three floors below."))
+			_dialogue_choice("Can you help?", _dialogue_reply.bind("Find the school. Don't follow the water yet."))
+			_dialogue_choice("Keep listening.", _finish_radio)
+		"jones_departure":
+			speaker_label.text = "AGENT JONES"
+			line_label.text = "The supply route is open. I have to check the eastern signal before it goes quiet."
+			_dialogue_choice("Where will you go?", _dialogue_reply.bind("East of the tree line. You have the camp and the watch. Keep both running."))
+			_dialogue_choice("What if I need help?", _dialogue_reply.bind("Use the radio when you find it. I will listen, but I cannot stay here."))
+			_dialogue_choice("I can take it from here.", _finish_jones_departure)
+
+
+func _dialogue_reply(reply: String) -> void:
+	_clear_choices()
+	line_label.text = reply
+	_dialogue_choice("Ask something else", _show_dialogue_root)
+
+
+func _close_dialogue() -> void:
+	_dialogue_kind = ""
+	_clear_choices()
+	choice_box.visible = false
+	card.visible = false
+	game.remove_meta("forest_lock")
+
+
+func _finish_lusth() -> void:
+	var st: Dictionary = ensure(game.run)
+	st.lusth_rescued = true
+	st.food_truck_known = true
+	game.ui.toast("Lusth marked the food truck gun shop")
+	_close_dialogue()
+	_advance(st)
+	game._update_markers()
+
+
+func _finish_radio() -> void:
+	var st: Dictionary = ensure(game.run)
+	st.radio_unlocked = true
+	st.radio_heard = true
+	game.ui.toast("Radio unlocked • School clue saved")
+	_close_dialogue()
+	_save()
+
+
+func _finish_jones_departure() -> void:
+	var st: Dictionary = ensure(game.run)
+	st.jones_departed = true
+	_close_dialogue()
+	if jones:
+		jones.visible = false
+	game.ui.toast("Agent Jones left camp. Follow the new trail.")
+	_save()
+
+var hazards:Array = []
+var gas_tick := 0.0
+
+func credited(z:Node) -> void:
+	if game.run.is_empty(): return
+	var st := ensure(game.run)
+	if st.step != "campaign": return
+	var i:int = st.chapter
+	var tagged:bool = z.get_meta("forest_wave",-1) == i
+	if z.has_meta("bloater"):
+		var gas := OmniLight3D.new()
+		gas.light_color = Color("b0cd49")
+		gas.omni_range = 5
+		gas.position = z.position+Vector3.UP
+		add_child(gas)
+		var cloud := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 3
+		sphere.height = 3
+		cloud.mesh = sphere
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.55,0.65,0.2,0.28)
+		cloud.material_override = mat
+		gas.add_child(cloud)
+		hazards.append(gas)
+		get_tree().create_timer(6,false).timeout.connect(gas.queue_free)
+	if i == 9 and tagged:
+		st.wave_kills += 1
+		if z.has_meta("ranger"):
+			st.ranger_dead = true
+			for prop in z.get_children():
+				if prop.name=="RangerHat": prop.visible=false
+		_save()
+	elif i in [0,1,4,7,8] and _action(i,st.count).is_empty() and not z.t.get("pest",false):
+		if tagged or z.position.distance_to(_target(i,st.count)) <= 22:
+			_advance(st)
+
+func _spawn(kind:String,at:Vector3,i:int) -> Zombie:
+	var nav:RID = game.get_world_3d().navigation_map
+	var snap := NavigationServer3D.map_get_closest_point(nav,at)
+	if snap != Vector3.ZERO and snap.distance_to(at)<5: at = snap
+	at.y=0
+	at=game._free_forest_point(at)
+	var enemy:Zombie = game._spawn_at(kind,at)
+	enemy.set_meta("forest_wave",i)
+	enemy.set_meta("cr_roll",true)
+	return enemy
+
+func _ranger(z:Zombie,st:Dictionary,delta:float) -> void:
+	var delay:float = z.get_meta("whistle",5.0)-delta
+	var enraged:bool = z.hp <= z.max_hp/2
+	if delay <= 0:
+		delay = 9.0 if enraged else 14.0
+		_whistle(z.position)
+		z.warn_attack(3.5,0.8)
+		var adds := 0
+		for other in game.zombies:
+			if not other.dead and other.has_meta("escort"): adds+=1
+		if adds < 3:
+			var add := _spawn("runner",REPAIR_AT+Vector3(-9,0,6),11)
+			add.set_meta("escort",true)
+		z.set_meta("charge",2.8)
+	z.set_meta("whistle",delay)
+	var remaining:float = z.get_meta("charge",0.0)-delta
+	z.set_meta("charge",remaining)
+	z.t.speed = (5.2 if enraged else 4.1) if remaining>0 and remaining<2 else (1.7 if enraged else 0.9)
+	if remaining>0:
+		for piece in game.run.get("defenses",[]):
+			if Vector2(piece.x-z.position.x,piece.z-z.position.z).length()<2: piece.hp=0
+	st.ranger_hp = z.hp
+
+func _mark_route(at: Vector3, title: String) -> void:
+	var start: Vector3 = game.player.position
+	var distance := start.distance_to(at)
+	var show := bool(game.profile.settings.get("show_objective",true))
+	route_label.visible = distance > 4 and show
+	if route_goal != at:
+		route_goal = at
+		route_refresh = 0
+		game._update_markers()
+	if Time.get_ticks_msec() >= route_refresh:
+		route_refresh = Time.get_ticks_msec() + 500
+		next_turn = at
+		trail_hint = ""
+		if distance > 12:
+			var nav: RID = game.get_world_3d().navigation_map
+			var path := NavigationServer3D.map_get_path(nav, start, at, true)
+			var remaining := 7.0
+			for idx in range(1, path.size()):
+				var segment := path[idx] - path[idx-1]
+				if segment.length() >= remaining:
+					next_turn = path[idx-1] + segment.normalized() * remaining
+					break
+				remaining -= segment.length()
+			var offset := next_turn - start
+			var direction: String = ["E","SE","S","SW","W","NW","N","NE"][posmod(roundi(atan2(offset.z,offset.x)*4/PI),8)]
+			trail_hint = "  •  Trail " + direction
+	route_label.position = next_turn + Vector3.UP * (1.3 if distance > 12 else 3.3)
+	route_label.text = "◆ " + ("Trail" if distance > 12 else title)
+
+func _campaign(delta:float,st:Dictionary) -> void:
+	var i:int = st.chapter
+	var n:int = st.count
+	var at := _target(i,n)
+	var diff:Vector3 = at-game.player.position
+	var distance := Vector2(diff.x,diff.z).length()
+	if announced != i:
+		if jones and not bool(st.get("jones_departed", false)):
+			jones.position = CAMP+Vector3(4.6,0,0.2)
+		if i==9 and jones and jones.visible:
+			jones.face(TOWER)
+			jones.set_talk("talk")
+		announced = i
+		cooldown = 0.8
+	beacon.visible = i >= 6
+	actor.visible = i==4 or (i==5 and n==0)
+	actor.position = at
+	lusth.visible = (i == 4 and n == 3 and not bool(st.get("lusth_rescued", false))) or bool(st.get("lusth_rescued", false))
+	lusth.position = FOOD_TRUCK + Vector3(2.5, 0, 2.0) if bool(st.get("lusth_rescued", false)) else PACK + Vector3(1.2, 0, 0)
+	food_truck.visible = bool(st.get("food_truck_known", false))
+	gas_tick -= delta
+	if gas_tick <= 0:
+		gas_tick = 1
+		for gas in hazards:
+			if is_instance_valid(gas) and game.player.position.distance_to(gas.position)<3: game._hurt(4)
+	var task := _action(i,n)
+	_mark_route(at, task if task != "" else TITLES[i])
+	if i==6 and n==0 and not st.get("heard_signal",false) and game.cycle.phase=="night":
+		_whistle(CAMP+Vector3(-6,0,-6))
+		st.heard_signal=true
+	if i==7 and n==4: actor.visible=true
+	var limit:int = GOALS[i] - (1 if i in [4,7] else 0)
+	if task == "": task = "Kill infected within 22 m  %d/%d" % [n,limit]
+	var alive := 0
+	var boss:Zombie
+	for z in game.zombies:
+		if z.dead or z.get_meta("forest_wave",-1)!=i: continue
+		alive+=1
+		if distance<18 and z.position.distance_to(at)>35:
+			var reentry:Vector3=at+(z.position-at).normalized()*23
+			var snap:=NavigationServer3D.map_get_closest_point(game.get_world_3d().navigation_map,reentry)
+			if snap.distance_to(reentry)<5:
+				z.position=snap
+				z.path_timer=0
+		if z.has_meta("ranger"):
+			boss=z
+			_ranger(z,st,delta)
+	if i==9:
+		task = "Wave %d/3   •   %d/%d" % [n+1,st.wave_kills,3+n]
+		if boss: task += "   •   Vale %d HP" % boss.hp
+	if i==6:
+		if not bool(st.get("radio_heard", false)):
+			_open_dialogue("radio")
+			return
+		var watch:float = st.get("watch",0.0)
+		if distance>22: watch=0
+		if game.cycle.phase=="night":
+			if distance<=22: watch=minf(60,watch+delta)
+			task = "Hold camp  %d/60 s  •  Stay within 22 m" % int(watch)
+			if watch>=60: task="Stay within 22 m until dawn"
+		elif watch>=60 and distance<=22:
+			_advance(st)
+			return
+		else:
+			watch=0
+			task="Return at night • Hold camp for 60 s"
+		st.watch=watch
+	var heading := ""
+	if distance > 4:
+		heading = "  •  %d m %s" % [roundi(distance), ["E","SE","S","SW","W","NW","N","NE"][posmod(roundi(atan2(diff.z,diff.x)*4/PI),8)]]
+	var label := StoryDirector.of(game)._tracker
+	label.text = "%02d/10  %s\n%s%s" % [i+1,TITLES[i],task,heading + trail_hint]
+	label.visible = game.profile.settings.get("show_objective",true)
+	label.add_theme_font_size_override("font_size",14)
+	if i==6 and (game.cycle.phase!="night" or st.get("brute_sent",false)): return
+	if i==2 and not st.get("crawler_sent",false) and distance<=14:
+		_spawn("walker",TRUCK+Vector3(1,0,1),2).make_crawler()
+		st.crawler_sent=true
+	if i in [2,3,5] or n>=limit or distance>22: return
+	cooldown-=delta
+	if cooldown>0: return
+	if i==9 and st.wave_kills>=3+n:
+		_advance(st)
+		cooldown=2
+		return
+	var total:int = 3+n-int(st.wave_kills) if i==9 else mini(2 if i <= 1 else 4,limit-n)
+	for k in range(alive,total):
+		var p := at+Vector3(10,0,0).rotated(Vector3.UP,TAU*k/total+i)
+		if game.player.position.distance_to(p)<4: p=at-(p-at)
+		var kind := "runner" if (i>=2 and k==0) else "walker"
+		var ranger:bool = i==9 and n==2 and not st.get("ranger_dead",false) and boss==null and k==alive
+		if ranger: kind="boss"
+		elif i==6:
+			kind="brute"
+			st.brute_sent=true
+		elif i==8 and n==0 and k==0: kind="spitter"
+		elif i==4 and k==0: kind="walker"
+		var enemy := _spawn(kind,p,i)
+		if i>=4: enemy.body.set_tint(Color("b0aa87"))
+		if i==4 and k==0:
+			enemy.make_screamer()
+			game.audio.play("zombie_groan",p,0,0.05)
+		if i==8 and kind=="spitter": enemy.set_meta("bloater",true)
+		if ranger:
+			enemy.set_meta("ranger",true)
+			enemy.t=enemy.t.duplicate()
+			enemy.max_hp=enemy.hp
+			enemy.hp=maxi(1,int(st.get("ranger_hp",enemy.hp)))
+			var brim := MeshInstance3D.new()
+			brim.name="RangerHat"
+			var hat := CylinderMesh.new()
+			hat.top_radius=0.26
+			hat.bottom_radius=0.58
+			hat.height=0.19
+			brim.mesh=hat
+			var felt := StandardMaterial3D.new()
+			felt.albedo_color=Color("56482e")
+			brim.material_override=felt
+			brim.position.y=3.24
+			enemy.add_child(brim)
+	cooldown=3
+
+var signal_audio:AudioStreamWAV
+
+func _whistle(at:Vector3) -> void:
+	if signal_audio==null:
+		signal_audio=AudioStreamWAV.new()
+		signal_audio.mix_rate=22050
+		signal_audio.format=AudioStreamWAV.FORMAT_16_BITS
+		var data:=PackedByteArray()
+		data.resize(44100)
+		var phase:=0.0
+		for k in 22050:
+			var t:=k/22050.0
+			var beat:=mini(2,int(t*3))
+			var local:=fmod(t,1.0/3)
+			var hz:float=[1030,1310,960][beat]
+			phase+=TAU*(hz+25*sin(44*t)-local*80)/22050
+			var amp:=clampf(minf(local*48,(0.29-local)*18),0,1)
+			data.encode_s16(k*2,int(amp*10000*(sin(phase)+0.2*sin(phase*2.01))))
+		signal_audio.data=data
+	var cue:=AudioStreamPlayer3D.new()
+	cue.stream=signal_audio
+	cue.bus="SFX"
+	cue.unit_size=14
+	cue.position=at
+	add_child(cue)
+	cue.finished.connect(cue.queue_free)
+	cue.play()

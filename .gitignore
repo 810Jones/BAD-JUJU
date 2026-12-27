@@ -1,0 +1,8 @@
+.godot/
+.gdre/
+gdre_export.log
+*.translation
+.env*
+*.pem
+*.key
+*.pck
