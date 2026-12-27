@@ -32,13 +32,13 @@ static func spawn_bg(m: Node) -> void :
 	a.set_meta("mz", {
 		"who": "A", "state": "wait", "t": randf_range(0.15, 0.7), "side": side_a, 
 		"pace": randf_range(0.85, 1.15), "phase": phase_a, 
-		"depth": randf_range(13.5, 16.5), "heading": randf_range(-0.35, 0.35), 
+		"depth": 11.2, "heading": 0.0,
 	})
 	var b: = _new_zombie(m, "runner", "zombie_runner_lean")
 	b.set_meta("mz", {
 		"who": "B", "state": "wait", "t": randf_range(0.35, 1.1), "side": - side_a, 
 		"pace": randf_range(0.85, 1.15), "phase": phase_b, 
-		"depth": randf_range(18.0, 24.0), "heading": randf_range(-0.55, 0.55), 
+		"depth": 14.6, "heading": 0.0,
 	})
 	a.visible = false
 	b.visible = false
@@ -88,6 +88,9 @@ static func tick_bg(m: Node, delta: float) -> void :
 				_tick_a(m, z, st, delta)
 			elif st.who == "B":
 				_tick_b(m, z, st, delta)
+			# Keep lateral root motion on separate tracks behind the runner.
+			if z.visible:
+				z.position = _ground(m, st.depth, _lateral(m, z))
 
 
 

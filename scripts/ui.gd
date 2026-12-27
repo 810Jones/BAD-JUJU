@@ -782,10 +782,10 @@ func render_menu(saved_day: int, best_day: int, best_nightmare: int = 0) -> void
 	_best_day = best_day
 	_best_nightmare = best_nightmare
 	var files=preload("res://scripts/story/case_file.gd")
-	menu_blurb.text="CHAPTER 01    /    DEEP FOREST"
+	menu_blurb.text = "DEEP FOREST" + ("    /    DAY %02d" % saved_day if _has_save else "")
 	menu_blurb.add_theme_color_override("font_color",Color("e2c997"))
-	best_label.text = ("Day %d    /    "%saved_day)+(files.TITLES[chapter_progress] if chapter_progress<10 else "Free roam  •  Swamp signal received")
-	best_label.visible = _has_save
+	best_label.text = ("Mission %02d    %s" % [chapter_progress + 1, files.TITLES[chapter_progress]] if chapter_progress < 10 else "Free roam    /    Swamp signal received")
+	best_label.visible = _has_save and menu_screen == "menu"
 	_style_menu_filled(play_btn, not _has_save)
 	(play_btn.get_meta("title") as Label).text = "New Game"
 	_sub(play_btn).text = ""
@@ -1953,7 +1953,7 @@ func _build_menu() -> void :
 	menu_splash_bg.visible = false
 	menu_splash.visibility_changed.connect( func(): menu_splash_bg.visible = menu_splash.visible)
 	menu_splash.add_child(menu_title)
-	menu_heading = _label("Bad Juju", 76, C_ACCENT)
+	menu_heading = _label("BAD JUJU", 76, C_ACCENT)
 	menu_heading.name = "MenuHeading"
 	menu_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	menu_heading.add_theme_constant_override("outline_size", 10)
@@ -2060,7 +2060,7 @@ func _build_menu() -> void :
 	private_btn.custom_minimum_size = Vector2(0, 72)
 	(private_btn.get_meta("title") as Label).add_theme_font_size_override("font_size", 24)
 	private_btn.pressed.connect( func(): show_menu_screen("private"))
-	leaderboard_btn = _menu_button("Leaderboard", "Nights survived")
+	leaderboard_btn = _menu_button("Leaderboard", "")
 	leaderboard_btn.custom_minimum_size = Vector2(0, 72)
 	(leaderboard_btn.get_meta("title") as Label).add_theme_font_size_override("font_size", 24)
 	leaderboard_btn.pressed.connect( func(): show_menu_screen("leaderboard"))
@@ -3477,6 +3477,7 @@ func _apply_menu_boxes() -> void :
 	var which: = menu_screen if current in ["menu", "confirm_new"] else ""
 	if main_box:
 		main_box.visible = which == "menu"
+		best_label.visible = _has_save and which == "menu"
 
 
 	if menu_heading:
@@ -3565,11 +3566,12 @@ func _build_discord() -> void :
 	discord_btn.offset_right = -16
 	discord_btn.offset_bottom = -16
 	var plate: = StyleBoxFlat.new()
-	plate.bg_color = Color("5865F2")
-	plate.set_corner_radius_all(8)
+	plate.bg_color = Color("101a1be0")
+	plate.border_color = Color("efac53")
+	plate.border_width_bottom = 2
 	plate.set_content_margin_all(6)
 	discord_btn.add_theme_stylebox_override("normal", plate)
-	discord_btn.add_theme_stylebox_override("hover", plate)
+	discord_btn.add_theme_stylebox_override("hover", _box(Color("3a413a"), Color("efac53"), 0, 6))
 	discord_btn.add_theme_stylebox_override("pressed", plate)
 	discord_btn.add_theme_color_override("font_color", Color.WHITE)
 	discord_btn.add_theme_font_size_override("font_size", 15)

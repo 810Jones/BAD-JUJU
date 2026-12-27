@@ -218,6 +218,7 @@ const MENU_FOREST_EYE_H: = 1.45
 const MENU_FOREST_DISTS: = [26.0, 22.0, 18.0]
 const MENU_FOREST_LANE: = 1.7
 const MENU_FOREST_RUN_FROM: = 9.0
+const RUNNER_DEPTH := 9.5
 const MENU_FOREST_STAND: = 2.9
 
 
@@ -1439,7 +1440,7 @@ func _frame_camera(which: String) -> void :
 		cam_target = menu_look + drift_f + push + shake + aim - menu_right * MENU_PUSH_TURN * pf
 		var view_size:=get_viewport().get_visible_rect().size
 		if view_size.x<view_size.y and menu_push_t<0:
-			cam_target=Omj.MENU_CAMP+Vector3(1.7,1.0,0.5)+menu_right*0.7+drift_f
+			cam_target = Omj.MENU_CAMP + Vector3.UP * 0.65 + drift_f
 	elif which == "menu":
 
 		var gate: = world.get_gate_point()
@@ -6930,12 +6931,12 @@ func _menu_stride(z: Zombie, anim: String, rate: float) -> float:
 
 func _menu_runner_stand() -> Vector3:
 	var ground: = Vector3(menu_eye.x, 0, menu_eye.z)
-	return ground + menu_fwd * MENU_FOREST_STAND + menu_right * 0.8
+	return ground + menu_fwd * MENU_FOREST_STAND + menu_right * 0.25
 
 
 func _menu_forest_runner_tick(delta: float) -> void :
 	MenuZombies.tick_bg(self, delta)
-	if living_camp: return
+	if ui.menu_screen != "menu" or ui.current != "menu": return
 	var z: = menu_runner
 	match menu_runner_state:
 		"wait":
@@ -6949,8 +6950,16 @@ func _menu_forest_runner_tick(delta: float) -> void :
 				add_child(z)
 				z.init_zombie("runner", 3, skins, "zombie_runner_lean")
 				z.scale = MENU_RUNNER_SCALE
+				if z.body and z.body.animating:
+					MenuZombies._ensure_menu_clips(z.body)
+				var rim_light := OmniLight3D.new()
+				z.add_child(rim_light)
+				rim_light.position = Vector3(-1.2, 1.1, 1.3)
+				rim_light.light_color = Color("ffb579")
+				rim_light.light_energy = 2.3
+				rim_light.omni_range = 3.0
 				var ground: = Vector3(menu_eye.x, 0, menu_eye.z)
-				z.position = ground + menu_fwd * (menu_eye.distance_to(menu_look) + MENU_FOREST_RUN_FROM)
+				z.position = ground + menu_fwd * RUNNER_DEPTH + menu_right * 0.25
 				var face: = - menu_fwd
 				z.rotation.y = atan2(face.x, face.z)
 				z.set_meta("assault", true)
@@ -6968,7 +6977,7 @@ func _menu_forest_runner_tick(delta: float) -> void :
 			var stand: = _menu_runner_stand()
 			var to: = stand - z.position
 			to.y = 0
-			var stepd: = MenuZombies.run_step(z, delta)
+			var stepd := maxf(MenuZombies.run_step(z, delta), 3.8 * delta)
 			z.position.y = 0.0
 			if to.length() <= stepd + 0.05:
 				z.position = stand
@@ -6990,10 +6999,8 @@ func _menu_forest_runner_tick(delta: float) -> void :
 			if menu_glass_hits >= MENU_FOREST_HITS and menu_swing_t < 0:
 
 
-				menu_runner_state = "down"
+				menu_runner_state = "turn"
 				menu_runner_t = 0.0
-				z.stumble_t = 0.0
-				MenuZombies.c_fall(z)
 				return
 			if menu_step == 0 or z.body.is_done():
 				var step: Array = MENU_COMBO[menu_step % 3]
@@ -7001,33 +7008,24 @@ func _menu_forest_runner_tick(delta: float) -> void :
 				z.play_once(step[0], MENU_COMBO_SPEED)
 				menu_swing_t = _attack_hit_time(z) if step[0] == "attack" else float(step[1])
 				menu_swing_t /= MENU_COMBO_SPEED
-		"down":
-			if z == null or not is_instance_valid(z):
+		"turn":
+			menu_runner_t += delta
+			if menu_runner_t < 0.42:
 				return
-
-			if MenuZombies.c_tick(self, z, delta):
-				zombies.erase(z)
-				z.queue_free()
-				menu_runner = null
-				menu_runner_state = "wait"
+			MenuZombies.play(z, "mz_walk", 1.25, 0.2)
+			var turn := smoothstep(0.42, 1.14, menu_runner_t)
+			z.rotation.y = atan2(-menu_fwd.x, -menu_fwd.z) + PI * turn
+			if turn >= 1.0:
+				menu_runner_state = "leave"
 		"leave":
-			if z == null or not is_instance_valid(z):
-				menu_runner_state = "wait"
-				menu_runner_t = randf_range(4.0, 6.0)
-				return
-			var away: = menu_fwd
-			z.rotation.y = atan2(away.x, away.z)
-
-			z.position += away * 1.0 * delta
-			z.play("walk", 0.9)
-			if (z.position - Vector3(menu_eye.x, 0, menu_eye.z)).dot(menu_fwd) > menu_eye.distance_to(menu_look) + MENU_FOREST_RUN_FROM:
+			var step := maxf(MenuZombies.run_step(z, delta), 3.8 * delta)
+			z.position += menu_fwd * step
+			var depth := (z.position - menu_eye).dot(menu_fwd)
+			if depth >= RUNNER_DEPTH:
 				zombies.erase(z)
 				z.queue_free()
 				menu_runner = null
 				menu_runner_state = "wait"
-				menu_runner_t = randf_range(4.0, 6.0)
-
-
 
 
 func _menu_glass_hit(z: Zombie) -> void :
@@ -7038,9 +7036,9 @@ func _menu_glass_hit(z: Zombie) -> void :
 	_menu_hit_stop()
 	if ui and ui.menu_backdrop:
 		var vp: = get_viewport().get_visible_rect().size
-		var head: = z.global_position + Vector3(0, 1.3, 0)
-		if camera and not camera.is_position_behind(head) and vp.x > 1.0 and vp.y > 1.0:
-			var sp: = camera.unproject_position(head)
+		var boot := z.global_position + Vector3.UP * 0.98 - menu_fwd * 0.65
+		if camera and not camera.is_position_behind(boot) and vp.x > 1.0 and vp.y > 1.0:
+			var sp: = camera.unproject_position(boot)
 			if menu_glass_hits == 1 and ui.menu_backdrop.has_method("set_impact"):
 				ui.menu_backdrop.set_impact(Vector2(sp.x / vp.x, sp.y / vp.y))
 		ui.menu_backdrop.kick_now()

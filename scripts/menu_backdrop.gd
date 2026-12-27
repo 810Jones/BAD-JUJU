@@ -6,6 +6,7 @@ extends Control
 
 var _t: = 0.0
 var _cracked: = false
+var _impact_age := 0.0
 var _kick_flash: = 0.0
 var _impact: = Vector2(0.62, 0.56)
 var _segs: Array[PackedVector2Array] = []
@@ -44,6 +45,11 @@ func _process(delta: float) -> void :
 			_player.stop()
 		return
 	_t += delta
+	if _cracked:
+		_impact_age += delta
+		_crack_rect.modulate.a = 1.0 - smoothstep(1.8, 3.2, _impact_age)
+		if _impact_age >= 3.2:
+			clear_crack()
 	queue_redraw()
 
 	if _kick_flash > 0.0:
@@ -69,6 +75,7 @@ func _sync_crack() -> void :
 
 func _do_hit() -> void :
 	_cracked = true
+	_impact_age = 0.0
 	_kick_flash = 1.0
 	_grow = 0.0
 	_build_crack()
@@ -222,9 +229,12 @@ func _draw() -> void :
 		return
 
 	draw_rect(Rect2(Vector2.ZERO,s),Color(0.03,0.09,0.10,0.19))
-	var shade:=Color(0.015,0.025,0.02,0.84)
+	var shade:=Color("060b0df5")
 	var clear:=Color(0.015,0.025,0.02,0.0)
-	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(s.x*0.63,0),Vector2(s.x*0.63,s.y),Vector2(0,s.y)]),PackedColorArray([shade,clear,clear,shade]))
+	if s.y > s.x:
+		draw_polygon(PackedVector2Array([Vector2(0,s.y*0.3),Vector2(s.x,s.y*0.3),s,Vector2(0,s.y)]),PackedColorArray([clear,clear,shade,shade]))
+	else:
+		draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(s.x*0.73,0),Vector2(s.x*0.73,s.y),Vector2(0,s.y)]),PackedColorArray([shade,clear,clear,shade]))
 	for k in 128:
 		var y:=fposmod(k*139.0+_t*(420.0+float(k%4)*85),s.y)
 		var x:=fposmod(k*209.0-y*0.16,s.x)
@@ -234,7 +244,7 @@ func _draw() -> void :
 		draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, 0.22 * f))
 
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.18 * _kick_flash * (1.0 - f)))
-	if _cracked:
+	if _cracked and _impact_age < 1.8:
 		_draw_dent(s)
 
 
