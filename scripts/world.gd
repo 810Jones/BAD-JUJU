@@ -74,6 +74,9 @@ var _slice_start: = 0
 
 func build_async(on_step: Callable) -> void :
 	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, 0.1)
+	if forest_only:
+		await _build_pine_forest(on_step)
+		return
 	var steps: = [
 		["Laying the ground", _build_nav_region], ["Laying the ground", _build_ground], ["Paving the roads", _build_roads], 
 		["Fencing the camp", _build_base], ["Raising the town", _build_streets], ["Raising the town", _build_buildings.bind("streets")], 
@@ -144,6 +147,33 @@ func build_async(on_step: Callable) -> void :
 
 
 	await get_tree().process_frame
+	on_step.call("Ready", 1.0)
+
+
+func _build_pine_forest(on_step: Callable) -> void:
+	on_step.call("Opening Pine Forest", 0.1)
+	await _build_nav_region()
+	var forest: Node3D = preload("res://scenes/map/pine_forest_base.tscn").instantiate()
+	forest.position = Vector3(-245.0, 0.0, -52.5)
+	add_child(forest)
+	var spawn := Marker3D.new()
+	spawn.name = "SpawnMarker"
+	spawn.position = Omj.MENU_CAMP
+	add_child(spawn)
+	var shop := Marker3D.new()
+	shop.name = "ShopMarker"
+	shop.position = Omj.MENU_CAMP + Vector3(40, 0, 0)
+	add_child(shop)
+	var warehouse := Marker3D.new()
+	warehouse.name = "WarehouseMarker"
+	warehouse.position = Omj.MENU_CAMP + Vector3(-40, 0, 20)
+	add_child(warehouse)
+	on_step.call("Mapping Pine Forest", 0.7)
+	var start := Time.get_ticks_msec()
+	await get_tree().physics_frame
+	nav_region.bake_navigation_mesh(true)
+	await nav_region.bake_finished
+	bake_ms = Time.get_ticks_msec() - start
 	on_step.call("Ready", 1.0)
 
 
@@ -752,7 +782,7 @@ func _build_nav_region() -> void :
 	nm.agent_max_climb = 0.5
 
 	var half: = MapLayout.GROUND_SIZE / 2 + 10
-	nm.filter_baking_aabb = AABB(Vector3( - half, -2.0, - half), Vector3(half * 2, 8.0, half * 2))
+	nm.filter_baking_aabb = AABB(Vector3( - half, -20.0, - half), Vector3(half * 2, 40.0, half * 2))
 	nav_region.navigation_mesh = nm
 	add_child(nav_region)
 
