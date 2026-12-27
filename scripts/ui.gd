@@ -4,8 +4,6 @@ extends CanvasLayer
 const _PortraitFit = preload("res://scripts/portrait_fit.gd")
 
 signal start_pressed
-signal look_step(field: String, dir: int)
-signal name_changed(text: String)
 signal new_run_pressed
 signal weapon_pressed(weapon: String)
 signal reload_pressed
@@ -160,7 +158,6 @@ var melee_btn: Button
 var reload_btn: Button
 var create_panel: PanelContainer
 var name_edit: LineEdit
-var look_rows: = {}
 var banner_label: Label
 var joystick: Joystick
 var fire_btn: Button
@@ -625,6 +622,9 @@ func show_screen(which: String) -> void :
 	_sync_touch_visibility(which, touch)
 	create_panel.visible = which == "create"
 	difficulty_panel.visible = which == "difficulty"
+	if difficulty_panel.visible:
+		_set_difficulty(difficulty if DIFFICULTIES.has(difficulty) else "normal")
+		difficulty_btns[difficulty].grab_focus()
 	game_over.visible = which == "dead"
 	confirm_card.visible = which == "confirm_new"
 	menu_panel.visible = which in ["menu", "confirm_new"]
@@ -885,16 +885,7 @@ Weight %d/%d%s""" %[d.money, d.get("level", 1), d.get("xp", 0), d.get("xp_next",
 
 
 func render_create(profile: Profile) -> void :
-	if name_edit.text != profile.player_name:
-		name_edit.text = profile.player_name
-	for field in look_rows:
-		var row: Dictionary = look_rows[field]
-		row.value.text = Wardrobe.value_text(profile.look, field)
-		var sw = Wardrobe.swatch(profile.look, field)
-		row.swatch.visible = sw != null
-		if sw != null:
-			row.swatch.color = sw
-
+	create_panel.begin(profile)
 
 
 var save_warning:Label
@@ -1488,77 +1479,18 @@ func _build_touch_controls() -> void :
 
 
 func _build_create_panel() -> void :
-	var pv: = _side_panel()
-	create_panel = pv[0]
-	var v: VBoxContainer = pv[1]
-	v.add_child(_label("Your survivor", 24))
-	name_edit = LineEdit.new()
-	name_edit.placeholder_text = "Name"
-	name_edit.max_length = 16
-	name_edit.virtual_keyboard_enabled = true
-	name_edit.text_changed.connect( func(t): name_changed.emit(t))
-	v.add_child(name_edit)
-	for spec in Wardrobe.FIELDS:
-		v.add_child(_look_row(spec[0], spec[1]))
-	var start: = _primary("Begin")
-	look_save=start
-	start.custom_minimum_size.y = 48
-	start.pressed.connect( func(): start_pressed.emit())
-	v.add_child(start)
-	var back: = _button("Back to menu")
-	back.pressed.connect( func(): back_to_menu_pressed.emit())
-	v.add_child(back)
-
-
-
+	create_panel = preload("res://scripts/menu/survivor_editor.gd").new()
+	root.add_child(create_panel)
+	create_panel.build(self)
 
 
 func _create_view_size() -> Vector2:
-	var vp: = get_viewport()
-	return vp.get_visible_rect().size if vp else Vector2(1280, 720)
+	return get_viewport().get_visible_rect().size
 
 
-func _layout_create_for(sz: Vector2) -> void :
-	if create_panel == null:
-		return
-	var portrait: = sz.y > sz.x or sz.x < 500.0
-	if portrait:
-		create_panel.anchor_left = 0;create_panel.anchor_right = 1;create_panel.anchor_top = 1;create_panel.anchor_bottom = 1
-		create_panel.offset_left = 12;create_panel.offset_right = -12;create_panel.offset_bottom = -12
-		create_panel.offset_top = -12.0 - minf(sz.y * 0.58, 500.0)
-	else:
-		create_panel.anchor_left = 1;create_panel.anchor_right = 1;create_panel.anchor_top = 0;create_panel.anchor_bottom = 1
-		create_panel.offset_left = -352;create_panel.offset_right = -12;create_panel.offset_top = 12;create_panel.offset_bottom = -12
-	for b in _create_buttons(create_panel):
-		if not b.has_meta("land_min"):
-			b.set_meta("land_min", b.custom_minimum_size)
-		var land: Vector2 = b.get_meta("land_min")
-
-		b.custom_minimum_size = Vector2(maxf(land.x, 60.0), maxf(land.y, 60.0)) if portrait else land
-	var rows: = _first_vbox(create_panel)
-	if rows:
-		rows.add_theme_constant_override("separation", 3 if portrait else 6)
-
-
-func _first_vbox(n: Node) -> VBoxContainer:
-	for c in n.get_children():
-		if c is VBoxContainer:
-			return c
-		var d: = _first_vbox(c)
-		if d:
-			return d
-	return null
-
-
-func _create_buttons(n: Node) -> Array:
-	var out: = []
-	for c in n.get_children():
-		if c is Button:
-			out.append(c)
-		out.append_array(_create_buttons(c))
-	return out
-
-
+func _layout_create_for(sz: Vector2) -> void:
+	if create_panel:
+		create_panel.layout(sz)
 
 
 func _build_difficulty_panel() -> void :
@@ -1569,16 +1501,24 @@ func _build_difficulty_panel() -> void :
 	difficulty_safe.set_anchors_preset(Control.PRESET_FULL_RECT)
 	difficulty_safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	difficulty_panel.add_child(difficulty_safe)
-	var center: = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var center := VBoxContainer.new()
+	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	difficulty_safe.add_child(center)
 	difficulty_card = PanelContainer.new()
-	difficulty_card.custom_minimum_size = Vector2(440, 0)
+	difficulty_card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("071013e8")
+	plate.border_color = Color("efac53")
+	plate.border_width_top = 2
+	plate.set_content_margin_all(16)
+	difficulty_card.add_theme_stylebox_override("panel", plate)
 	difficulty_box = VBoxContainer.new()
 	difficulty_box.add_theme_constant_override("separation", 4)
-	difficulty_title = _label("How hard?", 24)
-	difficulty_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	difficulty_box.add_child(_label("DEEP FOREST    /    CAMPAIGN", 13, Color("efac53")))
+	difficulty_title = _label("DIFFICULTY", 36, Color("f8ecd5"))
+	difficulty_title.add_theme_font_override("font", preload("res://assets/fonts/ProtestRevolution-Regular.ttf"))
+	difficulty_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	difficulty_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	difficulty_box.add_child(difficulty_title)
 	difficulty_row = GridContainer.new()
@@ -1605,50 +1545,23 @@ func _build_difficulty_panel() -> void :
 	_set_difficulty(difficulty)
 	difficulty_actions = HBoxContainer.new()
 	difficulty_actions.add_theme_constant_override("separation", 6)
-	difficulty_next_btn = _primary("Next")
+	difficulty_next_btn = _button("Start campaign")
+	preload("res://scripts/menu/front.gd")._action(difficulty_next_btn, true, 48)
+	difficulty_next_btn.size_flags_stretch_ratio = 2.1
+	(difficulty_next_btn.get_meta("title") as Label).get_parent().alignment = BoxContainer.ALIGNMENT_CENTER
 	difficulty_next_btn.custom_minimum_size.y = 48
 	difficulty_next_btn.pressed.connect( func(): difficulty_chosen.emit())
 	difficulty_actions.add_child(difficulty_next_btn)
 	difficulty_back_btn = _button("Back")
+	preload("res://scripts/menu/front.gd")._action(difficulty_back_btn, false, 48)
 	difficulty_back_btn.pressed.connect( func(): back_to_menu_pressed.emit())
+	(difficulty_back_btn.get_meta("title") as Label).get_parent().alignment = BoxContainer.ALIGNMENT_CENTER
 	difficulty_actions.add_child(difficulty_back_btn)
+	difficulty_actions.move_child(difficulty_back_btn, 0)
 	difficulty_box.add_child(difficulty_actions)
 	difficulty_card.add_child(difficulty_box)
 	center.add_child(difficulty_card)
 	root.add_child(difficulty_panel)
-
-
-
-func _look_row(field: String, title: String) -> Control:
-	var row: = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	var l: = _label(title, 13, C_MUTED)
-	l.custom_minimum_size.x = 92
-	row.add_child(l)
-	var left: = _button("<")
-	left.custom_minimum_size = Vector2(40, 36)
-	(left.get_meta("title") as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	left.pressed.connect( func(): look_step.emit(field, -1))
-	row.add_child(left)
-	var mid: = HBoxContainer.new()
-	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	mid.add_theme_constant_override("separation", 6)
-	var swatch: = ColorRect.new()
-	swatch.custom_minimum_size = Vector2(22, 22)
-	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mid.add_child(swatch)
-	var value: = _label("", 13)
-	value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mid.add_child(value)
-	row.add_child(mid)
-	var right: = _button(">")
-	right.custom_minimum_size = Vector2(40, 36)
-	(right.get_meta("title") as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	right.pressed.connect( func(): look_step.emit(field, 1))
-	row.add_child(right)
-	look_rows[field] = {"value": value, "swatch": swatch}
-	return row
 
 
 
@@ -3260,46 +3173,9 @@ func _layout_modal_popups(sz: Vector2, safe: Rect2) -> void :
 	var text_fs: = 44 if portrait else (18 if small else 22)
 	var m: Dictionary = SafeAreaLayout.margins(sz, safe)
 	var avail_w: = sz.x - float(m.left) - float(m.right) - 2.0 * pad_x
-	var avail_h: = sz.y - float(m.top) - float(m.bottom) - 2.0 * pad_y
 	var want_w: = avail_w if portrait else minf(700.0, maxf(260.0, avail_w))
-
-	var note_h: = 88.0 if portrait else 64.0
-	var chrome: = 58.0 + note_h + 16.0 + 32.0
-	var fit_h: = (avail_h - chrome) / 4.0
-	var hard_h: = btn_h if fit_h >= btn_h else minf(btn_h, maxf(56.0, fit_h))
-	_apply_safe_margins(difficulty_safe, sz, safe, pad_y, pad_x)
 	_apply_safe_margins(confirm_safe, sz, safe, pad_y, pad_x)
 	_apply_safe_margins(game_over_safe, sz, safe, pad_y, pad_x)
-	if difficulty_card:
-		difficulty_card.custom_minimum_size.x = want_w
-	if difficulty_box:
-		difficulty_box.add_theme_constant_override("separation", 4)
-	if difficulty_title:
-		difficulty_title.add_theme_font_size_override("font_size", text_fs)
-		difficulty_title.custom_minimum_size.x = want_w - 24.0
-	if difficulty_note:
-		var note_fs: = 18 if portrait else maxi(14, text_fs - 16)
-		difficulty_note.add_theme_font_size_override("font_size", note_fs)
-		difficulty_note.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	if difficulty_note_wrap:
-		difficulty_note_wrap.custom_minimum_size = Vector2(maxf(120.0, want_w - 24.0), note_h)
-	if difficulty_row:
-		difficulty_row.columns = 1 if portrait else 3
-
-	var inner_card: = maxf(80.0, want_w - 32.0)
-	var diff_w: = inner_card if portrait else maxf(80.0, (inner_card - 12.0) / 3.0)
-	for k in difficulty_btns:
-		_style_popup_button(difficulty_btns[k], hard_h, other_fs, diff_w, false)
-	var action_w: = maxf(80.0, (inner_card - 6.0) / 2.0)
-	_style_popup_button(difficulty_next_btn, hard_h, other_fs, action_w, false)
-	_style_popup_button(difficulty_back_btn, hard_h, other_fs, action_w, false)
-	if difficulty_card and difficulty_card.get_combined_minimum_size().y > avail_h:
-		var over: = difficulty_card.get_combined_minimum_size().y - avail_h
-		hard_h = maxf(120.0, hard_h - over / 4.0)
-		for k in difficulty_btns:
-			_style_popup_button(difficulty_btns[k], hard_h, other_fs, diff_w, false)
-		_style_popup_button(difficulty_next_btn, hard_h, other_fs, action_w, false)
-		_style_popup_button(difficulty_back_btn, hard_h, other_fs, action_w, false)
 	if confirm_panel:
 		confirm_panel.custom_minimum_size.x = want_w
 	if confirm_title:
@@ -3360,26 +3236,24 @@ const DIFFICULTY_COLORS: = {"normal": Color("f08a24"), "hard": Color("e0302a"), 
 
 
 func _tint_difficulty(b: Button, c: Color) -> void :
-	var dark: = Color(c.r * 0.22, c.g * 0.22, c.b * 0.22, 0.96)
-	var idle: = _box(C_BTN, c.darkened(0.25), 6, 10)
-	idle.set_border_width_all(2)
-	var hov: = _box(dark.lightened(0.08), c, 6, 10)
-	hov.set_border_width_all(3)
-	var on: = _box(c.darkened(0.35), c.lightened(0.15), 6, 10)
-	on.set_border_width_all(4)
-	b.add_theme_stylebox_override("normal", idle)
-	b.add_theme_stylebox_override("hover", hov)
-	b.add_theme_stylebox_override("focus", hov)
-	b.add_theme_stylebox_override("pressed", on)
-	b.add_theme_stylebox_override("hover_pressed", on)
-	var tl: Label = b.get_meta("title")
-	tl.add_theme_color_override("font_color", c.lightened(0.35))
+	var front := preload("res://scripts/menu/front.gd")
+	b.add_theme_stylebox_override("normal", front._plate(Color("1d292c"), Color("68706c")))
+	b.add_theme_stylebox_override("hover", front._plate(Color("374342"), c))
+	var selected := front._plate(Color("394342"), c)
+	selected.border_width_left = 5
+	b.add_theme_stylebox_override("pressed", selected)
+	b.add_theme_stylebox_override("hover_pressed", selected)
+	var focus := front._plate(Color.TRANSPARENT, Color("f8ecd5"))
+	focus.set_border_width_all(1)
+	b.add_theme_stylebox_override("focus", focus)
 
 
 func _set_difficulty(d: String) -> void :
 	difficulty = d
 	for k in difficulty_btns:
-		difficulty_btns[k].button_pressed = k == d
+		difficulty_btns[k].set_pressed_no_signal(k == d)
+		var title: Label = difficulty_btns[k].get_meta("title")
+		title.add_theme_color_override("font_color", DIFFICULTY_COLORS[k].lightened(0.35) if k == d else Color("d8dfdb"))
 	difficulty_note.text = DIFFICULTIES[d][1]
 
 

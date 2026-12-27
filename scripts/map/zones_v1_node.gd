@@ -1261,6 +1261,12 @@ func _process(delta: float) -> void :
 	_tick_fallback_lift(g)
 	night_r = night_radius_for(g)
 	_update_front()
+	var preview: bool = g != null and g.mode == "menu" and g.menu_deep
+	$GasRing.visible = not preview
+	if g and g.world and g.world.gate:
+		g.world.gate.visible = not preview
+	if preview:
+		night_front.hide()
 	if g != null and str(g.get("mode")) == "play" and g.get("player") != null:
 		var cl: Variant = g.get("coop")
 		if cl != null and int(cl.get("role")) == CoopSession.Role.CLIENT:
@@ -1270,6 +1276,9 @@ func _process(delta: float) -> void :
 	if g != null and str(g.mode) == "play" and g.player != null:
 		target = Z.profile(g.player.position)
 		night_show = 0.25 + 0.75 * float(target.night)
+	elif preview:
+		target = Z.profile(g.camera.position)
+		night_show = 1.0
 	var k: = minf(1.0, delta * 0.8)
 	for key in current:
 		if current[key] is Color:

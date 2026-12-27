@@ -449,17 +449,24 @@ func revive() -> void :
 	play("idle")
 
 
-func _tint_surfaces(tint: Color) -> void :
+func _tint_survivor(look: Dictionary) -> void:
+	# The imported Ch01 and Ch02 outfits have different material boundaries.
+	var skin: Color = Wardrobe.TONES[look.tone] / Wardrobe.TONES[1]
+	var shirt: Color = look.get("shirt_tint", Wardrobe.SHIRT_COLORS[look.shirt_color])
+	var colors := {
+		"Ch01_Body": skin, "Ch02_Body": skin,
+		"Ch01_Shirt": shirt, "Ch02_Cloth": shirt,
+		"Ch01_Pants": Wardrobe.PANTS_COLORS[look.pants_color] / Wardrobe.PANTS_COLORS[0],
+		"Ch02_Hair": Wardrobe.HAIR_COLORS[look.hair_color] / Wardrobe.HAIR_COLORS[3]
+	}
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
-
-		if not String(mi.name).to_lower().contains("shirt") or mi.mesh == null:
-			continue
-		for s in mi.mesh.get_surface_count():
-			var mat: Material = mi.get_active_material(s)
-			if mat is BaseMaterial3D:
-				var tinted: BaseMaterial3D = (mat as BaseMaterial3D).duplicate()
-				tinted.albedo_color = tint
-				mi.set_surface_override_material(s, tinted)
+		var part := String(mi.name).trim_suffix("Far")
+		if colors.has(part) and mi.mesh:
+			# MixamoCharacter duplicates each surface for this instance at setup.
+			for index in mi.mesh.get_surface_count():
+				var mat: Material = mi.get_active_material(index)
+				if mat is BaseMaterial3D:
+					mat.albedo_color = colors[part]
 
 
 func apply_look(look: Variant) -> void :
@@ -475,11 +482,7 @@ func apply_look(look: Variant) -> void :
 			modular = true
 			break
 	if not modular:
-
-
-		var tint: Variant = l.get("shirt_tint", null)
-		if tint is Color:
-			_tint_surfaces(tint)
+		_tint_survivor(l)
 		return
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		mi.visible = String(mi.name) in worn

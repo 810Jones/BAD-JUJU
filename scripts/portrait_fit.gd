@@ -83,34 +83,26 @@ static func fit_menu(ui: Node, sz: Vector2) -> void:
 
 static func fit_difficulty(ui: Node, sz: Vector2) -> void :
 	var w: = max_panel(sz)
-	var card: Control = ui.get("difficulty_card")
-	if card:
-		card.custom_minimum_size = Vector2(w, 0)
-	var row: GridContainer = ui.get("difficulty_row")
-	if row:
-		row.columns = 1 if sz.x < 520.0 else 3
-	var note: Label = ui.get("difficulty_note")
-	if note:
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		note.custom_minimum_size.x = maxf(120.0, w - 24.0)
-	var wrap: Control = ui.get("difficulty_note_wrap")
-	if wrap:
-		wrap.custom_minimum_size = Vector2(maxf(120.0, w - 24.0), 72.0)
-	var title: Label = ui.get("difficulty_title")
-	if title:
-		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		title.custom_minimum_size.x = maxf(120.0, w - 24.0)
-		title.add_theme_font_size_override("font_size", 22)
-	var btn_w: = w - 28.0 if sz.x < 520.0 else maxf(72.0, (w - 40.0) / 3.0)
-	var btns: Dictionary = ui.get("difficulty_btns") if ui.get("difficulty_btns") != null else {}
-	for k in btns:
-		var b: Control = btns[k]
-		if b:
-			b.custom_minimum_size = Vector2(btn_w, 48.0)
-	for key in ["difficulty_next_btn", "difficulty_back_btn"]:
-		var act: Control = ui.get(key)
-		if act:
-			act.custom_minimum_size = Vector2(maxf(80.0, (w - 40.0) / 2.0), 48.0)
+	if ui.difficulty_card:
+		var portrait := sz.y > sz.x
+		var pad := 12 if portrait or sz.y < 500 else 36
+		for side in ["left", "right", "top", "bottom"]:
+			ui.difficulty_safe.add_theme_constant_override("margin_" + side, pad)
+		var width := minf(sz.x - 2 * pad, clampf(sz.x * 0.42, 380, 490))
+		var compact := sz.y < 400
+		ui.difficulty_card.custom_minimum_size = Vector2(width, 0)
+		ui.difficulty_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if portrait else Control.SIZE_SHRINK_BEGIN
+		ui.difficulty_box.add_theme_constant_override("separation", 5 if compact else 12)
+		ui.difficulty_title.add_theme_font_size_override("font_size", 26 if compact else 38)
+		ui.difficulty_row.columns = 1 if portrait or sz.y > 530 else 3
+		for b in ui.difficulty_btns.values():
+			b.custom_minimum_size = Vector2(0, 44 if compact else 50)
+			b.get_meta("title").add_theme_font_size_override("font_size", 14 if width < 420 else 17)
+		ui.difficulty_note_wrap.custom_minimum_size = Vector2(0, 76 if width < 380 else 68)
+		ui.difficulty_note.add_theme_font_size_override("font_size", 14 if width < 420 else 16)
+		ui.difficulty_note.add_theme_color_override("font_color", Color("d9ded7"))
+		for button in [ui.difficulty_next_btn, ui.difficulty_back_btn]:
+			button.get_meta("title").add_theme_font_size_override("font_size", 13 if width < 390 else 15)
 	var online: Control = ui.get("online_confirm")
 	if online:
 		for c in online.get_children():

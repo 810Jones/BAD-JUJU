@@ -15,13 +15,13 @@ const LIGHTS: = {
 
 	"sunset": {"sky": Color("b0603f"), "sun": 1.25, "sun_color": Color("ff8a3c"), "ambient": 0.42, "ambient_color": Color("b47a8c"), "flood": 0.0, "exposure": 0.95, "fire": 1.6}, 
 
-	"deep_night": {"sky": Color("1f3a16"), "sun": 0.3, "sun_color": Color("a4b8e0"), "ambient": 0.17, "ambient_color": Color("4c6a4c"), "flood": 0.0, "exposure": 0.95, "fire": 0.0}, 
+	"deep_night": {"sky": Color("364658"), "sun": 0.3, "sun_color": Color("a4b8e0"), "ambient": 0.17, "ambient_color": Color("8196aa"), "flood": 0.0, "exposure": 0.95, "fire": 0.0},
 }
 
 const MENU_SKY: = {
 	"sunset": {"top": Color("3a1f55"), "horizon": Color("ff7a33"), "ground_h": Color("6a3326"), "ground_b": Color("0d0807"), "curve": 0.11}, 
 
-	"deep_night": {"top": Color("0a1430"), "horizon": Color("2b4a2a"), "ground_h": Color("070b07"), "ground_b": Color("000000"), "curve": 0.14}, 
+	"deep_night": {"top": Color("0a1430"), "horizon": Color("778899"), "ground_h": Color("191d22"), "ground_b": Color("000000"), "curve": 0.14},
 }
 const MENU_SKY_FADE: = 2.2
 const MENU_MOON_ELEV: = 24.0

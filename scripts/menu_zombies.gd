@@ -32,13 +32,13 @@ static func spawn_bg(m: Node) -> void :
 	a.set_meta("mz", {
 		"who": "A", "state": "wait", "t": randf_range(0.15, 0.7), "side": side_a, 
 		"pace": randf_range(0.85, 1.15), "phase": phase_a, 
-		"depth": 11.2, "heading": 0.0,
+		"depth": m.RUNNER_DEPTH + 1.6, "heading": 0.0,
 	})
 	var b: = _new_zombie(m, "runner", "zombie_runner_lean")
 	b.set_meta("mz", {
 		"who": "B", "state": "wait", "t": randf_range(0.35, 1.1), "side": - side_a, 
 		"pace": randf_range(0.85, 1.15), "phase": phase_b, 
-		"depth": 14.6, "heading": 0.0,
+		"depth": m.RUNNER_DEPTH + 4.8, "heading": 0.0,
 	})
 	a.visible = false
 	b.visible = false

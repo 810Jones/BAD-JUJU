@@ -218,7 +218,7 @@ const MENU_FOREST_EYE_H: = 1.45
 const MENU_FOREST_DISTS: = [26.0, 22.0, 18.0]
 const MENU_FOREST_LANE: = 1.7
 const MENU_FOREST_RUN_FROM: = 9.0
-const RUNNER_DEPTH := 9.5
+const RUNNER_DEPTH := 15.0
 const MENU_FOREST_STAND: = 2.9
 
 
@@ -228,17 +228,12 @@ const MENU_HIT_STOP_SCALE: = 0.04
 const MENU_SHAKE_AMP: = 0.15
 
 
-const MENU_PUSH_SECONDS: = 4.6
-const MENU_PUSH_MAX: = 34.0
-const MENU_PUSH_LEFT: = 0.75
-const MENU_PUSH_TURN: = 6.0
-const MENU_SUNSET_HOLD: = 1.3
-var menu_shake: = 0.0
+const BARREN_EYE := Vector3(-358, 1.75, -164)
+const BARREN_LOOK := Vector3(-373, 1.5, -174)
+var menu_shake := 0.0
 var menu_kick_done: = false
 var menu_push_t: = -1.0
-var menu_push_dist: = 0.0
 var menu_deep: = false
-var menu_ravens: Node3D
 
 var create_in_run: = false
 var _create_return: Array = []
@@ -857,6 +852,17 @@ func _edit_character() -> void:
 	(ui.look_save.get_meta("title") as Label).text="Save & return"
 
 func _start_from_menu() -> void :
+	if mode == "create":
+		var previous_look := profile.look
+		var previous_name := profile.player_name
+		profile.look = ui.create_panel.draft.duplicate()
+		profile.player_name = ui.name_edit.text.strip_edges()
+		if not profile.save():
+			profile.look = previous_look
+			profile.player_name = previous_name
+			ui.save_failed(true)
+			return
+		ui.save_failed(false)
 	if editing_menu_look:
 		_enter_menu()
 		return
@@ -1138,8 +1144,6 @@ func _build_world() -> void :
 
 func _connect_ui() -> void :
 	ui.start_pressed.connect(_start_from_menu)
-	ui.look_step.connect(_on_look_step)
-	ui.name_changed.connect( func(t): profile.player_name = t;profile.save())
 	ui.new_run_pressed.connect( func(): player.avatar.revive();_enter_menu())
 	ui.weapon_pressed.connect(_select_weapon)
 	ui.reload_pressed.connect(_start_reload)
@@ -1423,13 +1427,16 @@ func _frame_camera(which: String) -> void :
 			(n as MeshInstance3D).visible = true
 		world.set_meta("menu_logs_hidden", false)
 	var p: = player.position if player else Vector3.ZERO
-	if which == "menu" and menu_forest and _menu_forest_view():
+	if which == "menu" and menu_deep:
+		var drift := sin(elapsed * 0.16) * 0.17
+		cam_pos = BARREN_EYE + Vector3(drift, 0, 0)
+		cam_target = BARREN_LOOK
+	elif which == "menu" and menu_forest and _menu_forest_view():
 		var drift_f: = Vector3(0, sin(elapsed * 0.09) * 0.03, 0) + menu_right * cos(elapsed * 0.11) * 0.05
 		drift_f -= menu_fwd * 0.06 * menu_cam_kick * menu_cam_kick
 		drift_f += Vector3(0, 0.03, 0) * menu_cam_kick * menu_cam_kick
 
-		var pf: = _menu_push_frac()
-		var push: = (menu_fwd - menu_right * MENU_PUSH_LEFT).normalized() * menu_push_dist * pf
+		var push := menu_fwd * smoothstep(0.0, 0.55, menu_push_t) * 2.6
 		var shake: = Vector3.ZERO
 		var aim: = Vector3.ZERO
 		if menu_shake > 0.001:
@@ -1437,7 +1444,7 @@ func _frame_camera(which: String) -> void :
 			shake = (menu_right * sin(elapsed * 83.0) + Vector3.UP * cos(elapsed * 71.0) * 0.8 + menu_fwd * sin(elapsed * 59.0) * 0.4) * amp
 			aim = (menu_right * cos(elapsed * 97.0) + Vector3.UP * sin(elapsed * 89.0)) * amp * 2.2
 		cam_pos = menu_eye + drift_f + push + shake
-		cam_target = menu_look + drift_f + push + shake + aim - menu_right * MENU_PUSH_TURN * pf
+		cam_target = menu_look + drift_f + push + shake + aim
 		var view_size:=get_viewport().get_visible_rect().size
 		if view_size.x<view_size.y and menu_push_t<0:
 			cam_target = Omj.MENU_CAMP + Vector3.UP * 0.65 + drift_f
@@ -1458,6 +1465,12 @@ func _frame_camera(which: String) -> void :
 		var pose: Array = CreateFraming.create_camera(p, CreateFraming.is_portrait(cvs))
 		cam_pos = pose[0]
 		cam_target = pose[1]
+		if ui.create_panel.close_up:
+			var focus := p + Vector3.UP * (1.54 if ui.create_panel.draft.body == 1 else 1.65)
+			var portrait := CreateFraming.is_portrait(cvs)
+			var offset := Vector3(0, -0.45, 0) if portrait else Vector3(0.37, -0.07, -0.14)
+			cam_pos = focus + Vector3(0.36, 0.02, 0.94) * (1.6 if portrait else 1.0) + offset
+			cam_target = focus + offset
 	else:
 
 		if has_meta("forest_cam"):
@@ -1613,14 +1626,6 @@ func _finish_create_in_run() -> void :
 	_frame_camera("play")
 	_save_run()
 	_update_hud()
-
-
-func _on_look_step(field: String, dir: int) -> void :
-	profile.look = Wardrobe.step(profile.look, field, dir)
-	profile.save()
-	player.apply_look(profile.look)
-	ui.render_create(profile)
-
 
 
 func _run_sweep(delta: float) -> void :
@@ -2524,7 +2529,7 @@ func _unhandled_input(event: InputEvent) -> void :
 			return
 		_fire_nearest()
 	elif mode == "create" and _is_preview_drag(event):
-		if event.position.x < get_viewport().get_visible_rect().size.x * 0.6:
+		if not ui.create_panel.get_global_rect().has_point(event.position):
 			var sens: = float(_look_settings().get("look_sensitivity", 1.0))
 			player.rotation.y += event.relative.x * Platform.LOOK_PIXEL_SCALE * sens
 			create_drag_pause = CREATE_DRAG_PAUSE
@@ -3194,10 +3199,6 @@ func _process(delta: float) -> void :
 		ui.set_fps(Engine.get_frames_per_second())
 	elif ui:
 		ui.set_fps(-1)
-	if _menu_cut_live and mode != "menu":
-		_menu_cut_live = false
-		_menu_swamp_clear(false)
-		_menu_path_cut(false)
 	if ui:
 		ui.tick_chat(delta)
 	_coop_frame_delta = delta
@@ -3307,8 +3308,8 @@ func _process(delta: float) -> void :
 	elif mode == "create":
 		if create_drag_pause > 0:
 			create_drag_pause -= delta
-		else:
-			player.rotation.y += delta * 0.35
+		elif not ui.create_panel.close_up:
+			player.rotation.y += delta * 0.17
 		_run_sweep(delta)
 	var follow: = Platform.camera_lerp_rate(float(profile.settings.get("look_smoothing", Platform.SMOOTH_DEFAULT)) if profile else Platform.SMOOTH_DEFAULT)
 
@@ -3448,6 +3449,8 @@ func _on_input_mode_chosen(mode: String) -> void :
 
 
 func _enter_menu() -> void :
+	if mode == "create":
+		player.apply_look(profile.look)
 	if player and player.avatar and player.avatar.pose: player.avatar.pose.contact=Callable()
 	if editing_menu_look:
 		editing_menu_look=false
@@ -3477,11 +3480,9 @@ func _enter_menu() -> void :
 		cycle.running = false
 	light_state = "sunset"
 	menu_push_t = -1.0
-	menu_push_dist = 0.0
 	menu_deep = false
 	menu_kick_done = false
 	menu_shake = 0.0
-	_menu_reset_deep()
 	run = {}
 	_clear_zombies()
 
@@ -3733,157 +3734,40 @@ func _on_new_game() -> void :
 
 
 func _push_into_forest() -> void :
-	if mode != "menu" or not (menu_forest and menu_view_ready) or menu_push_t >= 0.0:
-		ui.show_screen("difficulty")
+	if mode != "menu" or menu_push_t >= 0.0:
 		return
-	if ui.has_method("hide_menu_for_push"):
-		ui.hide_menu_for_push()
-	if ui.menu_backdrop and ui.menu_backdrop.has_method("clear_crack"):
-		ui.menu_backdrop.clear_crack()
-	if menu_runner and is_instance_valid(menu_runner):
-		zombies.erase(menu_runner)
-		menu_runner.queue_free()
+	menu_push_t = 0.0
+	ui.hide_menu_for_push()
+	ui.menu_backdrop.clear_crack()
+	_clear_zombies()
 	menu_runner = null
 	menu_runner_state = "wait"
 	menu_kick_done = true
 	menu_shake = 0.0
 	menu_cam_kick = 0.0
-	menu_push_dist = MENU_PUSH_MAX
-	menu_push_t = 0.0
-	_menu_path_cut(true)
-
-	get_tree().create_timer(MENU_SUNSET_HOLD).timeout.connect(_menu_fall_night)
-	await get_tree().create_timer(MENU_PUSH_SECONDS).timeout
-	if mode != "menu":
+	var fade := ColorRect.new()
+	fade.color = Color("070a0c")
+	fade.modulate.a = 0
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.root.add_child(fade)
+	var transition := create_tween()
+	transition.tween_property(fade, "modulate:a", 1.0, 0.48).set_trans(Tween.TRANS_SINE)
+	await transition.finished
+	if mode != "menu" or menu_push_t < 0:
+		fade.queue_free()
 		return
-	menu_push_t = MENU_PUSH_SECONDS
 	menu_deep = true
-	ui.show_screen("difficulty")
-
-
-func _menu_reset_deep() -> void :
-	_menu_swamp_clear(false)
-	_menu_path_cut(false)
-	if menu_ravens and is_instance_valid(menu_ravens):
-		menu_ravens.queue_free()
-	menu_ravens = null
-	var thick: = world.get_node_or_null("MenuThickForestRoot") if world else null
-	if thick:
-		for n in ["MenuThickForest/ThickBushes", "MenuThickForest/ThickFerns", "MenuThickForest/MenuShrubs"]:
-			var u: = thick.get_node_or_null(n) as Node3D
-			if u:
-				u.show()
-
-
-
-func _menu_fall_night() -> void :
-	if mode != "menu" or menu_push_t < 0.0:
-		return
 	light_state = "deep_night"
-	_menu_swamp_clear(true)
 	if weather and weather.has_method("set_menu_sky"):
 		weather.set_menu_sky("deep_night")
-	var thick: = world.get_node_or_null("MenuThickForestRoot") if world else null
-	if thick:
-		for n in ["MenuThickForest/ThickBushes", "MenuThickForest/ThickFerns", "MenuThickForest/MenuShrubs"]:
-			var u: = thick.get_node_or_null(n) as Node3D
-			if u:
-				var tw: = create_tween()
-				tw.tween_interval(1.0)
-				tw.tween_callback(u.hide)
-	if menu_ravens == null or not is_instance_valid(menu_ravens):
-		menu_ravens = preload("res://scripts/menu/menu_ravens.gd").new()
-		add_child(menu_ravens)
-		menu_ravens.setup(Vector3(menu_eye.x, 0, menu_eye.z), (menu_fwd - menu_right * MENU_PUSH_LEFT).normalized(), menu_right)
-	if audio and audio.has_method("has_sound") and audio.has_sound("raven"):
-		audio.play("raven", null, -6, 0.1)
-
-
-
-func _menu_swamp_clear(hide_them: bool) -> void :
-	if world == null or not menu_view_ready:
-		return
-	var MF: = preload("res://scripts/menu/menu_forest.gd")
-	var sc: Vector3 = MF.swamp_centre(menu_eye, menu_fwd, menu_right)
-	var ce: Vector3 = Vector3(menu_eye.x, 0, menu_eye.z) + MF.pan_dir(menu_fwd, menu_right) * MENU_PUSH_MAX
-	var ce2: = Vector2(ce.x, ce.z)
-	var vd: Vector3 = MF.view_dir(menu_fwd, menu_right)
-	var vd2: = Vector2(vd.x, vd.z)
-	for rim in world.find_children("SwampMoonRim", "OmniLight3D", true, false):
-		(rim as Light3D).visible = hide_them
-	for n in world.find_children("Tree*", "MultiMeshInstance3D", true, false):
-		var mmi: = n as MultiMeshInstance3D
-		if mmi.multimesh == null or mmi.get_parent() is Node3D and String(mmi.get_parent().name).begins_with("Menu"):
-			continue
-		var bb: = mmi.global_transform * mmi.multimesh.get_aabb()
-		if bb.size.x > 90.0 or bb.size.z > 90.0:
-			continue
-		var c: = bb.get_center()
-		var far_card: = String(mmi.name).begins_with("TreeImpostors") and MF.in_swamp_cone(Vector2(c.x, c.z), ce2, vd2, 320.0)
-		if Vector2(c.x - sc.x, c.z - sc.z).length() < 50.0 or MF.in_swamp_cone(Vector2(c.x, c.z), ce2, vd2, 84.0) or far_card:
-			if hide_them and mmi.visible:
-				mmi.visible = false
-				mmi.set_meta("menu_swamp_hidden", true)
-				_menu_cut_live = true
-			elif not hide_them and mmi.has_meta("menu_swamp_hidden"):
-				mmi.visible = true
-				mmi.remove_meta("menu_swamp_hidden")
-
-
-var _menu_cut_live: = false
-
-
-
-func _menu_path_cut(cut: bool) -> void :
-	if world == null or not menu_view_ready:
-		return
-	var MF: = preload("res://scripts/menu/menu_forest.gd")
-	var e2: = Vector2(menu_eye.x, menu_eye.z)
-	var pd: Vector3 = MF.pan_dir(menu_fwd, menu_right)
-	var pd2: = Vector2(pd.x, pd.z)
-	var ce2: = e2 + pd2 * MENU_PUSH_MAX
-	var vd: Vector3 = MF.view_dir(menu_fwd, menu_right)
-	var vd2: = Vector2(vd.x, vd.z)
-	for n in world.find_children("*", "MultiMeshInstance3D", true, false):
-		var mmi: = n as MultiMeshInstance3D
-		var mm: = mmi.multimesh
-		if mm == null:
-			continue
-		if not cut:
-			if mmi.has_meta("menu_path_cut"):
-				var saved: Dictionary = mmi.get_meta("menu_path_cut")
-				for i in saved:
-					mm.set_instance_transform(int(i), saved[i])
-				mmi.remove_meta("menu_path_cut")
-			continue
-		var nm: = String(mmi.name)
-		var is_tree: = nm.begins_with("Tree")
-		var par: = mmi.get_parent()
-		var bushy: = nm.begins_with("Thick") or (par != null and String(par.name) == "MenuShrubs")
-		if not (is_tree or bushy) or mm.transform_format != MultiMesh.TRANSFORM_3D:
-			continue
-		var rad: = 3.2 if is_tree else 0.9
-		var saved: = {}
-		var gx: = mmi.global_transform
-		for i in mm.instance_count:
-			var xf: = mm.get_instance_transform(i)
-			var o: = gx * xf.origin
-			if MF.clear_of_path(Vector2(o.x, o.z), rad, e2, ce2, vd2, pd2):
-				continue
-			saved[i] = xf
-			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), xf.origin))
-		if not saved.is_empty():
-			mmi.set_meta("menu_path_cut", saved)
-			_menu_cut_live = true
-
-
-func _menu_push_frac() -> float:
-	if menu_deep:
-		return 1.0
-	if menu_push_t < 0.0:
-		return 0.0
-	var x: = clampf(menu_push_t / MENU_PUSH_SECONDS, 0.0, 1.0)
-	return x * x * (3.0 - 2.0 * x)
+	_frame_camera("menu")
+	camera.position = cam_pos
+	cam_look = cam_target
+	camera.look_at(cam_look)
+	ui.show_screen("difficulty")
+	var reveal := create_tween()
+	reveal.tween_property(fade, "modulate:a", 0.0, 0.55)
+	reveal.tween_callback(fade.queue_free)
 
 
 func _on_load_game() -> void :
