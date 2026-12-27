@@ -1036,6 +1036,19 @@ func _dialogue_choice(label: String, callback: Callable) -> void:
 func _open_dialogue(kind: String) -> void:
 	_dialogue_kind = kind
 	game.set_meta("forest_lock", true)
+	var subject: Node3D = null
+	if kind in ["lusth", "lusth_social"]:
+		subject = lusth
+	elif kind == "jones_departure":
+		subject = jones
+	if is_instance_valid(subject) and is_instance_valid(game.player):
+		var toward_player: Vector3 = game.player.global_position - subject.global_position
+		toward_player.y = 0
+		if toward_player.length_squared() < 0.01:
+			toward_player = Vector3(0, 0, 1)
+		toward_player = toward_player.normalized()
+		var focus: Vector3 = subject.global_position + Vector3.UP * 1.45
+		game.set_meta("forest_cam", [focus + toward_player * 2.5 + Vector3.UP * 0.15, focus])
 	_show_dialogue_root()
 
 
@@ -1059,28 +1072,29 @@ func _show_dialogue_root() -> void:
 			_dialogue_choice("Return outside", _leave_school)
 		"lusth":
 			speaker_label.text = "LUSTH"
-			line_label.text = "You came back for me. I thought that pack had me."
-			_dialogue_choice("Are you hurt?", _dialogue_reply.bind("Mostly scared. I can walk."))
-			_dialogue_choice("Where did you get that ammo?", _dialogue_reply.bind("From a food truck in the woods. The sign still says HOT MEALS."))
-			_dialogue_choice("Show me the truck.", _finish_lusth)
+			line_label.text = "Jones sent you? I thought the infected had me. Thanks for coming."
+			_dialogue_choice("Are you hurt?", _dialogue_reply.bind("Shaken, but I can walk. We should move before more of them find us."))
+			_dialogue_choice("Who are you?", _dialogue_reply.bind("Lusth. I run a little gun shop out of an old food trailer. Or I did, before I got stranded out here."))
+			_dialogue_choice("What about the radiation?", _dialogue_reply.bind("Keep an eye on your watch. The radiation keeps moving, and these trails won't stay safe forever."))
+			_dialogue_choice("Let's get you back.", _finish_lusth)
 		"lusth_social":
 			speaker_label.text = "LUSTH"
-			line_label.text = "The truck is open. I have been watching the western trail."
+			line_label.text = "Good to see you again. The trailer is still standing, and so am I."
 			_dialogue_choice("Is the trail safe?", _dialogue_reply.bind("Safe enough to walk. Keep the dead trees to your left, then follow the broken boards."))
 			_dialogue_choice("Know anything about the school?", _dialogue_reply.bind("Only that the ground under it sounds hollow. Three floors, someone said."))
 			_dialogue_choice("See you later.", _close_dialogue)
 		"radio":
 			speaker_label.text = "OLD MAN JONES • RADIO"
-			line_label.text = "Hello? Is somebody there? The bell keeps ringing."
-			_dialogue_choice("Who is this?", _dialogue_reply.bind("My name is Jones. I think. Is it morning?"))
-			_dialogue_choice("Where are you?", _dialogue_reply.bind("There was a bell. Children running downstairs. Three floors below."))
-			_dialogue_choice("Can you help?", _dialogue_reply.bind("Find the school. Don't follow the water yet."))
-			_dialogue_choice("Keep listening.", _finish_radio)
+			line_label.text = "Hello? Someone on this frequency? I thought the radio was dead."
+			_dialogue_choice("Who is this?", _dialogue_reply.bind("Jones. Old Man Jones, they called me. Is that you, Agent? No... your voice is different."))
+			_dialogue_choice("Where are you?", _dialogue_reply.bind("I was near a bell, I think. No, that was before. These woods all sound the same."))
+			_dialogue_choice("Can you hear me?", _dialogue_reply.bind("For now. Keep that radio close. If the signal holds, I can reach you again."))
+			_dialogue_choice("Stay on this frequency.", _finish_radio)
 		"jones_departure":
 			speaker_label.text = "AGENT JONES"
-			line_label.text = "The supply route is open. I have to check the eastern signal before it goes quiet."
-			_dialogue_choice("Where will you go?", _dialogue_reply.bind("East of the tree line. You have the camp and the watch. Keep both running."))
-			_dialogue_choice("What if I need help?", _dialogue_reply.bind("Use the radio when you find it. I will listen, but I cannot stay here."))
+			line_label.text = "Someone is stranded out there. Once the radio is working, we'll have a better chance of staying in touch."
+			_dialogue_choice("Where will you go?", _dialogue_reply.bind("I have another lead to follow. Keep moving, and watch the radiation. I'll find you again."))
+			_dialogue_choice("What if I need help?", _dialogue_reply.bind("Use the radio. If I can't answer, someone else might. Don't count on a safe place staying safe forever."))
 			_dialogue_choice("I can take it from here.", _finish_jones_departure)
 
 
@@ -1091,6 +1105,8 @@ func _dialogue_reply(reply: String) -> void:
 
 
 func _close_dialogue() -> void:
+	if _dialogue_kind in ["lusth", "lusth_social", "jones_departure"]:
+		game.remove_meta("forest_cam")
 	_dialogue_kind = ""
 	_clear_choices()
 	choice_box.visible = false
@@ -1112,7 +1128,7 @@ func _finish_radio() -> void:
 	var st: Dictionary = ensure(game.run)
 	st.radio_unlocked = true
 	st.radio_heard = true
-	game.ui.toast("Radio unlocked • School clue saved")
+	game.ui.toast("Radio unlocked • A voice came through")
 	_close_dialogue()
 	_save()
 

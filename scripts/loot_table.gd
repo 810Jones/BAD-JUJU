@@ -6,10 +6,10 @@ const RARITY_COLORS: = {
 	"common": Color("e8e4dc"), "uncommon": Color("6fd46a"), "rare": Color("5aa8ff"), "elite": Color("ffc93c"), 
 }
 const TIERS: = {
-	"common": {"count": [1, 3], "weights": [60, 28, 11, 1]}, 
-	"rare": {"count": [2, 4], "weights": [30, 38, 28, 4]}, 
-	"drop": {"count": [1, 1], "weights": [55, 30, 14, 1]}, 
-	"boss": {"count": [3, 5], "weights": [0, 30, 55, 15]}, 
+	"common": {"count": [3, 5], "weights": [60, 28, 11, 1]},
+	"rare": {"count": [4, 7], "weights": [30, 38, 28, 4]},
+	"drop": {"count": [1, 1], "weights": [55, 30, 14, 1]},
+	"boss": {"count": [3, 5], "weights": [0, 30, 55, 15]},
 }
 const KINDS: = ["food", "medicine", "ammo", "weapon", "material", "valuable", "clothing"]
 
@@ -97,12 +97,12 @@ const THEMES: = {
 	"stash": {"food": 1, "medicine": 1, "ammo": 1, "weapon": 1, "material": 1, "valuable": 1, "clothing": 1}, 
 
 
-	"forest": {"valuable": 6, "food": 1, "ammo": 1, "medicine": 1}, 
+	"forest": {"valuable": 3, "food": 3, "ammo": 2, "medicine": 2, "material": 2, "weapon": 1, "clothing": 1},
 }
 
 
 const THEME_ITEMS: = {
-	"forest": ["cash", "food", "water", "ammo", "bandages", "medicine"], 
+	"forest": ["cash", "food", "water", "ammo", "bandages", "medicine", "wood", "scrap", "nails", "fuel", "phone", "watch", "wool_hat", "scarf", "gloves", "hoodie", "winter_coat", "pistol", "circuit_board", "ring", "necklace", "gold_bar"],
 }
 
 
@@ -181,6 +181,8 @@ static func _options(pool: Array, weights: Dictionary, have: Dictionary, allow: 
 		if not allow.is_empty() and not allow.has(e[0]):
 			continue
 		var kind: String = ITEMS[e[0]].kind
+		if kind == "weapon" and e[0] != "pistol":
+			continue
 		if weights.get(kind, 0) <= 0:
 			continue
 		if kind == "weapon" and _owns(have, e[0]) and not weights.has("valuable"):
