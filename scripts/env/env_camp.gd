@@ -73,6 +73,7 @@ static func _snap(taken: Array, at: Vector3, spots: Array[Vector3]) -> Vector3:
 
 func setup(g: Node) -> void :
 	game = g
+	if g.world.forest_only: return
 	var spawn: Vector3 = g.world.get_spawn_point()
 	var root: = Node3D.new()
 	root.name = "EnvCampProps"

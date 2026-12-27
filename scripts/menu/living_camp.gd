@@ -18,6 +18,7 @@ func build(g: Node) -> void:
 	jones.avatar.hold("gun", "pistol", false)
 	var origin := Vector3(game.menu_eye.x, 0, game.menu_eye.z)
 	jones.position = origin + game.menu_fwd * (game.RUNNER_DEPTH + 3.2) + game.menu_right * 3.8
+	jones.position = game.world.on_terrain(jones.position,0.0)
 	jones.face(origin - game.menu_right * 3.0)
 	var rim := OmniLight3D.new()
 	rim.position = jones.position + Vector3.UP * 1.9 - game.menu_fwd + game.menu_right

@@ -228,8 +228,8 @@ const MENU_HIT_STOP_SCALE: = 0.04
 const MENU_SHAKE_AMP: = 0.15
 
 
-const BARREN_EYE := Vector3(-358, 1.75, -164)
-const BARREN_LOOK := Vector3(-373, 1.5, -174)
+const BARREN_EYE := PineForestBase.ORIGIN + Vector3(72,1.8,-52)
+const BARREN_LOOK := PineForestBase.ORIGIN + Vector3(58,1,-70)
 var menu_shake := 0.0
 var menu_kick_done: = false
 var menu_push_t: = -1.0
@@ -437,8 +437,7 @@ func _ready() -> void :
 		recorder = AudioEffectRecord.new()
 		AudioServer.add_bus_effect(0, recorder)
 		recorder.set_recording_active(true)
-	if auto == "" and _has_save() and resumes_on_launch(Profile.read_with_backup(run_path)) and _load_run():
-		_pause()
+
 	match auto:
 		"create":
 			_enter_create()
@@ -553,7 +552,6 @@ func _ensure_campaign() -> void :
 	add_child(env_world)
 	env_world.setup(self)
 	await get_tree().physics_frame
-	preload("res://scripts/env/td3_dressing.gd").build(world, preload("res://scripts/map/zones_v1.gd").low_quality())
 	defenses = FieldDefenses.new()
 	defenses.game = self
 	add_child(defenses)
@@ -563,7 +561,6 @@ func _ensure_campaign() -> void :
 
 	machine = null
 	workbench = null
-	KeyProps.dress(env_world)
 	if debug_bot_days > 0 or debug_tour != "":
 		seed(debug_seed)
 	else:
@@ -581,6 +578,8 @@ func _ensure_campaign() -> void :
 	player = Player.new()
 	add_child(player)
 	player.setup()
+	player.floor_snap_length = 0.55
+	player.floor_max_angle = 0.95
 	player.add_to_group("player")
 	player.apply_look(profile.look)
 	if mode == "menu":
@@ -917,13 +916,11 @@ func _go_play(then: Callable) -> void :
 		var remaining: float = maxf(0.0, 0.65 - float(Time.get_ticks_msec() - loading_started) / 1000.0)
 		if remaining > 0.0:
 			await get_tree().create_timer(remaining).timeout
-		var intro_started: = _maybe_wake_intro()
 		if ui:
 			ui.set_loading("", 1.0)
 			ui.hold_loading(false)
-		if not intro_started:
-			ui.show_screen("play")
-			_update_hud()
+		ui.show_screen("play")
+		_update_hud()
 	elif ui:
 		ui.hold_loading(false)
 
@@ -1447,7 +1444,7 @@ func _frame_camera(which: String) -> void :
 		cam_target = menu_look + drift_f + push + shake + aim
 		var view_size:=get_viewport().get_visible_rect().size
 		if view_size.x<view_size.y and menu_push_t<0:
-			cam_target = Omj.MENU_CAMP + Vector3.UP * 0.65 + drift_f
+			cam_target = menu_eye + menu_fwd*7 - Vector3.UP*0.55 + drift_f
 	elif which == "menu":
 
 		var gate: = world.get_gate_point()
@@ -1534,7 +1531,7 @@ func _update_hud() -> void :
 	WornVisuals.refresh(player)
 	ui.update_hud({
 		"title": Season.title(run.day, cycle.phase), 
-		"stage": "" if run.has("forest_story") else Progression.headline(run), 
+		"stage": PineForestBase.area_name(player.position),
 		"hint": _forest_or_guide_hint(), 
 		"radio_found": run.get("radio_found", false), "jobs_open": Missions.available(run.day), 
 		"clock": "%d:%02d to %s" % [int(cycle.length() - cycle.t) / 60, int(cycle.length() - cycle.t) % 60, "dawn" if cycle.phase == "night" else "night"], 
@@ -1568,7 +1565,7 @@ func _enter_create() -> void :
 	player.visible = true
 	world.set_menu_breach(false)
 	player.apply_look(profile.look)
-	player.position = world.get_spawn_point()
+	player.position = world.on_terrain(PineForestBase.ORIGIN+Vector3(30,0,-32))
 	player.rotation = Vector3(0, 0.5, 0)
 	_clear_zombies()
 	light_state = "day"
@@ -1650,17 +1647,17 @@ func _free_forest_point(at:Vector3) -> Vector3:
 	test.collision_mask=1
 	for i in 193:
 		var offset:=Vector3.RIGHT.rotated(Vector3.UP,i*2.399963)*sqrt(float(i))*0.41
-		var p:=at+offset
+		var p:=world.on_terrain(at+offset)
 		test.transform=Transform3D(Basis.IDENTITY,p+Vector3.UP*0.96)
 		if _in_forest(p) and get_world_3d().direct_space_state.intersect_shape(test,1).is_empty(): return p
 	return _woods_spawn()
 
 func _woods_spawn() -> Vector3:
-	return Omj.MENU_CAMP
+	return world.get_spawn_point()
 
 
 func _in_forest(p: Vector3) -> bool:
-	return Expansions.REGIONS["forest"].has_point(Vector2(p.x, p.z))
+	return PineForestBase.contains(p)
 
 
 func _saved_school_passed() -> bool:
@@ -1687,10 +1684,10 @@ func _on_start() -> void :
 	_new_run()
 	player.position = _woods_spawn()
 	player.position = _free_forest_point(player.position)
-	player.position.y = 0.0
+	player.position = world.on_terrain(player.position)
 	if StoryState.has_watch(run):
 		_attach_wrist_watch()
-	player.rotation = Vector3(0, - PI / 4, 0)
+	player.rotation = Vector3(0, PI / 2, 0)
 	cycle.start_day()
 
 	cycle.t = DayNightCycle.DAY_SECONDS * 0.1
@@ -1700,6 +1697,7 @@ func _on_start() -> void :
 
 
 func _enter_play() -> void :
+	run["pine_map"] = true
 	_drop_warehouse()
 	mode = "play"
 	player.visible = true
@@ -1721,14 +1719,6 @@ func _enter_play() -> void :
 	if machine:
 		machine._rebuild_bolt_ons()
 	_spawn_roamers()
-	preload("res://scripts/map/forest_path.gd").ensure_play(self)
-	preload("res://scripts/map/tree_colliders.gd").ensure(self)
-	var story: = StoryDirector.of(self)
-	if not story.step_changed.is_connected(_on_story_step):
-		story.step_changed.connect(_on_story_step)
-	story.on_run_ready()
-
-	ForestStory.attach(self)
 	_update_hud()
 
 
@@ -1739,9 +1729,10 @@ func _spawn_roamers() -> void :
 	var rng: = RandomNumberGenerator.new()
 	rng.seed = hash([debug_seed if debug_bot_days > 0 else randi(), run.day])
 	var nav_map: = get_world_3d().navigation_map
-	var points: = Roamers.pick_points(rng)
-	if env_world:
-		points = EnvExtras.mix_roamers(points, rng)
+	var points: Array[Vector3] = []
+	for i in 12:
+		var site := PineForestBase.ORIGIN + Vector3(rng.randf_range(-85,85),0,rng.randf_range(-85,85))
+		if site.distance_to(player.position)>25: points.append(world.on_terrain(site))
 	for i in points.size():
 		var at: = NavigationServer3D.map_get_closest_point(nav_map, points[i])
 		var z: = _spawn_at("runner" if i % 5 == 4 else "walker", at)
@@ -1947,6 +1938,7 @@ func _update_zombies(delta: float) -> void :
 			continue
 
 
+		if mode == "play" and not z.dead: z.position = world.on_terrain(z.position,0.0)
 		if mode == "play" and not z.dead and absf(pp.y - z.position.y) > 2.5 and not (night and machine and machine.hunting(z)):
 			continue
 		if mode == "play" and game_paused_for_story():
@@ -2965,7 +2957,10 @@ func _update_player(delta: float) -> void :
 	player.speed_mult = Carry.speed_factor(Carry.weight(run)) * weather.move_factor(player.position) * (env_world.move_factor(player.position) if env_world else 1.0)
 	if coop != null and coop.is_networked() and coop.role == CoopSession.Role.HOST:
 		coop.set_local_input(Vector2(world_dir.x, world_dir.z), _fire_held())
+	var previous := player.position
 	var moving: = player.move(Vector2(world_dir.x, world_dir.z), delta)
+	if not PineForestBase.contains(player.position):
+		player.position = previous
 	player_moving = moving
 	play_cam_kick = maxf(0.0, play_cam_kick - delta * 6.0)
 	if moving:
@@ -3255,14 +3250,14 @@ func _process(delta: float) -> void :
 				_tick_coop_combat(delta)
 				_update_zombies(delta)
 				hider_updates += 1
-				hiders.update(delta)
+				if not world.forest_only: hiders.update(delta)
 		else:
 			_update_player(delta)
 			if coop != null and coop.is_authority():
 				_tick_coop_combat(delta)
 			_update_zombies(delta)
 			hider_updates += 1
-			hiders.update(delta)
+			if not world.forest_only: hiders.update(delta)
 		_update_effects(delta)
 		_update_ambience(delta)
 	var hint: = _interact_text()
@@ -4090,9 +4085,9 @@ func _load_run() -> bool:
 		run.lvl[k] = int(run.lvl[k])
 	player.apply_look(profile.look)
 	player.position = Vector3(d.player[0], 0, d.player[1])
-	if not _in_forest(player.position):
+	if not run.get("pine_map",false) or not _in_forest(player.position):
 		player.position = _woods_spawn()
-	player.position.y = 0.0
+	player.position = world.on_terrain(player.position)
 	if StoryState.has_watch(run):
 		_attach_wrist_watch()
 	player.rotation = Vector3(0, PI / 2, 0)
@@ -4755,6 +4750,12 @@ const RESPAWN_CLEAR_RADIUS: = 18.0
 
 
 func _forest_or_guide_hint() -> String:
+	if run.get("pine_map",false):
+		match PineForestBase.area_name(player.position):
+			"Swamp fringe": return "Swamp boundary reached"
+			"Overgrown banks": return "Follow the river downhill to the swamp"
+			"Barren ridge": return "Head southwest to the dense pines"
+			_: return "Follow the river northwest"
 
 	if run.has("forest_story"): return ""
 	var story_hint: = ForestStory.objective(self)
@@ -4992,6 +4993,7 @@ func _respawn(cause: String) -> void :
 	var story_state: Dictionary = run.get("forest_story", {})
 	if int(story_state.get("chapter", -1)) == 2 and int(story_state.get("count", 0)) >= 1:
 		player.position = _free_forest_point(Vector3(-310, 0, -78))
+	player.position = world.on_terrain(player.position)
 	# A previous wave can remain at camp after death. Keep the wake-up point playable.
 	for z in zombies.duplicate():
 		if z and is_instance_valid(z) and z.position.distance_to(player.position) < RESPAWN_CLEAR_RADIUS:
@@ -6701,57 +6703,10 @@ func _menu_forest_view() -> bool:
 		return true
 	if world == null:
 		return false
-	var pts: Array[Vector3] = EnvNature.forest_points(world)
-	if pts.is_empty():
-		menu_forest = false
-		return false
-	var camp: = Omj.MENU_CAMP
-	var region: Rect2 = Expansions.REGIONS["forest"].grow(-6.0)
-	var base: Dictionary = MapLayout.ZONES["base"]
-	var best: = -1.0
-	var best_eye: = Vector3.ZERO
-	for dist in MENU_FOREST_DISTS:
-		for i in 36:
-			var ang: = TAU * float(i) / 36.0
-			var dir: = Vector3(cos(ang), 0, sin(ang))
-			var eye: = camp + dir * float(dist)
-			var q: = Vector2(eye.x, eye.z)
-			if not region.has_point(q):
-				continue
-			if q.distance_to(Vector2(base.center.x, base.center.z)) < float(base.radius) + 10.0:
-				continue
-			var fwd: = - dir
-			var lane_end: = camp + fwd * MENU_FOREST_RUN_FROM
-			var blocked: = false
-			var framed: = 0.0
-			for t in pts:
-				var tp: = Vector2(t.x, t.z)
-				var a: = Vector2(eye.x, eye.z)
-				var b: = Vector2(lane_end.x, lane_end.z)
-				if Geometry2D.get_closest_point_to_segment(tp, a, b).distance_to(tp) < MENU_FOREST_LANE:
-					blocked = true
-					break
-				var rel: = Vector3(t.x, 0, t.z) - eye
-				var d: = rel.length()
-				if d < 3.0 or d > 40.0:
-					continue
-				var c: = rel.normalized().dot(fwd)
-				if c > 0.8:
-					framed += 1.0 / (1.0 + d * 0.05)
-			if blocked:
-				continue
-			if framed > best:
-				best = framed
-				best_eye = eye
-		if best >= 0.0:
-			break
-	if best < 0.0:
-		menu_forest = false
-		return false
-	menu_fwd = (camp - best_eye).normalized()
-	menu_right = menu_fwd.cross(Vector3.UP).normalized()
-	menu_eye = camp-menu_fwd*6.8+Vector3(0,1.65,0)
-	menu_look = camp-menu_right*1.5+Vector3(0,1.1,0)
+	menu_fwd = Vector3.LEFT
+	menu_right = Vector3.FORWARD
+	menu_eye = PineForestBase.ORIGIN + Vector3(37,1.65,-32)
+	menu_look = menu_eye + menu_fwd*7 - menu_right*1.5 - Vector3.UP*0.55
 	menu_view_ready = true
 	return true
 
@@ -6760,8 +6715,6 @@ var living_camp:Node3D
 
 func _menu_forest_spawn() -> void :
 	world.set_menu_breach(false)
-	preload("res://scripts/map/thick_forest.gd").ensure_menu(self)
-	preload("res://scripts/map/forest_path.gd").ensure_menu(self)
 	if not living_camp:
 		living_camp=preload("res://scripts/menu/living_camp.gd").new()
 		add_child(living_camp)
@@ -6786,7 +6739,7 @@ func _menu_forest_bg(z: Zombie, delta: float) -> void :
 
 	var v: = _menu_stride(z, "walk", float(z.get_meta("bg_rate", 0.8)))
 	z.position += axis * dir * v * delta
-	z.position.y = 0.0
+	z.position = world.on_terrain(z.position,0.0)
 	var off: = (z.position - home).dot(axis)
 	if absf(off) > 4.0:
 		dir = - signf(off)
@@ -6815,11 +6768,13 @@ func _menu_stride(z: Zombie, anim: String, rate: float) -> float:
 
 func _menu_runner_stand() -> Vector3:
 	var ground: = Vector3(menu_eye.x, 0, menu_eye.z)
-	return ground + menu_fwd * MENU_FOREST_STAND + menu_right * 0.25
+	return world.on_terrain(ground + menu_fwd * MENU_FOREST_STAND + menu_right * 0.25,0.0)
 
 
 func _menu_forest_runner_tick(delta: float) -> void :
 	MenuZombies.tick_bg(self, delta)
+	for actor in zombies:
+		if is_instance_valid(actor): actor.position = world.on_terrain(actor.position,0.0)
 	if ui.menu_screen != "menu" or ui.current != "menu": return
 	var z: = menu_runner
 	match menu_runner_state:
@@ -6862,7 +6817,7 @@ func _menu_forest_runner_tick(delta: float) -> void :
 			var to: = stand - z.position
 			to.y = 0
 			var stepd := maxf(MenuZombies.run_step(z, delta), 3.8 * delta)
-			z.position.y = 0.0
+			z.position = world.on_terrain(z.position,0.0)
 			if to.length() <= stepd + 0.05:
 				z.position = stand
 				menu_runner_state = "slam"

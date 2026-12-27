@@ -150,15 +150,21 @@ func build_async(on_step: Callable) -> void :
 	on_step.call("Ready", 1.0)
 
 
+func on_terrain(p:Vector3, lift:float=0.08) -> Vector3:
+	var query := PhysicsRayQueryParameters3D.create(Vector3(p.x,30,p.z),Vector3(p.x,-20,p.z),PineForestBase.GROUND)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty(): p.y = hit.position.y + lift
+	return p
+
 func _build_pine_forest(on_step: Callable) -> void:
 	on_step.call("Opening Pine Forest", 0.1)
 	await _build_nav_region()
 	var forest: Node3D = preload("res://scenes/map/pine_forest_base.tscn").instantiate()
-	forest.position = Vector3(-245.0, 0.0, -52.5)
+	forest.position = PineForestBase.ORIGIN
 	add_child(forest)
 	var spawn := Marker3D.new()
 	spawn.name = "SpawnMarker"
-	spawn.position = Omj.MENU_CAMP
+	spawn.position = PineForestBase.ORIGIN + Vector3(23.16,-0.66,47.56)
 	add_child(spawn)
 	var shop := Marker3D.new()
 	shop.name = "ShopMarker"

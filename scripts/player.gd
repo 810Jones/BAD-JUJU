@@ -69,7 +69,7 @@ func move(dir: Vector2, delta: float) -> bool:
 		rotation.y = lerp_angle(rotation.y,atan2(d.x,d.y),1.0-exp(-24.0*delta))
 	var target := Vector3(d.x,0,d.y)*SPEED*speed_mult*motion.speed_factor()
 	var flat := Vector3(velocity.x,0,velocity.z).move_toward(target,(35.0 if d==Vector2.ZERO else 24.0)*delta)
-	if flat.is_zero_approx() and position.y==0 and fall_speed==0:
+	if flat.is_zero_approx() and is_on_floor() and fall_speed==0:
 		velocity=Vector3.ZERO
 		return false
 	_step(flat,delta)
@@ -88,10 +88,7 @@ func _step(flat: Vector3, delta: float) -> void :
 		move_and_slide()
 	else:
 		position += velocity * dt
-	if position.y < 0.0 and not under_open_ground():
-		position.y = 0.0
-		fall_speed = 0.0
-	elif is_on_floor():
+	if is_on_floor():
 		fall_speed = 0.0
 
 	if position.y < -40.0 or not is_finite(position.y):
