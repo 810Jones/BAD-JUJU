@@ -129,7 +129,9 @@ class Driver extends DebugBot:
 		elif near>4:
 			_go(foe.position,_delta)
 		elif near>1.4:
+			# Step around a tree when the enemy is on its far side.
 			dir=-away
+			_sidestep(_delta)
 		return true
 
 	func _walk(delta:float) -> void:
@@ -175,6 +177,10 @@ class Driver extends DebugBot:
 		while path_i<path.size()-1 and Vector2(path[path_i].x-at.x,path[path_i].z-at.z).length()<.5: path_i+=1
 		var next:Vector3=path[path_i] if path_i<path.size() else to
 		dir=Vector2(next.x-at.x,next.z-at.z).normalized()
+		_sidestep(delta)
+
+	func _sidestep(delta:float) -> void:
+		var at:Vector3=g.player.position
 		stuck_t+=delta
 		if stuck_t>1:
 			if at.distance_to(stuck_from)<1.0:
