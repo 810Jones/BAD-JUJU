@@ -1,9 +1,12 @@
 """Turns an exported web build into page files under 24 MB each: pack.py BUILD_DIR OUT_DIR VERSION"""
-import concurrent.futures, json, pathlib, shutil, subprocess, sys
+import concurrent.futures, hashlib, json, pathlib, shutil, subprocess, sys
 
 src, out, version = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
-shutil.rmtree(out / "data", ignore_errors=True)
-(out / "data").mkdir(parents=True)
+# A new folder name for each build, so a page that is being updated never mixes two builds.
+data = "data-" + hashlib.sha256((src / "phone.pck").read_bytes()).hexdigest()[:6]
+for old in out.glob("data*"):
+    shutil.rmtree(old)
+(out / data).mkdir(parents=True)
 CUT = 24_000_000
 files = {}
 names = ("index.wasm", "desktop.pck", "phone.pck")
@@ -11,7 +14,7 @@ squash = lambda name: subprocess.run(["gzip", "-6nc", src / name], check=True, c
 for name, packed in zip(names, concurrent.futures.ThreadPoolExecutor().map(squash, names)):
     parts = []
     for i in range(0, len(packed), CUT):
-        part = f"data/{name.replace('.', '-')}-{i // CUT}.bin"
+        part = f"{data}/{name.replace('.', '-')}-{i // CUT}.bin"
         (out / part).write_bytes(packed[i:i + CUT])
         parts.append(part)
     kind = "application/wasm" if name.endswith("wasm") else "application/octet-stream"
