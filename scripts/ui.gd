@@ -687,6 +687,9 @@ func place_top_right(which: String = "") -> void :
 			x = minimap.offset_right - mw - 8.0
 			settings_btn.offset_left = x
 			settings_btn.offset_right = x
+			if touch_controls and sz.y < 520.0:
+				settings_btn.offset_top = 32.0
+				settings_btn.offset_bottom = 32.0
 		elif not portrait:
 			settings_btn.offset_left = x
 			settings_btn.offset_right = x
@@ -2978,9 +2981,12 @@ func _layout_hud_chrome(sz: Vector2, safe: Rect2) -> void :
 			field_tray.reset_size()
 		if minimap:
 			minimap.fit_for(sz)
-		if more_btn:
-			more_btn.visible = false
-		more_open = false
+		if not preload("res://scripts/landscape_layout.gd").is_short(sz):
+			if more_btn:
+				more_btn.visible = false
+			more_open = false
+			if emote_btn and emote_btn.icon == null:
+				emote_btn.icon = TouchIcons.texture("smiley", 64)
 		if joystick:
 			_layout_joystick(sz, safe)
 		TouchHud.place_weapon_bar(self, sz, safe)
@@ -3078,7 +3084,7 @@ func _size_shop_prompt(h: float) -> void :
 	for c in root.get_children():
 		if c.has_method("set_prompt") and c.get("prompt") is Button:
 			var b: Button = c.get("prompt")
-			b.custom_minimum_size = Vector2(162.0, minf(40.0,h))
+			b.custom_minimum_size = Vector2(maxf(162.0, b.custom_minimum_size.x), minf(40.0,h))
 
 
 func _layout_trackers(sz: Vector2, safe: Rect2, below: float) -> void :

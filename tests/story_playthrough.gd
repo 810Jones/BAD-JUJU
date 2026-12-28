@@ -136,7 +136,11 @@ class Driver extends DebugBot:
 
 	func _walk(delta:float) -> void:
 		var to:Vector3=story.route_goal
-		if ForestStory.ensure(g.run).chapter==6 and g.player.position.distance_to(to)<4: return
+		if ForestStory.ensure(g.run).chapter==6 and g.player.position.distance_to(to)<4:
+			# Holding the camp is not being stuck, so the clock starts when a fight pulls the player away.
+			best=INF
+			best_at=simulated
+			return
 		if to==Vector3.INF: return
 		var flat:=Vector2(to.x-g.player.position.x,to.z-g.player.position.z).length()
 		if flat<(1.0 if chapter not in [0,1,4,7,8] else 3.0): return

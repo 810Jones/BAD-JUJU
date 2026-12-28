@@ -23,7 +23,7 @@ const NOTES = [
 	"Every radio played the same three notes. Even the one Jones took the batteries out of.",
 	"‘Command ordered the stone airlifted. Vale’s down. Wait. He’s on the skid. We’re losing altitude.’",
 	"Vale’s badge was in a nest of reeds. Scratched into the back are the seven rings and a line leading south.",
-	"Mara is alive beyond the flooded causeway. The Army woke something beneath the swamp. What came out with the water is only part of it."
+	"Mara is alive, somewhere past the swamp. The Army woke something beneath it. What came out with the water is only part of it."
 ]
 const CALL = [
 	"Radio • Deep Forest evacuation point. We have survivors. Anybody copy?",

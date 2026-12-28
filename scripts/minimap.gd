@@ -83,7 +83,7 @@ func _fit() -> void :
 
 func _apply_fit() -> void :
 	var vp: = _fit_size if _fit_size.x > 0.0 else get_viewport_rect().size
-	var phone: = vp.x > 0.0 and (vp.x < 700.0 or vp.y > vp.x)
+	var phone: = vp.x > 0.0 and (vp.x < 700.0 or vp.y > vp.x or vp.y < 520.0)
 	var portrait: = vp.y > vp.x or (vp.x > 0.0 and vp.x < 500.0)
 	if round_style:
 		var d: = 112.0 if portrait else (132.0 if phone else 168.0)

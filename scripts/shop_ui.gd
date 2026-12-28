@@ -51,7 +51,11 @@ func setup(game_ui: GameUI) -> void :
 func set_prompt(on: bool, text: = "Enter store") -> void :
 	prompt.visible = on and not panel.visible
 	if on:
-		(prompt.get_meta("title") as Label).text = text
+		var title: Label = prompt.get_meta("title")
+		if title.text != text:
+			title.text = text
+			var wide: = title.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
+			prompt.custom_minimum_size.x = clampf(wide + 28.0, 162.0, maxf(162.0, get_viewport().get_visible_rect().size.x - 24.0))
 
 
 func open(p: Profile, r: Dictionary) -> void :

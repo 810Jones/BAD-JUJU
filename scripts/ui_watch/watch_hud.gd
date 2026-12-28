@@ -281,7 +281,11 @@ func _layout() -> void :
 		tray.position = Vector2(safe.position.x + 12.0, _row.position.y + bh + 8.0)
 		tray.custom_minimum_size.x = 0.0
 		tray.size.x = 0.0
+		if bool(ui.touch_controls) and sz.x > sz.y and sz.y < 520.0:
+			tray.position = safe.position + Vector2(200, 176)
 		var build: Node = tray.get_child(0) if tray.get_child_count() > 0 else null
+		if build is HBoxContainer and build.get_child_count() > 0:
+			build = build.get_child(0)
 		if build is Button and bool(ui.touch_controls) and build.visible:
 			build.visible = false
 

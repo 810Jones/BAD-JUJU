@@ -183,7 +183,7 @@ static func fit_hud(ui: Node, sz: Vector2, safe: Rect2, settle: = true) -> void 
 	var tray: Control = ui.get("field_tray")
 	var story: = _story_btn(ui)
 	var row_btns: Array = [ui.get("eat_btn"), ui.get("medicine_btn"), ui.get("bag_btn")]
-	var pads: Array = [ui.get("craft_btn"), ui.get("ping_btn"), ui.get("chat_btn"), ui.get("stakes_btn")]
+	var pads: Array = [ui.get("craft_btn"), ui.get("ping_btn"), ui.get("chat_btn"), ui.get("stakes_btn"), ui.get("emote_btn"), ui.get("more_btn")]
 	if not is_short(sz):
 
 		var row: = _tray_row(tray)
@@ -245,16 +245,7 @@ static func fit_hud(ui: Node, sz: Vector2, safe: Rect2, settle: = true) -> void 
 	if settle:
 		_on_card_changed(ui)
 	if touch:
-
-		var vis: Array = pads.filter( func(p): return p != null and p.visible)
-		if not vis.is_empty():
-			var right: = _row_right(ui, sz, left, y, TAP_H)
-			var w: = floorf(minf(110.0, (right - left - float(vis.size() - 1) * GAP) / float(vis.size())))
-			var x: = left
-			for p in vis:
-				_place(p, Vector2(x, y), Vector2(w, TAP_H))
-				x += w + GAP
-			y += TAP_H + GAP
+		load("res://scripts/touch_hud.gd").apply_short_extras(ui, sz, safe)
 
 	var items: Array = []
 	if tray:
@@ -278,14 +269,17 @@ static func fit_hud(ui: Node, sz: Vector2, safe: Rect2, settle: = true) -> void 
 		return
 	var right2: = _row_right(ui, sz, left, y, TAP_H)
 	var w2: = floorf(minf(150.0, (right2 - left - float(n - 1) * GAP) / float(n)))
+	if touch:
+		w2 = 150.0
 	if tray and tray.visible:
 		if not tray.has_meta("lp2_pos"):
 			tray.set_meta("lp2_pos", tray.position)
 		for c in items:
 			_keep(c, "lp2_min", (c as Control).custom_minimum_size)
-			(c as Control).custom_minimum_size = Vector2(w2, TAP_H)
+			(c as Control).custom_minimum_size = Vector2(w2, 64.0 if touch else TAP_H)
 		tray.custom_minimum_size.x = 0.0
-		tray.position = Vector2(left, y)
+		if not touch:
+			tray.position = Vector2(left, y)
 		tray.reset_size()
 	if story and story.visible:
 		if not story.has_meta("lp2_pos"):
