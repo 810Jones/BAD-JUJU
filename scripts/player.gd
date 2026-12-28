@@ -19,6 +19,11 @@ const MAX_FALL: = 30.0
 const FLOOR_SNAP: = 0.6
 # Rocks and roots up to this height are stepped over instead of stopping the player.
 const STEP_UP: = 0.45
+const STUCK_STEP_UP: = 0.9
+# A blocked player restarts from rest every frame, so this stays below one frame of acceleration.
+const PUSHING: = 0.1
+var _blocked_t: = 0.0
+var _blocked_at: = Vector3.INF
 var fall_speed: = 0.0
 
 
@@ -89,6 +94,12 @@ func _step(flat: Vector3, delta: float) -> void :
 	if is_inside_tree():
 		move_and_slide()
 		var travelled := Vector2(position.x-start.x,position.z-start.z).length()
+		# Count time spent pushing without getting anywhere, small slides included.
+		if flat.length() < PUSHING or position.distance_to(_blocked_at) > 0.35:
+			_blocked_at = position
+			_blocked_t = 0.0
+		else:
+			_blocked_t += dt
 		# Wedged between two steep rocks there is contact but no floor.
 		var held := is_on_floor() or (get_slide_collision_count()>0 and absf(position.y-start.y)<.01)
 		if held and travelled<flat.length()*dt*.35:
@@ -106,22 +117,47 @@ func _step(flat: Vector3, delta: float) -> void :
 
 
 func _step_up(flat: Vector3, dt: float) -> void :
-	if flat.length() < 0.5:
+	if flat.length() < PUSHING:
 		return
-	var up: = Vector3.UP * STEP_UP
-	var from: = global_transform
-	if test_move(from, up):
-		return
-	from.origin += up
-	for reach in [0.15, 0.3, 0.45, 0.7]:
-		var ahead: Vector3 = flat.normalized() * maxf(flat.length() * dt, reach)
-		if test_move(from, ahead):
-			return
-		var landing: = from.translated(ahead)
-		var hit: = KinematicCollision3D.new()
-		if test_move(landing, - up * 2.0, hit) and hit.get_normal().angle_to(Vector3.UP) <= floor_max_angle:
-			global_position = landing.origin + hit.get_travel()
-			return
+	# After a moment without progress, also look for a way out to either side.
+	var stuck: = _blocked_t > 0.4
+	var lift: = STUCK_STEP_UP if stuck else STEP_UP
+	var heading: = flat.normalized()
+	for turn in ([0.0, 0.6, -0.6, 1.2, -1.2] if stuck else [0.0]):
+		for reach in ([0.7, 1.0, 0.45] if stuck else [0.15, 0.3, 0.45, 0.7]):
+			var ahead: Vector3 = heading.rotated(Vector3.UP, turn) * maxf(flat.length() * dt, reach)
+			if _place_over(ahead, lift, stuck):
+				return
+
+
+# Sweeping the capsule fails while it touches rocks on both sides, so test the
+# landing spot itself. The sight line keeps this from passing through a wall.
+func _place_over(ahead: Vector3, lift: float, steep: bool) -> bool:
+	var space: = get_world_3d().direct_space_state
+	var chest: = global_position + Vector3.UP * 1.2
+	var spot: = global_position + ahead + Vector3.UP * lift
+	var sight: = PhysicsRayQueryParameters3D.create(chest, spot + Vector3.UP * 1.2, collision_mask, [get_rid()])
+	if not space.intersect_ray(sight).is_empty():
+		return false
+	var body: CollisionShape3D = get_child(0)
+	var room: = PhysicsShapeQueryParameters3D.new()
+	room.shape = body.shape
+	room.transform = Transform3D(Basis.IDENTITY, spot + body.position)
+	room.collision_mask = collision_mask
+	room.exclude = [get_rid()]
+	if not space.intersect_shape(room, 1).is_empty():
+		return false
+	var hit: = KinematicCollision3D.new()
+	if not test_move(Transform3D(global_basis, spot), Vector3.DOWN * lift * 2.0, hit):
+		return false
+	if not steep and hit.get_normal().angle_to(Vector3.UP) > floor_max_angle:
+		return false
+	var landing: = spot + hit.get_travel()
+	# Getting unstuck must not become a way to climb cliffs.
+	if landing.y > global_position.y + STEP_UP:
+		return false
+	global_position = landing
+	return true
 
 
 func under_open_ground() -> bool:

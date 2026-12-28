@@ -26,6 +26,8 @@ XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --headless --fixed-fps 60
 
 This plays all ten chapters and the school from a new game. It walks, swings the bat, presses interact and picks dialogue choices. It never moves the player or edits the story, so a PASS means the story can be finished. It takes several minutes. Add `-- --seed=2` to vary combat, or `-- --from=8` to start at a later chapter while working on it. The lift stairs inside Miklat are covered by the lab walking test: the playthrough uses the catwalk access from the ground floor.
 
+`tests/rock_traps.gd` drops a player beside every rock in the park and fails if any spot cannot be walked out of. Run it after moving rocks or changing `scripts/player.gd`.
+
 The helicopter wreck, radio tower, school, truck wrecks and camp fire are placed by `way/park_sites.gd`. Trees and rocks are kept out of the circles in its `CLEARED` list.
 
 ## Remaining work
