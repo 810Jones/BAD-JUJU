@@ -39,6 +39,8 @@ static func mesh(asset: String, lod: int) -> Mesh:
 		return _meshes[key]
 	var out: Mesh = null
 	var path: = DIR + "glb/" + key + ".glb"
+	if lod == 0 and asset == "pine_a": path = "res://way/pine.glb"
+	if lod == 0 and asset == "fir_a": path = DIR + "glb/fir_a_lod1.glb"
 	if ResourceLoader.exists(path):
 		var scene: Node = (load(path) as PackedScene).instantiate()
 		var mi: = _first_mesh(scene)

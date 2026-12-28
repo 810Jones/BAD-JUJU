@@ -1,0 +1,437 @@
+{
+ "places": [
+  [
+   "Farangi",
+   "Ravine, player start",
+   364,
+   30,
+   116
+  ],
+  [
+   "Miklat",
+   "Agent Jones' Lair (door)",
+   322,
+   30,
+   199
+  ],
+  [
+   "Pir",
+   "Mine Shaft Top",
+   296,
+   70,
+   196
+  ],
+  [
+   "Oplo",
+   "Gun Trailer",
+   296,
+   70,
+   146
+  ],
+  [
+   "Pyrgos",
+   "Radio Tower",
+   284,
+   100,
+   40
+  ],
+  [
+   "Pezouli",
+   "High Shelf",
+   238,
+   65,
+   90
+  ],
+  [
+   "Mapal",
+   "Great Falls (pool)",
+   212,
+   34,
+   128
+  ],
+  [
+   "Thea",
+   "Overlook",
+   251,
+   38,
+   140
+  ],
+  [
+   "Shaar",
+   "Gate House (gatekeeper)",
+   58,
+   48,
+   74
+  ],
+  [
+   "Ptosi",
+   "Helicopter crash, \"Fallen Bird\"",
+   160,
+   38,
+   105
+  ],
+  [
+   "Dendro",
+   "Clan of the Mother Tree",
+   94,
+   11,
+   218
+  ],
+  [
+   "Naos",
+   "Temple of Seven Rings",
+   58,
+   6,
+   276
+  ],
+  [
+   "Fylakas",
+   "Ranger Station",
+   278,
+   14,
+   296
+  ],
+  [
+   "Telos",
+   "Road's End (parking lot)",
+   386,
+   10,
+   308
+  ],
+  [
+   "Horvot",
+   "Broken Walls (ruins)",
+   182,
+   13,
+   340
+  ],
+  [
+   "Livadi",
+   "Flower Meadow",
+   242,
+   12,
+   388
+  ],
+  [
+   "Agam",
+   "Mirror Lake (boathouse on west shore)",
+   338,
+   10,
+   395
+  ],
+  [
+   "Bolan",
+   "Swallowing Hole (sinkhole)",
+   352,
+   -2,
+   426
+  ],
+  [
+   "Xylo",
+   "Old Logging Camp",
+   140,
+   9,
+   406
+  ],
+  [
+   "Kfar",
+   "Stilt Village",
+   -46,
+   1,
+   336
+  ],
+  [
+   "Vythos",
+   "Drowned End (swamp goal)",
+   -80,
+   1,
+   395
+  ],
+  [
+   "Foggy Pass",
+   "Foggy Pass",
+   309,
+   75,
+   90
+  ],
+  [
+   "Rope Bridge",
+   "Rope Bridge",
+   249,
+   10,
+   251
+  ],
+  [
+   "Fallen Log",
+   "Fallen Log",
+   141,
+   7,
+   252
+  ],
+  [
+   "Campsite 1",
+   "Campsite 1",
+   262,
+   13,
+   352
+  ],
+  [
+   "Campsite 2",
+   "Campsite 2",
+   200,
+   12,
+   434
+  ],
+  [
+   "Below the Great Falls",
+   "North-east, to the falls",
+   186,
+   32,
+   146
+  ],
+  [
+   "Mountain west ridge",
+   "South, over the forest",
+   172,
+   69,
+   28
+  ],
+  [
+   "Edge of the Burned Heights",
+   "South, over the park",
+   374,
+   70,
+   200
+  ],
+  [
+   "Clifftop above the clan's tree",
+   "South-west, down to the river loop",
+   130,
+   28,
+   142
+  ],
+  [
+   "North park clearing",
+   "North-east, to the peak",
+   226,
+   19,
+   210
+  ],
+  [
+   "River bend",
+   "South, across the water",
+   238,
+   9,
+   296
+  ],
+  [
+   "Lake shore",
+   "East, for sunrise",
+   302,
+   13,
+   412
+  ],
+  [
+   "South woods",
+   "North, to the far mountain",
+   262,
+   15,
+   438
+  ],
+  [
+   "Swamp island",
+   "West, for sunset",
+   -30,
+   1,
+   395
+  ],
+  [
+   "Gate 1",
+   "West ascent",
+   58,
+   51,
+   66
+  ],
+  [
+   "Gate 2",
+   "West ridge",
+   228,
+   78,
+   21
+  ],
+  [
+   "Miklat • lower level",
+   "Cavern",
+   303,
+   30,
+   199
+  ],
+  [
+   "Lift",
+   "Mine shaft",
+   296,
+   46,
+   196
+  ]
+ ],
+ "river": [
+  [
+   212.0,
+   126.0,
+   33.5
+  ],
+  [
+   224.0,
+   162.0,
+   26.0
+  ],
+  [
+   188.0,
+   200.0,
+   18.0
+  ],
+  [
+   218.0,
+   240.0,
+   12.0
+  ],
+  [
+   262.0,
+   265.0,
+   9.5
+  ],
+  [
+   222.0,
+   310.0,
+   8.4
+  ],
+  [
+   172.0,
+   292.0,
+   7.6
+  ],
+  [
+   140.0,
+   250.0,
+   7.0
+  ],
+  [
+   150.0,
+   200.0,
+   6.5
+  ],
+  [
+   112.0,
+   168.0,
+   6.0
+  ],
+  [
+   70.0,
+   195.0,
+   5.4
+  ],
+  [
+   82.0,
+   245.0,
+   4.5
+  ],
+  [
+   118.0,
+   295.0,
+   3.5
+  ],
+  [
+   92.0,
+   350.0,
+   2.4
+  ],
+  [
+   38.0,
+   342.0,
+   1.3
+  ],
+  [
+   4.0,
+   300.0,
+   0.5
+  ],
+  [
+   -40.0,
+   292.0,
+   0.2
+  ],
+  [
+   -72.0,
+   335.0,
+   0.1
+  ],
+  [
+   -52.0,
+   385.0,
+   0.0
+  ],
+  [
+   -18.0,
+   372.0,
+   0.0
+  ],
+  [
+   -28.0,
+   342.0,
+   0.0
+  ]
+ ],
+ "ravine": [
+  [
+   366.0,
+   114.0
+  ],
+  [
+   350.0,
+   126.0
+  ],
+  [
+   332.0,
+   150.0
+  ],
+  [
+   338.0,
+   180.0
+  ],
+  [
+   323.0,
+   196.0
+  ],
+  [
+   326.0,
+   207.0
+  ]
+ ],
+ "fog": [
+  [
+   296.0,
+   146.0,
+   70.0
+  ],
+  [
+   303.0,
+   111.0,
+   71.0
+  ],
+  [
+   309.0,
+   90.0,
+   75.0
+  ],
+  [
+   300.0,
+   66.0,
+   85.0
+  ],
+  [
+   284.0,
+   40.0,
+   100.0
+  ]
+ ]
+}

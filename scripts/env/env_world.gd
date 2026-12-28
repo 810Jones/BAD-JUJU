@@ -107,6 +107,8 @@ func outside_pos() -> Vector3:
 
 
 func move_factor(p: Vector3) -> float:
+	if game.world.pine_soil:
+		return 1.0 - .5 * smoothstep(.05,1.3,WaterQuery.depth_at(get_tree(),p))
 	return 1.0 if inside() else EnvWater.move_factor(p, diving)
 
 
@@ -147,7 +149,11 @@ func update(delta: float) -> void :
 		return
 	var p: Vector3 = game.player.position
 	var st: = EnvWater.state_at(p, diving)
-	_set_water(st, EnvWater.depth_at(p))
+	var depth := EnvWater.depth_at(p)
+	if game.world.pine_soil:
+		depth = WaterQuery.depth_at(get_tree(),p)
+		st = "dry" if depth<.05 else ("wade" if depth<EnvWater.SWIM_DEPTH else "swim")
+	_set_water(st,depth)
 	var hurt: = EnvWater.tick_breath(breath, st == "under", delta)
 	if hurt > 0.0 and not game.debug_god:
 		game.run.hp -= hurt * Difficulty.hazard_mult(game.run)

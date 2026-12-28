@@ -4,11 +4,11 @@ static func windup(kind: String) -> float:
 	return float({"walker": 0.55, "runner": 0.4, "brute": 1.1, "boss": 1.5, "rat": 0.3, "bird": 0.35}.get(kind, 0.7))
 
 static func connects(origin: Vector3, target: Vector3, reach: float) -> bool:
-	return Vector2(origin.x, origin.z).distance_to(Vector2(target.x, target.z)) <= reach
+	return origin.distance_to(target) <= reach
 
 static func reach(kind: String, height: float) -> float:
 
-	return 4.5 if kind == "boss" else maxf(1.1 * height, 1.0)
+	return 2.6 if kind == "boss" else clampf(0.76 * height, 1.0, 1.65)
 
 
 

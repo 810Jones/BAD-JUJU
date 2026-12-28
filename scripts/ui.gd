@@ -604,7 +604,7 @@ func show_screen(which: String) -> void :
 		if banner_label: banner_label.modulate.a=0
 		if toast_label: toast_label.modulate.a=0
 		if subtitle_label: subtitle_label.text=""
-	account_link(which in ["menu","settings"])
+	account_link(which == "menu" and menu_screen == "menu")
 	if online_confirm and which != "menu":
 		online_confirm.visible = false
 		_online_pending = Callable()
@@ -642,7 +642,7 @@ func show_screen(which: String) -> void :
 	vignette.visible = which in ["menu", "confirm_new", "difficulty", "settings", "legal"]
 	sky.visible = false
 	if menu_backdrop:
-		menu_backdrop.visible = which in ["menu", "confirm_new", "difficulty", "settings", "legal"]
+		menu_backdrop.visible = which == "menu" and menu_screen == "menu"
 	if menu_splash:
 		menu_splash.visible = which == "menu" and _title_splash_running
 	if which == "menu" and not _menu_shown:
@@ -828,7 +828,7 @@ func render_settings(s: Dictionary, google_sub: String) -> void :
 		option_buttons[key].set_pressed_no_signal(bool(s.get(key, false)))
 	if opt_sliders:
 		for key in opt_sliders:
-			opt_sliders[key].set_value_no_signal(float(s.get(key, opt_sliders[key].value)))
+			opt_sliders[key].set_value_no_signal(float(s.get(key, SettingsTabs.DEFAULTS[key])))
 	if opt_checks:
 		for key in opt_checks:
 			opt_checks[key].set_pressed_no_signal(bool(s.get(key, opt_checks[key].button_pressed)))
@@ -1184,6 +1184,7 @@ func _button(title: String, sub: = "") -> Button:
 		margin.add_theme_constant_override("margin_" + side, 8 if side in ["left", "right"] else 6)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var v: = VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 1)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tl: = _label(title, 16)
@@ -2036,9 +2037,10 @@ func _build_menu() -> void :
 	leaderboard_status = _label("", 14, C_MUTED)
 	leaderboard_status.visible = false
 	leaderboard_box.add_child(leaderboard_status)
-	var lb_back: = _menu_button("Back", "")
+	var lb_back := Button.new()
+	lb_back.text = "Back"
 	lb_back.custom_minimum_size = Vector2(0, 72)
-	(lb_back.get_meta("title") as Label).add_theme_font_size_override("font_size", 24)
+	lb_back.add_theme_font_size_override("font_size", 24)
 	lb_back.pressed.connect( func(): show_menu_screen("menu"))
 	leaderboard_box.add_child(lb_back)
 	v.add_child(leaderboard_box)
@@ -2955,12 +2957,13 @@ func _layout_hud_chrome(sz: Vector2, safe: Rect2) -> void :
 		if goal_card:
 			goal_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
 			goal_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-			goal_card.offset_left = -190
-			goal_card.offset_right = 190
+			var half := clampf(sz.x*.5-326.0,100.0,190.0)
+			goal_card.offset_left = -half
+			goal_card.offset_right = half
 			goal_card.offset_top = 12
 			goal_card.offset_bottom = 12
 			if hint_label:
-				hint_label.custom_minimum_size.x = 356.0
+				hint_label.custom_minimum_size.x = half*2.0-24.0
 				hint_label.max_lines_visible = -1
 				hint_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		if field_tray:

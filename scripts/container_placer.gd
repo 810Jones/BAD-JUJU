@@ -39,7 +39,7 @@ static func place(world: Node3D) -> Array:
 		placed.append(m)
 		if not outdoors:
 			continue
-		var prop: = ContainerProps.build(slot.theme)
+		var prop:Node3D = LootFlow.gear_crate() if slot.theme=="forest" else ContainerProps.build(slot.theme)
 		prop.position = slot.pos
 		prop.rotation.y = slot.rot_y
 		prop.set_meta("full_scale", 1.0)

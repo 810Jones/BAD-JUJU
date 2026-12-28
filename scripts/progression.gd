@@ -31,7 +31,7 @@ static func mission_xp_for(m: Dictionary) -> int:
 	return mission_xp(int(m.get("day", 1)), str(m.get("type", "clear")))
 
 static func kill_pay(kind: String, day: int) -> int:
-	return int({"walker": 5, "runner": 9, "spitter": 16, "brute": 40, "boss": 800, "rat": 1, "bird": 1}.get(kind, 5)) * (1 + maxi(0, day - 1) / 8)
+	return int({"walker": 25, "runner": 45, "spitter": 80, "brute": 200, "boss": 1000, "rat": 1, "bird": 1}.get(kind, 5)) * (1 + maxi(0, day - 1) / 8)
 
 static func money(amount: int) -> String:
 	var digits: = str(maxi(0, amount))

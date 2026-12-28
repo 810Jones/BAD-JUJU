@@ -335,10 +335,10 @@ func take_hit() -> void :
 	if dead:
 		return
 	var r: = randf()
-	if r < 0.4:
-		play_once("hit", 1.5)
-	elif r < 0.6:
+	if r < 0.2 and not crawler and not type in ["boss","brute"]:
 		stumble()
+	else:
+		play_once("hit", 1.5)
 
 
 
@@ -432,8 +432,6 @@ func update_visuals(delta: float) -> bool:
 	flash -= delta
 	if dead:
 		dead_time += delta
-		if dead_time > 3.2:
-			position.y -= delta * 0.5
 		return dead_time > 5
 	return false
 

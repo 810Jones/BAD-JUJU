@@ -285,6 +285,8 @@ func update(delta: float) -> void :
 	if not zl.is_empty():
 		sun.light_energy = _sun_base * float(zl.light) + 5.0 * flash
 		sun.light_color = sun.light_color.lerp(Color(0.62, 0.7, 0.95), float(zl.night) * 0.8)
+	if game.mode=="play" and game.world.pine_soil and game.cycle.phase=="day":
+		sun.light_energy*=.72
 	env.background_color = env.background_color.lerp(Color(0.75, 0.8, 0.95), 0.6 * flash)
 	sun.light_color = sun.light_color.lerp(L.sun_color, k)
 	if game.mode == "play":
@@ -296,7 +298,11 @@ func update(delta: float) -> void :
 		env.ambient_light_energy = maxf(0.66,env.ambient_light_energy)
 		env.ambient_light_color = env.ambient_light_color.lerp(Color("97b4c9"),0.10)
 	if cover:
-		cover.visible = game.mode == "play"
+		var soil:ShaderMaterial = game.world.pine_soil
+		cover.visible = game.mode == "play" and soil == null
+		if soil:
+			soil.set_shader_parameter("wetness",precip_fx.wetness if game.mode=="play" else 0.0)
+			precip_fx.ripples.visible=false
 		mud.visible = cover.visible
 		if cover.visible:
 			var gc: = Season.ground_cover(game.run.day, game.cycle.phase, game.cycle.frac())
@@ -367,6 +373,8 @@ func _update_visibility(delta: float, L: Dictionary) -> void :
 	var daylight: = clampf(L.sun / 1.3, 0.28, 1.0)
 	_fog_tint = Color(tint.r * daylight, tint.g * daylight, tint.b * daylight)
 	var r: = fog_range(_vis)
+	if game.mode == "play" and game.world.pine_soil:
+		r = r.lerp(Vector2(60,510), smoothstep(0.76,1.0,_vis))
 	if game.mode == "menu":
 		r = Vector2(16.0, 70.0).lerp(Vector2(4.0, 46.0), menu_rad)
 
@@ -461,7 +469,7 @@ func _update_lightning(delta: float) -> void :
 func move_factor(pos: Vector3) -> float:
 	if stun_t > 0.0:
 		return 0.0
-	if mud == null or game.run.is_empty():
+	if mud == null or game.run.is_empty() or game.world.pine_soil:
 		return 1.0
 	return mud.factor(pos, game.run.day)
 
@@ -602,7 +610,7 @@ func _sync_season() -> void :
 		precip_fx.bind_ground(game.world)
 		mud = WeatherMud.new()
 		add_child(mud)
-	mud.show_for(day)
+	if not game.world.pine_soil: mud.show_for(day)
 	_cover_kind = ""
 	_tree_season = ""
 	_sync_look()

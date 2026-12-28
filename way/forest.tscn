@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://way/harim.tscn" id="north"]
+[ext_resource type="PackedScene" path="res://scenes/map/pine_forest_base.tscn" id="park"]
+
+[node name="WayThrough" type="Node3D"]
+
+[node name="Harim" parent="." instance=ExtResource("north")]
+
+[node name="Yaar" parent="." instance=ExtResource("park")]
+position = Vector3(270, 14, 315)

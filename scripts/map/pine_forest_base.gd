@@ -2,6 +2,8 @@ class_name PineForestBase
 extends Node3D
 
 const ORIGIN := Vector3(-245,0,-52.5)
+const CLEARING := Vector3(50,1.13,25)
+const RIVER := 1 << 27
 const GROUND := 1 << 26
 const Plants := preload("res://scripts/menu/menu_shrubs.gd")
 
@@ -32,12 +34,17 @@ func _ready() -> void:
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://scripts/map/pine_river.gdshader")
 	_surface("River",load(DIR+"river_water.obj"),water,false)
+	var river := get_node("River") as MeshInstance3D
+	river.create_trimesh_collision()
+	river.get_child(0).collision_layer = RIVER
+	river.get_child(0).collision_mask = 0
+	add_to_group(WaterQuery.GROUP)
 	for id in ["01","02","03","01_001"]:
 		var stone := StandardMaterial3D.new()
 		stone.albedo_texture = load(DIR+"montaigle_ruins_"+id.left(2)+"_diff.jpg")
 		stone.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_surface("Ruins"+id,load(DIR+"montaigle_ruins_"+id+".obj"),stone,true)
-	var groups := {"broadleaf":[]}
+	var groups := {"CecropiaTree01":[], "Bamboo01":[], "Banana01":[], "ElephantEar":[], "TropicFern01":[]}
 	for key in MODELS:
 		groups[key] = []
 	var trunks := StaticBody3D.new()
@@ -51,35 +58,61 @@ func _ready() -> void:
 		var key := row[0]
 		var pos := Vector3(float(row[1]),float(row[2]),float(row[3]))
 		var size := float(row[4])
+		if Vector2(pos.x-CLEARING.x,pos.z-CLEARING.z).length()<6.5: continue
 		if absf(pos.z+32)<2.7 and pos.x>16 and pos.x<41: continue
 		var dry := Vector2(pos.x-67,pos.z+62).length()
 		if dry<35 and key!="rock":
 			if key!="dead" or dry<9: continue
 		if key in ["pine","fir"]:
-			if size>4:
+			if size>1.4:
 				_trunk(trunks,pos,size)
 			pos.y -= 0.08
-			if thicket(pos)>0.35 and size>4 and fposmod(float(row[5]),1.0)<0.42:
-				key = "broadleaf"
+			var wet := thicket(pos)
+			if wet>0.26 and fposmod(float(row[5]),1.0)<wet*1.7:
+				var species := fposmod(float(row[5])*17,1.0)
+				key = "CecropiaTree01" if species<.74 else ("Banana01" if species<.94 else "Bamboo01")
+				size = clampf(size/14,.65,1.25)
 		groups[key].append(Transform3D(Basis(Vector3.UP,float(row[5])).scaled(Vector3.ONE*size),pos))
 	_understory(groups,trunks)
-	var canopy := EnvPBR.tree("island_02","island")
-	if canopy:
-		var leaves:Array = groups.broadleaf
-		for i in leaves.size():
-			leaves[i].basis = leaves[i].basis.scaled(Vector3.ONE/canopy.get_aabb().size.y)
-		EnvPolyhaven.cells(self,canopy,leaves,"WetCanopy",0,54,12)
-	else:
-		groups.fir.append_array(groups.broadleaf)
+	for species in ["CecropiaTree01","Bamboo01","Banana01","ElephantEar","TropicFern01"]:
+		for part in Plants._meshes("res://way/"+species+".glb"):
+			var mesh:Mesh = part.mesh
+			for i in mesh.get_surface_count():
+				var mat := mesh.surface_get_material(i) as StandardMaterial3D
+				if mat and mat.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA:
+					mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					mat.alpha_scissor_threshold=.42
+					mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+			var instances := []
+			for xf:Transform3D in groups[species]: instances.append(xf*part.xf)
+			var tall:bool = species in ["CecropiaTree01","Bamboo01","Banana01"]
+			EnvPolyhaven.cells(self,mesh,instances,species,0,36 if tall else 15,8)
 	for key in MODELS:
 		var tree: bool = key in ["pine","fir"]
-		for lod in ([0,1,2] if tree else [1]):
-			var mesh := EnvPolyhaven.mesh(MODELS[key],lod)
+		for lod in ([0,1,2,3] if tree else [1]):
+			var mesh := EnvPBR.impostor("fir_a" if key=="fir" else "fir_b",.47,1.0) if lod==3 else EnvPolyhaven.mesh(MODELS[key],lod)
 			var xforms: Array = groups[key].duplicate()
+			if key in ["rock","dead","roots"]:
+				_solid_props(trunks,mesh,xforms,key)
 			if tree:
 				for i in xforms.size():
 					xforms[i].basis = xforms[i].basis.scaled(Vector3.ONE/mesh.get_aabb().size.y)
-			EnvPolyhaven.cells(self,mesh,xforms,"PH_"+key+str(lod),[0,18,40][lod] if tree else 0,[18,40,110][lod] if tree else 33,14,tree and lod==0)
+			EnvPolyhaven.cells(self,mesh,xforms,"PH_"+key+str(lod),[0,6,15,34][lod] if tree else 0,[6,15,34,140][lod] if tree else (15 if key in ["grass","fern"] else 22),8,tree and lod==0)
+
+func depth_at(pos:Vector3) -> float:
+	var query := PhysicsRayQueryParameters3D.create(Vector3(pos.x,30,pos.z), Vector3(pos.x,-20,pos.z),RIVER)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return 0.0 if hit.is_empty() else maxf(0.0,hit.position.y-pos.y)
+
+func _solid_props(parent:StaticBody3D, mesh:Mesh, instances:Array, key:String) -> void:
+	# Share one simplified hull across placements of the same imported mesh.
+	var hull := mesh.create_convex_shape(true,true)
+	for xf:Transform3D in instances:
+		if key=="rock" and xf.basis.x.length()<0.28: continue
+		var shape := CollisionShape3D.new()
+		shape.shape=hull
+		shape.transform=xf
+		parent.add_child(shape)
 
 func _surface(label:String,mesh:Mesh,mat:Material,solid:bool)->void:
 	var node := MeshInstance3D.new()
@@ -94,7 +127,7 @@ func _surface(label:String,mesh:Mesh,mat:Material,solid:bool)->void:
 
 func _trunk(trunks:StaticBody3D,pos:Vector3,size:float) -> void:
 	var shape := CylinderShape3D.new()
-	shape.radius = clampf(size*0.014,0.12,0.38)
+	shape.radius = clampf(size*0.020,0.075,0.53)
 	shape.height = 4
 	var col := CollisionShape3D.new()
 	col.shape = shape
@@ -125,7 +158,11 @@ func _understory(groups:Dictionary,trunks:StaticBody3D) -> void:
 			_trunk(trunks,p,height)
 			groups.fir.append(Transform3D(spin.scaled(Vector3.ONE*height),p-Vector3.UP*0.1))
 		if rng.randf()<jungle*0.34+dense*0.08:
-			groups.fern.append(Transform3D(spin.scaled(Vector3.ONE*rng.randf_range(3,6)),p))
+			if jungle>.32:
+				var species := "ElephantEar" if rng.randf()<.24 else "TropicFern01"
+				groups[species].append(Transform3D(spin.scaled(Vector3.ONE*rng.randf_range(.65,1.2)),p))
+			else:
+				groups.fern.append(Transform3D(spin.scaled(Vector3.ONE*rng.randf_range(3,6)),p))
 		if rng.randf()<jungle*0.12+dense*0.025:
 			var k:String = ["shrub","nettle","weed"][rng.randi_range(0,2)]
 			var size:Vector2 = Plants.PLANTS[k].scale
@@ -134,4 +171,4 @@ func _understory(groups:Dictionary,trunks:StaticBody3D) -> void:
 		for part in Plants._meshes(Plants.PLANTS[k].path):
 			var xs := []
 			for t:Transform3D in plants[k]: xs.append(t*part.xf)
-			EnvPolyhaven.cells(self,part.mesh,xs,"Brush"+k,0,26,10)
+			EnvPolyhaven.cells(self,part.mesh,xs,"Brush"+k,0,14,8)

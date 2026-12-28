@@ -14,6 +14,7 @@ const DEAD_ZONE_DAMAGE: = 10
 const STORE_ROAD_DAMAGE: = 0.8
 const NAV_GROUP: = "nav_source"
 
+var pine_soil: ShaderMaterial
 var forest_only: = true
 var swamp_open: = false
 
@@ -159,12 +160,15 @@ func on_terrain(p:Vector3, lift:float=0.08) -> Vector3:
 func _build_pine_forest(on_step: Callable) -> void:
 	on_step.call("Opening Pine Forest", 0.1)
 	await _build_nav_region()
-	var forest: Node3D = preload("res://scenes/map/pine_forest_base.tscn").instantiate()
-	forest.position = PineForestBase.ORIGIN
-	add_child(forest)
+	var terrain: Node3D = preload("res://way/forest.tscn").instantiate()
+	var forest: Node3D = terrain.get_node("Yaar")
+	# Keep legacy player and save coordinates relative to the park during migration.
+	terrain.position = PineForestBase.ORIGIN - forest.position
+	add_child(terrain)
+	pine_soil = forest.get_node("Terrain").material_override
 	var spawn := Marker3D.new()
 	spawn.name = "SpawnMarker"
-	spawn.position = PineForestBase.ORIGIN + Vector3(23.16,-0.66,47.56)
+	spawn.position = PineForestBase.ORIGIN + PineForestBase.CLEARING
 	add_child(spawn)
 	var shop := Marker3D.new()
 	shop.name = "ShopMarker"
@@ -391,9 +395,29 @@ func get_hiding_spots(day: int) -> Array[Dictionary]:
 
 
 
+func _forest_slots() -> Array[Dictionary]:
+	var slots:Array[Dictionary]=[]
+	var nav := get_world_3d().navigation_map
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 210
+	# Stable positions keep searched containers consistent across saves.
+	var sites:Array[Vector3] = [get_spawn_point()+Vector3(1,0,-5)]
+	for x in range(-85,90,24):
+		for z in range(-85,90,24):
+			sites.append(PineForestBase.ORIGIN + Vector3(x+rng.randf_range(-6,6),0,z+rng.randf_range(-6,6)))
+	for site in sites:
+		var ground := on_terrain(site,0)
+		var walkable := NavigationServer3D.map_get_closest_point(nav,ground)
+		if walkable.distance_to(ground)>3: continue
+		var point := on_terrain(walkable,0)
+		if point.distance_to(get_spawn_point())<4 or not PineForestBase.contains(point):continue
+		if absf(on_terrain(point+Vector3.RIGHT*.45,0).y-point.y)>.16:continue
+		slots.append({"pos":point,"rot_y":rng.randf()*TAU,"theme":"forest","building":"","room":"outdoors"})
+	return slots
+
 func get_container_slots() -> Array[Dictionary]:
 	if forest_only or bool(get_meta("forest_only", false)):
-		return []
+		return _forest_slots()
 	var slots: Array[Dictionary] = []
 	for zone in MapLayout.LOOT:
 		var c: Vector3 = MapLayout.ZONES[zone]["center"]

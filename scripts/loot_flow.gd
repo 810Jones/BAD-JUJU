@@ -16,8 +16,8 @@ func _loot_markers() -> Array:
 
 
 func _update_loot() -> void :
-	var area: = MapLayout.area_at(game.player.position)
-	if area != loot_area:
+	var area: = "forest" if game.world.forest_only else MapLayout.area_at(game.player.position)
+	if area != loot_area and not game.world.forest_only:
 		print("loot: entered %s, cleared ground loot" % area)
 		loot_area = area
 		_clear_ground_loot()
@@ -36,6 +36,13 @@ func _update_loot() -> void :
 				finds = LootTable.roll(m.search_tier, loot_rng, {"pistol": game.run.pistol_owned, "melee": game.run.melee_owned}, m.theme, int(game.run.day))
 			if game.get("world") != null and game.world.get("map_zones") != null:
 				finds = game.world.map_zones.hazmat_bonus(m, finds, int(game.run.day))
+			if m.theme=="forest" and m.tier=="common":
+				if m.position.distance_to(game.world.get_spawn_point())<8:
+					finds.append(LootTable.find("wood",2,"common"))
+					finds.append(LootTable.find("food",1,"common"))
+					finds.append(LootTable.find("medicine",1,"uncommon"))
+				if game.profile.add_xp(100): game._on_level_up()
+				game.profile.save()
 			m.contents = finds
 			m.set_searched(game.run.day)
 			if m.tier != "drop" and m.tier != "boss":
@@ -190,22 +197,24 @@ func _change_clothes(key: String) -> void :
 
 
 
+static func gear_crate() -> Node3D:
+	var crate: Node3D = preload("res://assets/cc0/models/wooden_crate_01/wooden_crate_01_1k.gltf").instantiate()
+	crate.set_meta("full_scale", crate.scale.x)
+	return crate
+
+
 func _pile_near_player() -> LootMarker:
 	var back: Vector3 = game.player.position - Vector3(sin(game.player.rotation.y), 0, cos(game.player.rotation.y)) * 2.0
 	for m: LootMarker in _loot_markers():
 		if m.tier == "pile" and m.position.distance_to(back) < 1.5:
 			return m
-	var box: = MeshInstance3D.new()
-	box.mesh = BoxMesh.new()
-	box.mesh.size = Vector3(0.5, 0.25, 0.5)
-	box.material_override = game._unshaded(Color("8a7a66"))
-	box.position = Vector3(back.x, 0.12, back.z)
-	box.set_meta("full_scale", 1.0)
+	var box := gear_crate()
+	box.position = game.world.on_terrain(back, 0.0)
 	game.world.add_child(box)
 	var m: = LootMarker.new()
 	m.tier = "pile"
 	m.prop = box
-	m.position = Vector3(back.x, 0, back.z)
+	m.position = box.position
 	m.tree_exiting.connect(box.queue_free)
 	game.world.add_child(m)
 	return m
@@ -305,20 +314,15 @@ func _apply_gun_find(f: Dictionary) -> void :
 
 
 func _maybe_drop_loot(pos: Vector3, boss: = false) -> void :
-	if not boss:
+	if not boss and loot_rng.randf()>.35:
 		return
-	var size: = 0.6 if boss else 0.35
-	var box: = MeshInstance3D.new()
-	box.mesh = BoxMesh.new()
-	box.mesh.size = Vector3.ONE * size
-	box.material_override = game._unshaded(LootTable.RARITY_COLORS.elite if boss else LootTable.RARITY_COLORS.uncommon)
-	box.position = Vector3(pos.x, size / 2, pos.z)
-	box.set_meta("full_scale", 1.0)
+	var box := gear_crate()
+	box.position = game.world.on_terrain(pos, 0.0)
 	game.world.add_child(box)
 	var m: = LootMarker.new()
 	m.tier = "boss" if boss else "drop"
 	m.prop = box
-	m.position = Vector3(pos.x, 0, pos.z)
+	m.position = box.position
 	m.tree_exiting.connect(box.queue_free)
 	game.world.add_child(m)
 	print("loot drop at %s" % pos)

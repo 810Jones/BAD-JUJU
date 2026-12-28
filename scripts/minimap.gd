@@ -117,12 +117,50 @@ func _rel_to_map(rel: Vector2) -> Vector2:
 	return Vector2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca)
 
 
+var park_view:SubViewport
+
+func bind_forest(park:Node3D) -> void:
+	if park_view: return
+	park_view=SubViewport.new()
+	park_view.size=Vector2i(384,384)
+	park_view.own_world_3d=true
+	park_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	add_child(park_view)
+	var eye:=Camera3D.new()
+	eye.projection=Camera3D.PROJECTION_ORTHOGONAL
+	eye.size=196
+	eye.position=Vector3.UP*80
+	eye.rotation.x=-PI/2
+	eye.environment=Environment.new()
+	eye.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	eye.environment.ambient_light_color=Color.WHITE
+	eye.environment.ambient_light_energy=1.35
+	park_view.add_child(eye)
+	for source in park.get_children():
+		if not source is MeshInstance3D or source is MultiMeshInstance3D: continue
+		var surface:=MeshInstance3D.new()
+		surface.mesh=source.mesh
+		surface.material_override=source.material_override
+		surface.transform=source.transform
+		park_view.add_child(surface)
+	eye.make_current()
+	eye.look_at(Vector3.ZERO, Vector3.FORWARD)
+	eye.force_update_transform()
+	await get_tree().process_frame
+	park_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func _map_rect() -> Rect2:
+	if park_view:
+		var center := PineForestBase.ORIGIN
+		return Rect2(center.x-98,center.z-98,196,196)
+	return EnvMinimap.bounds()
+
 func _to_map(p: Vector3) -> Vector2:
 	var box: = _box()
 	if round_style:
 		var kr: = box.x / ROUND_SPAN
 		return box * 0.5 + _rel_to_map(Vector2(p.x, p.z) - Vector2(player_pos.x, player_pos.z)) * kr
-	var safe: Rect2 = EnvMinimap.bounds()
+	var safe: Rect2 = _map_rect()
 	var k: = minf(box.x / maxf(1.0, safe.size.x), box.y / maxf(1.0, safe.size.y))
 	var origin: = (box - safe.size * k) * 0.5
 	return origin + (Vector2(p.x, p.z) - safe.position) * k
@@ -147,33 +185,43 @@ func _draw() -> void :
 		material.set_shader_parameter("centre", box * 0.5)
 		material.set_shader_parameter("radius", box.x * 0.5)
 	draw_rect(Rect2(Vector2.ZERO, box), C_FRAME)
-	var safe: Rect2 = EnvMinimap.bounds()
+	var safe: Rect2 = _map_rect()
 	var tl: = _to_map(Vector3(safe.position.x, 0, safe.position.y))
 	var br: = _to_map(Vector3(safe.end.x, 0, safe.end.y))
-	var jobs: Rect2 = MapLayout.SAFE_RECT
-	var ja: = _to_map(Vector3(jobs.position.x, 0, jobs.position.y))
-	for f in EnvMinimap.region_fills():
-		var ra: = _to_map(Vector3(f.rect.position.x, 0, f.rect.position.y))
-		draw_rect(Rect2(ra, _to_map(Vector3(f.rect.end.x, 0, f.rect.end.y)) - ra), f.color)
-	draw_rect(Rect2(ja, _to_map(Vector3(jobs.end.x, 0, jobs.end.y)) - ja), C_GROUND)
-	for seg in MapLayout.ROADS:
-		draw_line(_to_map(Vector3(seg[0].x, 0, seg[0].y)), _to_map(Vector3(seg[1].x, 0, seg[1].y)), C_ROAD, 3)
-	for b in MapLayout.building_rects(false):
-		var a: = _to_map(Vector3(b.position.x, 0, b.position.y))
-		var e: = _to_map(Vector3(b.end.x, 0, b.end.y))
-		draw_rect(Rect2(a, (e - a).max(Vector2(3, 3))), C_BUILDING)
-	for b in EnvMinimap.home_rects():
-		var a: = _to_map(Vector3(b.position.x, 0, b.position.y))
-		draw_rect(Rect2(a, (_to_map(Vector3(b.end.x, 0, b.end.y)) - a).max(Vector2(3, 3))), C_BUILDING)
-	for seg in EnvMinimap.edges():
-		draw_line(_to_map(Vector3(seg[0].x, 0, seg[0].y)), _to_map(Vector3(seg[1].x, 0, seg[1].y)), C_EDGE, 2.4)
-	for icon in EnvMinimap.site_icons(env_run):
-		var at: = _to_map(icon.pos)
-		var c: Color = EnvMinimap.C_SITE if icon.open else EnvMinimap.C_SITE_LOCKED
-		draw_rect(Rect2(at - Vector2(4, 4), Vector2(8, 8)), C_INK)
-		draw_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), c)
-	for icon in zone_icons():
-		_draw_icon(icon.kind, icon.at)
+	if park_view:
+		var center:=_to_map(PineForestBase.ORIGIN)
+		var span:=196*box.x/ROUND_SPAN if round_style else minf(box.x,box.y)
+		draw_set_transform(center,-(player_yaw+PI) if round_style else 0.0)
+		draw_texture_rect(park_view.get_texture(),Rect2(-Vector2.ONE*span*.5,Vector2.ONE*span),false)
+		draw_set_transform(Vector2.ZERO)
+		var fringe:=_to_map(PineForestBase.ORIGIN+Vector3(-65,0,-83))
+		draw_string_outline(ThemeDB.fallback_font,fringe,"Swamp",HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,C_INK)
+		draw_string(ThemeDB.fallback_font,fringe,"Swamp",HORIZONTAL_ALIGNMENT_LEFT,-1,11,C_LABEL)
+	else:
+		var jobs: Rect2 = MapLayout.SAFE_RECT
+		var ja: = _to_map(Vector3(jobs.position.x, 0, jobs.position.y))
+		for f in EnvMinimap.region_fills():
+			var ra: = _to_map(Vector3(f.rect.position.x, 0, f.rect.position.y))
+			draw_rect(Rect2(ra, _to_map(Vector3(f.rect.end.x, 0, f.rect.end.y)) - ra), f.color)
+		draw_rect(Rect2(ja, _to_map(Vector3(jobs.end.x, 0, jobs.end.y)) - ja), C_GROUND)
+		for seg in MapLayout.ROADS:
+			draw_line(_to_map(Vector3(seg[0].x, 0, seg[0].y)), _to_map(Vector3(seg[1].x, 0, seg[1].y)), C_ROAD, 3)
+		for b in MapLayout.building_rects(false):
+			var a: = _to_map(Vector3(b.position.x, 0, b.position.y))
+			var e: = _to_map(Vector3(b.end.x, 0, b.end.y))
+			draw_rect(Rect2(a, (e - a).max(Vector2(3, 3))), C_BUILDING)
+		for b in EnvMinimap.home_rects():
+			var a: = _to_map(Vector3(b.position.x, 0, b.position.y))
+			draw_rect(Rect2(a, (_to_map(Vector3(b.end.x, 0, b.end.y)) - a).max(Vector2(3, 3))), C_BUILDING)
+		for seg in EnvMinimap.edges():
+			draw_line(_to_map(Vector3(seg[0].x, 0, seg[0].y)), _to_map(Vector3(seg[1].x, 0, seg[1].y)), C_EDGE, 2.4)
+		for icon in EnvMinimap.site_icons(env_run):
+			var at: = _to_map(icon.pos)
+			var c: Color = EnvMinimap.C_SITE if icon.open else EnvMinimap.C_SITE_LOCKED
+			draw_rect(Rect2(at - Vector2(4, 4), Vector2(8, 8)), C_INK)
+			draw_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), c)
+		for icon in zone_icons():
+			_draw_icon(icon.kind, icon.at)
 	for zp in zombie_positions:
 		if zp.distance_to(player_pos) <= zombie_range:
 			draw_circle(_to_map(zp), 3.4, C_ZOMBIE)

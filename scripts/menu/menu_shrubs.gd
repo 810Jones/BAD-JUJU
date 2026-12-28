@@ -6,7 +6,7 @@ extends RefCounted
 
 
 const PLANTS: = {
-	"shrub": {"path": "res://assets/cc0/models/shrub_04/shrub_04_1k.gltf", "scale": Vector2(5.0, 7.0), "weight": 0.2}, 
+	"shrub": {"path": "res://way/shrub.glb", "scale": Vector2(5.0, 7.0), "weight": 0.2},
 	"fern": {"path": "res://assets/cc0/models/fern_02/fern_02_1k.gltf", "scale": Vector2(1.4, 2.1), "weight": 0.36}, 
 	"weed": {"path": "res://assets/cc0/models/weed_plant_02/weed_plant_02_1k.gltf", "scale": Vector2(1.7, 2.5), "weight": 0.26}, 
 	"nettle": {"path": "res://assets/cc0/models/nettle_plant/nettle_plant_1k.gltf", "scale": Vector2(1.6, 2.3), "weight": 0.18}, 

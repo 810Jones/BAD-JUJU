@@ -466,7 +466,10 @@ func _tint_survivor(look: Dictionary) -> void:
 			for index in mi.mesh.get_surface_count():
 				var mat: Material = mi.get_active_material(index)
 				if mat is BaseMaterial3D:
-					mat.albedo_color = colors[part]
+					var tint:Color=colors[part]
+					mat.albedo_color=Color(minf(tint.r,.88),minf(tint.g,.88),minf(tint.b,.88),1.0)
+					mat.metallic_specular=.23
+					mat.roughness=.82
 
 
 func apply_look(look: Variant) -> void :

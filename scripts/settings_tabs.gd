@@ -4,6 +4,12 @@ extends RefCounted
 
 
 
+const DEFAULTS := {
+	"resolution_scale":1.0, "master":1.0, "voice":1.0, "mic_volume":1.0,
+	"touch_scale":1.0, "touch_opacity":1.0, "stick_deadzone":0.12,
+	"view_distance":3000.0, "fps_cap":0
+}
+
 const TABS: = ["Controls", "Camera", "Graphics", "Audio", "Game", "Voice", "Credits"]
 
 
@@ -23,10 +29,6 @@ static func _split_move(ui: Node, body: VBoxContainer) -> Control:
 	var buckets: = {}
 	var pages: Array = []
 	var buttons: Array = []
-	var sz: = Vector2(412, 915)
-	if ui.is_inside_tree():
-		sz = ui.get_viewport().get_visible_rect().size
-	var page_h: = clampf(sz.y - 230.0, 280.0, 560.0)
 	for name in TABS:
 		var b: = Button.new()
 		b.text = name
@@ -35,18 +37,13 @@ static func _split_move(ui: Node, body: VBoxContainer) -> Control:
 		b.custom_minimum_size = Vector2(104, 40)
 		bar.add_child(b)
 		buttons.append(b)
-		var scroll: = ScrollContainer.new()
-		scroll.name = "Page" + name
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.custom_minimum_size = Vector2(0, page_h)
-		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var col: = VBoxContainer.new()
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 8)
-		scroll.add_child(col)
-		scroll.visible = false
-		host.add_child(scroll)
-		pages.append(scroll)
+		col.name = "Page" + name
+		col.visible = false
+		host.add_child(col)
+		pages.append(col)
 		buckets[name] = col
 		b.pressed.connect(_select_tab.bind(name, buttons, pages))
 	var title: Node = body.get_child(0) if body.get_child_count() > 0 else null
