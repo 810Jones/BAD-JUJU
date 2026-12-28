@@ -52,6 +52,15 @@ static func spot(at:Vector2) -> Vector3:
 static func contains(at:Vector3) -> bool:
 	return opened and PLAY.has_point(plan(at))
 
+# The park and marsh walking meshes stop just short of their shared edge. Step a path
+# that starts in that gap straight across, or it turns back to the nearest link.
+static func past_gate(start:Vector3, goal:Vector3) -> Vector3:
+	var here := plan(start)
+	var ahead := plan(goal).y
+	if opened and absf(here.y)<2.2 and absf(ahead)>2.2 and here.x>PLAY.position.x and here.x<PLAY.end.x:
+		start.z=GATE.z+2.2*signf(ahead)
+	return start
+
 # Stop at the edge of the marsh and slide along it.
 static func hold(at:Vector3) -> Vector3:
 	at.x=clampf(at.x,GATE.x+PLAY.position.x,GATE.x+PLAY.end.x-.01)
@@ -288,6 +297,31 @@ func _props() -> void:
 	truck.name="SurveyTruck"
 	for at in [Vector2(-81.5,97.5),Vector2(-80.8,98.1),Vector2(-73.6,139.2)]:
 		_prop(BARREL,at,DECK if at.y>130 else _height(at),Basis(Vector3.UP,at.x))
+	# The Army marked the road in. Drums lead from the park edge to the survey truck.
+	for at in [Vector2(-81.2,1),Vector2(-73.4,1.6),Vector2(-82.4,33),Vector2(-75.2,62)]:
+		_prop(BARREL,at,_height(at),Basis(Vector3.UP,at.y))
+		var lamp := OmniLight3D.new()
+		lamp.position=spot(at)+Vector3.UP*(_height(at)+1.5)
+		lamp.light_color=Color("ffb45e")
+		lamp.omni_range=6
+		lamp.light_energy=2.4
+		lamp.distance_fade_enabled=true
+		lamp.distance_fade_begin=60
+		add_child(lamp)
+	var post := MeshInstance3D.new()
+	post.name="MarshSign"
+	post.mesh=EnvAssets.mesh("survival/signpost")
+	post.scale=Vector3.ONE*2.4
+	post.position=spot(Vector2(-80,2.2))+Vector3.UP*_height(Vector2(-80,2.2))
+	add_child(post)
+	var words := Label3D.new()
+	words.text="ARMY SURVEY  /  07\nROAD FLOODED AHEAD"
+	words.font_size=40
+	words.modulate=Color("e9bd75")
+	words.rotation.y=PI
+	words.position=post.position+Vector3(0,2.5,-.2)
+	words.visibility_range_end=30
+	add_child(words)
 	drum=_prop(BARREL,DRUM,_height(DRUM)+.12,Basis(Vector3.UP,.7)*Basis(Vector3.RIGHT,.35))
 	drum.name="SeventhDrum"
 	var rock := _prop(ROCK,END+Vector2(2,8.5),_height(END)-.5,Basis(Vector3.UP,PI).scaled(Vector3.ONE*.62))

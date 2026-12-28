@@ -99,6 +99,11 @@ func test():
 		await process_frame
 	for i in 10: await physics_frame
 	var guide=game.get_node("MarshStory")
+	# The trail must never turn back at the park edge.
+	for x in range(-90,-30,12):
+		for y in [-1.8,-.5,.5,1.8]:
+			var trail := PineForestBase.route(game.get_world_3d().navigation_map,game.world.on_terrain(Marsh.spot(Vector2(x,y))),guide.goal())
+			if trail.size()<2 or trail[0].z<Marsh.spot(Vector2(x,y)).z-.1: return fail("trail turned back at the park edge")
 	for step in 7:
 		print("STEP ",step," ",MarshStory.TITLES[step]," from ",Marsh.plan(game.player.position))
 		if not await walk(guide.goal(),2.4 if step!=1 else 5.0): return fail("could not walk to step %d" % step)

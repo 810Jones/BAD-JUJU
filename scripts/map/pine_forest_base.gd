@@ -21,6 +21,7 @@ static func contains(p:Vector3) -> bool:
 	return BOUNDS.has_point(Vector2(local.x,local.z))
 
 static func route(nav:RID, start:Vector3, goal:Vector3, layers:int=1) -> PackedVector3Array:
+	start = Marsh.past_gate(start,goal)
 	# The mountain and park together exceed the default polygon search limit.
 	# Keep short combat queries at the engine default.
 	if start.distance_squared_to(goal) < 10000:
