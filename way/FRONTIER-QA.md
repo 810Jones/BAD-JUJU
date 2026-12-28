@@ -59,3 +59,7 @@ Use the heights walking test to check the lift route immediately when the map si
 Run `tests/park_habitats.gd` in isolated storage with the same command as the heights test. It checks for textured plant and stone batches, samples continuous water across Mirror Lake at 25 cm intervals and walks the player capsule across the meadow and two dry creek sections. It also walks from the west bank onto the jetty and back. The lake width check measures the longest continuous span deeper than 4 cm along a single transect. It does not imply that the entire surface is deep water.
 
 Run `tests/ravine_views.gd` in place of the landscape views script to capture seven canyon views. Check ground contact at the wreck and evacuation tent, clearance around the blast door and the reverse sightline down the corridor. Use `tests/story_playthrough.gd` to exercise the actual chapter 4 route from Burned Heights to the salvage boards. The heights test uses explicit waypoints and cannot detect a shortcut through the mountain.
+
+## Great Falls
+
+Use `tests/landscape_views.gd -- pool falls overlook` for the three Mapal views or omit arguments for all 22 surface views. Run `tests/heights_walk.gd -- --mapal` with the same isolated storage to walk from Thea to the pool and back. The standard heights run still covers the main mission descent. The park habitats test checks 29 river samples at one metre intervals and 58 bank samples on the mountain. These checks cover the centerline and two dry transects, not every point along the shoreline.

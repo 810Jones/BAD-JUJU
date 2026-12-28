@@ -119,3 +119,7 @@ Harim keeps ambientCG Terrain 002 and the project's Poly Haven Pine Forest surfa
 [Poly Haven Grass Ground](https://polyhaven.com/a/grass_ground) and [Cracked Dry Riverbed](https://polyhaven.com/a/mud_cracked_dry_riverbed_002) supply the 1K diffuse and OpenGL normal maps in `way/soil`. The downloads match the checksums in Poly Haven's asset API. [CC0 license](https://polyhaven.com/license).
 
 The existing [3TD Starter Pack 1](https://opengameart.org/content/3td-starter-pack-1) by Ron Kapaun supplies the prairie flowers, field grass and stones, as credited in the project. Poly Haven's imported trunk, tree stump, roots, forest grass and ferns supply the rest. Mirror Lake uses the project's Pine Forest river mesh and terrain, widened together at the bend. Its reflections sample the same imported sky panorama as Harim.
+
+## Mapal and the overlook
+
+The cascade uses the western reach of Poly Haven's existing Pine Forest river mesh. The reach is rotated, stretched through the lower bend and fitted to ambientCG Terrain 002. The imported mountain vertices supply both the visible bed and the ground collision. Poly Haven rock scans, roots, ferns and mossy rock maps dress the banks. The moving whitewater uses the luminance of Kenney's CC0 Particle Pack smoke_04. These are the same sources linked above.

@@ -20,6 +20,8 @@ void fragment(){
 	float lane=max(1.-smoothstep(.8,3.6,abs(UV2.x)),(1.-smoothstep(.8,3.,abs(UV2.y)))*(1.-smoothstep(88.,94.,at.z)))*smoothstep(35.,41.,at.z)*(1.-smoothstep(199.,219.,at.z));
 	float cover=smoothstep(.62,.93,slope.y)*(1.-smoothstep(42.,90.,at.y));
 	vec3 ground=mix(stone*.56,mix(moss,litter,.68)*vec3(.67,.74,.72),cover);
+	float bank=1.-smoothstep(5.,14.,length((at.xz-vec2(212.,116.))*vec2(1.,.48)));
+	ground=mix(ground,mix(moss*.48,stone*.35,.38),bank);
 	ALBEDO=mix(ground,stone*vec3(.78,.76,.73),lane);
 	NORMAL_MAP=texture(detail,at.xz/3.5).rgb;
 	NORMAL_MAP_DEPTH=.42*weight.y;

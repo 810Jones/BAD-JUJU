@@ -194,6 +194,7 @@ func _build_pine_forest(on_step: Callable) -> void:
 	west = WestValley.new()
 	terrain.add_child(west)
 	await west.build(self, terrain.get_node("Harim/Terrain002"))
+	preload("res://way/mapal.gd").install(terrain)
 	preload("res://way/harim.gd").seat_cliff(terrain.get_node("BurnedHeights"))
 	for path in ["Harim/Terrain002","BurnedHeights"]:
 		var land:MeshInstance3D = terrain.get_node(path)
@@ -233,6 +234,7 @@ func _build_pine_forest(on_step: Callable) -> void:
 	ravine.stock(self)
 	_stock_heights(terrain)
 	preload("res://way/harim.gd").plant(terrain)
+	preload("res://way/mapal.gd").banks(terrain)
 	var west_nav := west.navigation()
 	var sites := preload("res://way/park_sites.gd").new()
 	sites.name = "ParkSites"

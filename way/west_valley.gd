@@ -156,6 +156,7 @@ func mountain_faces() -> PackedVector3Array:
 func _ground(mountain:MeshInstance3D) -> void:
 	var source := mountain.mesh.surface_get_arrays(0)
 	var points:PackedVector3Array = mountain.transform*(source[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	preload("res://way/mapal.gd").fit(mountain,source,points)
 	var index:PackedInt32Array = source[Mesh.ARRAY_INDEX]
 	if index.is_empty(): index=PackedInt32Array(range(points.size()))
 	var stays := PackedInt32Array()

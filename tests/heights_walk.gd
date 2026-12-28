@@ -15,9 +15,15 @@ func check():
 	root.add_child(body)
 	body.floor_max_angle=.95
 	body.floor_snap_length=.55
+	var tour:="--mapal" in OS.get_cmdline_user_args()
+	var sites:=[Vector3(309,75,90),Vector3(284,100,40),game.world.get_spawn_point()-ref]
+	if tour:
+		var overlook:=Vector3(251,38,140)
+		from=game.world.on_terrain(ref+overlook)
+		sites=[Vector3(211,34,134),overlook]
 	body.position=from
 	await physics_frame
-	for site in [Vector3(309,75,90),Vector3(284,100,40),game.world.get_spawn_point()-ref]:
+	for site in sites:
 		var to=game.world.on_terrain(ref+site)
 		var path=PineForestBase.route(nav,body.position,to)
 		print("TRAIL ",site," nodes ",path.size()," end ",path[-1]-ref if path.size() else Vector3.ZERO," target ",to-ref)
@@ -40,5 +46,5 @@ func check():
 					print("BLOCK ",body.position-ref," -> ",target-ref)
 					quit(3);return
 		print("WALK ",body.position-ref)
-	print("PASS lift to pass, summit and park")
+	print("PASS overlook to pool and back" if tour else "PASS lift to pass, summit and park")
 	quit()

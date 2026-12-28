@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D panorama : filter_linear_mipmap,repeat_enable;
+uniform bool cascade=false;
+uniform sampler2D spray : repeat_enable,filter_linear_mipmap;
 varying vec3 local;
 void vertex(){local=VERTEX;}
 void fragment(){
@@ -16,4 +18,12 @@ void fragment(){
 	ALBEDO=mix(ALBEDO,sky/(vec3(1.)+sky),sheen);
 	ALPHA=mix(.68,.81,marsh)+grazing*.15;
 	ROUGHNESS=mix(.17,.48,marsh);
+	if (cascade){
+		float rush=1.-smoothstep(123.,129.,local.z);
+		ALBEDO=mix(ALBEDO,vec3(.043,.102,.095),.63);
+		vec2 uv=local.xz-vec2(0.,TIME*3.);
+		float mist=texture(spray,uv/vec2(2.3,5.4)).r+texture(spray,(uv+vec2(local.z*.15,TIME*.8))/vec2(3.7,6.2)).r;
+		ALBEDO=mix(ALBEDO,vec3(.32,.36,.36),clamp(mist*.82,0.,.86)*rush);
+		ALPHA=mix(ALPHA,.95,rush);
+	}
 }

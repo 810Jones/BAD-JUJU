@@ -183,7 +183,7 @@ func _levelled_terrain() -> Mesh:
 	return ground
 
 func depth_at(pos:Vector3) -> float:
-	var query := PhysicsRayQueryParameters3D.create(Vector3(pos.x,30,pos.z), Vector3(pos.x,-20,pos.z),RIVER)
+	var query := PhysicsRayQueryParameters3D.create(Vector3(pos.x,maxf(30.,pos.y+3.),pos.z), Vector3(pos.x,-20,pos.z),RIVER)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return 0.0 if hit.is_empty() else maxf(0.0,hit.position.y-pos.y)
 

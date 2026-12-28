@@ -47,6 +47,7 @@ static func plant(terrain:Node3D) -> void:
 		var hit:=state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*108,at-Vector3.UP*27,PineForestBase.GROUND))
 		if not hit or not hit.collider.has_meta("harim") or hit.normal.y<.72:continue
 		var pos:Vector3=hit.position-terrain.position
+		if preload("res://way/mapal.gd").channel(p)>.18:continue
 		if pos.y>78 or (pos.y>50 and rng.randf()<smoothstep(50,80,pos.y)):continue
 		var rot:=Basis(Vector3.UP,rng.randf()*TAU)
 		if tall:

@@ -34,6 +34,24 @@ func check():
 		longest=maxf(longest,width)
 	print("LAKE continuous water width ",longest)
 	if longest<16.:good=false
+	var wet:=0
+	var dry:=0
+	for z in range(103,132):
+		var middle:Vector3=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(212,0,z),0)
+		var depth:float=park.depth_at(middle)
+		if depth>.04:wet+=1
+		if depth<=.04 or z%4==0:print("MAPAL ",middle-PineForestBase.MAP_OFFSET," depth ",depth)
+		for x in [201,223]:
+			var bank:Vector3=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(x,0,z),0)
+			if park.depth_at(bank)==0:dry+=1
+	print("MAPAL wet ",wet," dry ",dry)
+	if wet!=29 or dry!=58:good=false
+	var nav:RID=game.get_world_3d().navigation_map
+	var lookout:Vector3=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(251,0,140))
+	var pool:Vector3=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(211,0,134))
+	var path:=PineForestBase.route(nav,lookout,pool)
+	if path.is_empty() or path[-1].distance_to(pool)>2.:good=false
+	print("MAPAL route ",path.size()," end ",path[-1]-PineForestBase.MAP_OFFSET if not path.is_empty() else Vector3.INF)
 	var body:=Player.new()
 	root.add_child(body)
 	body.floor_snap_length=.55

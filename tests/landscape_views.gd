@@ -1,6 +1,7 @@
 extends SceneTree
 # Compare landscape changes in consistent light, without starting a campaign.
 const VIEWS := {
+	"pool":[211,137,212,106], "falls":[220,125,212,112], "overlook":[249,139,212,128],
 	"summit":[284,40,252,115], "switchback":[245,115,271,205],
 	"cliff":[252,148,270,145], "clan":[94,216,83,226],
 	"gate":[61,117,58,75], "foothills":[239,220,245,131],
@@ -44,10 +45,12 @@ func check():
 	print("VIEWS ",folder)
 	var off:=PineForestBase.MAP_OFFSET
 	for label in VIEWS:
+		if OS.get_cmdline_user_args().size()>0 and not label in OS.get_cmdline_user_args():continue
 		var row:Array=VIEWS[label]
 		cam.position=game.world.on_terrain(off+Vector3(row[0],0,row[1]))+Vector3.UP*1.75
 		var aim:=off+Vector3(row[2],0,row[3])
 		aim.y=cam.position.y-Vector2(row[0]-row[2],row[1]-row[3]).length()*.19
+		if label=="pool" or label=="falls":aim.y=off.y+44.
 		cam.look_at(aim)
 		cam.reset_physics_interpolation()
 		for j in 3:await RenderingServer.frame_post_draw
