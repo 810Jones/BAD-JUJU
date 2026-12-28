@@ -461,6 +461,9 @@ func layout_tracker(sz: Vector2, safe: Rect2, below: float) -> void :
 	_tracker.grow_horizontal=Control.GROW_DIRECTION_END
 	_tracker.position=Vector2(safe.position.x+14,maxf(below+5,safe.position.y+200))
 	_tracker.size=Vector2(minf(320,sz.x-32),44)
+	if preload("res://scripts/landscape_layout.gd").is_short(sz):
+		_tracker.position.y=safe.position.y+136
+		_tracker.size.x=200
 
 
 func _fit_story_card(sz: Vector2) -> void :

@@ -685,6 +685,9 @@ func place_top_right(which: String = "") -> void :
 			x = minimap.offset_right - mw - 8.0
 			settings_btn.offset_left = x
 			settings_btn.offset_right = x
+			if touch_controls and sz.y < 520.0:
+				settings_btn.offset_top = 32.0
+				settings_btn.offset_bottom = 32.0
 		elif not portrait:
 			settings_btn.offset_left = x
 			settings_btn.offset_right = x
@@ -2971,9 +2974,12 @@ func _layout_hud_chrome(sz: Vector2, safe: Rect2) -> void :
 			field_tray.reset_size()
 		if minimap:
 			minimap.fit_for(sz)
-		if more_btn:
-			more_btn.visible = false
-		more_open = false
+		if not preload("res://scripts/landscape_layout.gd").is_short(sz):
+			if more_btn:
+				more_btn.visible = false
+			more_open = false
+			if emote_btn and emote_btn.icon == null:
+				emote_btn.icon = TouchIcons.texture("smiley", 64)
 		if joystick:
 			_layout_joystick(sz, safe)
 		TouchHud.place_weapon_bar(self, sz, safe)

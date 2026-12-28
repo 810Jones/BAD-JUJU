@@ -37,3 +37,9 @@ The helicopter wreck, radio tower, school, truck wrecks and camp fire are placed
 - The plate uses a sourced cliff mesh. Verify the entire perimeter, the intended single escape route, and sightlines. The ravine is isolated, so the view down into the starting area is still missing. The western path from the lift to the shop and pass is outside the eastern radiation zone.
 - The control room and cave mouth are candidate assets. The blast door, reactor room, cage and wreck models are in use. The opening uses a fire ring, light and sound. The flames and drifting ash use Kenney sprites.
 - Check phone performance, web export and browser play before promoting this branch.
+
+## Version 2.2 demo
+
+The story ends at the school's flood valve while the swamp is on hold. `DEMO_ENDS_AT_SCHOOL` in `scripts/story/forest_story.gd` turns the ending screen off when the swamp goes back in.
+
+`tools/web/build.sh OUT` makes the browser version with smaller textures, then `python3 tools/web/pack.py OUT SITE 2.2` cuts it into page files under 24 MB. Any plain web host can serve the result. `tests/draw_load.gd` prints how much is drawn along the story.

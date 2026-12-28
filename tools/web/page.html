@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bad Juju demo</title>
+<meta name="claude:search" content="Playable browser demo of Bad Juju, a third-person zombie survival game set in a dark pine forest. The player presses Play, then fights and explores through ten story chapters with touch, or keyboard and mouse. Dark start screen with the game's lettering.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b0f0c;color:#efe9dc;font:17px/1.5 system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#start{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:#000}
+h1{margin:0;font:400 clamp(56px,12vw,120px)/1 Impact,'Arial Narrow Bold',sans-serif;color:#dd7b22;text-transform:uppercase}
+p{margin:0;max-width:34em}
+button{min-height:52px;padding:0 44px;border:0;border-radius:6px;background:#e2a85c;color:#1b1206;font:600 19px system-ui,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid #efe9dc;outline-offset:3px}
+progress{width:min(320px,80vw);height:10px;accent-color:#e2a85c}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="start">
+<h1>Bad Juju</h1>
+<p id="note">Version VERSION. The first load is about SIZE MB, so use Wi-Fi on a phone and turn it sideways.</p>
+<button id="play">Play</button>
+<progress id="bar" max="1" value="0" hidden></progress>
+</div>
+<script src="index.js"></script>
+<script>
+{
+// Written by build.sh: each big file is gzipped, then cut into parts small enough to host.
+const FILES = MANIFEST;
+const note = document.getElementById('note'), bar = document.getElementById('bar'), play = document.getElementById('play'), start = document.getElementById('start');
+const realFetch = window.fetch.bind(window);
+let got = 0, total = 0;
+
+const unpacked = name => {
+	const {parts, type} = FILES[name];
+	let i = 0, reader = null;
+	const packed = new ReadableStream({
+		async pull(out) {
+			for (;;) {
+				if (!reader) {
+					if (i === parts.length) { out.close(); return; }
+					const answer = await realFetch(parts[i++]);
+					if (!answer.ok) throw new Error('Part of the game did not download (' + answer.status + ').');
+					reader = answer.body.getReader();
+				}
+				const {done, value} = await reader.read();
+				if (done) { reader = null; continue; }
+				got += value.length;
+				bar.value = got / total;
+				note.textContent = got < total ? 'Downloading ' + Math.round(got / 1e6) + ' of ' + Math.round(total / 1e6) + ' MB' : 'Building the forest. This can take a minute.';
+				out.enqueue(value);
+				return;
+			}
+		}
+	});
+	return new Response(packed.pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': type}});
+};
+window.fetch = (what, options) => {
+	const name = String(what && what.url || what).split('/').pop().split('?')[0];
+	return FILES[name] ? Promise.resolve(unpacked(name)) : realFetch(what, options);
+};
+const fail = error => {
+	console.error(error);
+	start.hidden = false;
+	bar.hidden = true;
+	note.textContent = 'The game could not start: ' + (error && error.message || error);
+};
+window.bjGameReady = () => { start.hidden = true; document.getElementById('canvas').focus(); };
+
+// Phones and tablets read one kind of compressed picture, computers another.
+const gl = document.createElement('canvas').getContext('webgl2');
+const pack = gl && gl.getExtension('WEBGL_compressed_texture_s3tc') && gl.getExtension('EXT_texture_compression_rgtc') ? 'desktop.pck' : 'phone.pck';
+gl && gl.getExtension('WEBGL_lose_context')?.loseContext();
+play.onclick = () => {
+	const missing = Engine.getMissingFeatures({threads: false});
+	if (missing.length || !window.DecompressionStream) { fail('this browser is too old. ' + missing.join(', ')); return; }
+	if (matchMedia('(pointer:coarse)').matches) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+	play.hidden = true;
+	bar.hidden = false;
+	total = FILES['index.wasm'].bytes + FILES[pack].bytes;
+	new Engine({args: [], canvas: document.getElementById('canvas'), canvasResizePolicy: 2, executable: 'index', mainPack: pack, experimentalVK: true, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.wasm': FILES['index.wasm'].size, [pack]: FILES[pack].size}}).startGame().catch(fail);
+};
+}
+</script>
+</body>
+</html>

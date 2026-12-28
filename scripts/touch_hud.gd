@@ -31,6 +31,16 @@ const LANDSCAPE_BR: = {
 	"crouch": Vector2(272, 100), 
 	"sprint": Vector2(372, 108), 
 }
+# A phone on its side has room for the stick, five action buttons and the weapons. The rest open from More.
+const Landscape = preload("res://scripts/landscape_layout.gd")
+const SHORT_BR: = {
+	"fire": Vector2(12, 92), 
+	"interact": Vector2(172, 180), 
+	"jump": Vector2(172, 100), 
+	"crouch": Vector2(272, 100), 
+}
+const SHORT_SPRINT: = Vector2(188, 12)
+const SHORT_EXTRAS: = ["craft", "stakes", "ping", "chat", "emote"]
 const LANDSCAPE_TL: = {
 	"craft": Vector2(12, 0.5), 
 	"ping": Vector2(124, 0.5), 
@@ -41,12 +51,18 @@ const LANDSCAPE_TL: = {
 
 static func landscape_layout(map: Dictionary, area: Rect2) -> Dictionary:
 	var out: = {}
-	for key in LANDSCAPE_BR:
+	var short: = Landscape.is_short(area.size)
+	var br: Dictionary = SHORT_BR if short else LANDSCAPE_BR
+	var sprint: Control = map.get("sprint")
+	if short and sprint:
+		var ssz: = _size_of(sprint)
+		out["sprint"] = {"x": SHORT_SPRINT.x / maxf(1.0, area.size.x - ssz.x), "y": (area.size.y - SHORT_SPRINT.y - ssz.y) / maxf(1.0, area.size.y - ssz.y)}
+	for key in br:
 		var c: Control = map.get(key)
 		if c == null:
 			continue
 		var sz: = _size_of(c)
-		var gap: Vector2 = LANDSCAPE_BR[key]
+		var gap: Vector2 = br[key]
 		var px: = area.size.x - gap.x - sz.x
 		var py: = area.size.y - gap.y - sz.y
 		out[key] = {"x": px / maxf(1.0, area.size.x - sz.x), "y": py / maxf(1.0, area.size.y - sz.y)}
@@ -173,7 +189,35 @@ static func toggle_more(ui: Node) -> void :
 	apply_portrait_extras(ui, sz, safe)
 
 
+static func apply_short_extras(ui: Node, view_size: Vector2, safe: Rect2) -> void :
+	var on: = str(ui.get("current")) == "play" and bool(ui.get("touch_controls"))
+	var open: = on and bool(ui.get("more_open"))
+	var area: = SafeAreaLayout.inset_rect(view_size, safe)
+	var more: Control = ui.get("more_btn")
+	var at: = area.position + Vector2(200, 12)
+	if more:
+		more.visible = on
+		Landscape._place(more, at, Vector2(84, Landscape.TAP_H))
+	at.y += Landscape.TAP_H + 8.0
+	var map: = control_map(ui)
+	for i in SHORT_EXTRAS.size():
+		var b: Control = map.get(SHORT_EXTRAS[i])
+		if b == null:
+			continue
+		b.visible = open
+		if b is Button:
+			b.icon = null
+		Landscape._place(b, at + Vector2((i % 3) * 104.0, (i / 3) * 56.0), Vector2(96, 48))
+	var tray: Control = ui.get("field_tray")
+	if tray and bool(ui.get("touch_controls")):
+		tray.visible = open
+		tray.position = at + Vector2(0, 112)
+
+
 static func apply_portrait_extras(ui: Node, view_size: Vector2, safe: Rect2) -> void :
+	if Landscape.is_short(view_size):
+		apply_short_extras(ui, view_size, safe)
+		return
 	var portrait: = view_size.y > view_size.x or view_size.x < 500.0
 	var on: = str(ui.get("current")) == "play" and bool(ui.get("touch_controls"))
 	var more: Control = ui.get("more_btn")
@@ -359,7 +403,7 @@ static func compact_weapon_bar(ui: Node, view_size: Vector2) -> void :
 			_reparent_melee(melee, ui.weapon_wrap)
 		elif ui.get("weapon_bar"):
 			_reparent_melee(melee, ui.weapon_bar)
-	var w: = 56.0 if narrow else 112.0
+	var w: = 56.0 if narrow else (84.0 if Landscape.is_short(view_size) else 112.0)
 	var h: = 56.0 if narrow else 62.0
 	var gap: = 4 if narrow else 8
 	if bar is HBoxContainer:

@@ -929,6 +929,7 @@ func _build_ui() -> void :
 	bar_wrap.offset_bottom = -64
 	bar_wrap.visible = false
 	layer.add_child(bar_wrap)
+	_fit_dialogue_card()
 	bar_label = Label.new()
 	bar_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar_wrap.add_child(bar_label)
@@ -969,13 +970,15 @@ func _fit_dialogue_card() -> void:
 		var tw: float = minf(420.0, vp.x - 24.0)
 		tutorial_card.offset_left = -tw * 0.5
 		tutorial_card.offset_right = tw * 0.5
+		tutorial_card.offset_top = 58 if vp.y < 520 else 65
+		tutorial_card.offset_bottom = tutorial_card.offset_top
 
 
 func _tutorial_tick(st: Dictionary) -> void:
 	if tutorial_card == null:
 		return
 	var stage: int = int(st.tutorial_stage)
-	tutorial_card.visible = stage < 7 and st.step == "campaign" and _dialogue_kind == "" and game.mode == "play" and not game.ui.loading_hold
+	tutorial_card.visible = stage < 7 and st.step == "campaign" and _dialogue_kind == "" and game.mode == "play" and not game.ui.loading_hold and not game.ui.more_open
 	if not tutorial_card.visible:
 		return
 	var hints: Array[String] = [
