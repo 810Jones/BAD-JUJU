@@ -46,6 +46,18 @@ static func normalize(look: Variant) -> Dictionary:
 	return out
 
 
+## The survivor in the clothes they start with. Body, skin, hair and beard are theirs; clothes belong to the run.
+static func undressed(look: Variant) -> Dictionary:
+	var out := normalize(look)
+	out.erase("shirt_tint")
+	out.shirt_color = 0
+	out.pants_color = 0
+	for slot in WardrobeItems.CLOTHING:
+		out.wear[slot] = ""
+		out.dye[slot] = 0
+	return out
+
+
 static func step(look: Dictionary, field: String, dir: int) -> Dictionary:
 	var out: = normalize(look)
 	out[field] = posmod(out[field] + dir, COUNTS[field])

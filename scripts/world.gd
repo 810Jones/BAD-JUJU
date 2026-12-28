@@ -15,6 +15,8 @@ const STORE_ROAD_DAMAGE: = 0.8
 const NAV_GROUP: = "nav_source"
 
 var pine_soil: ShaderMaterial
+# The clothing stores' valley, west of the park.
+var west: WestValley
 var forest_only: = true
 var swamp_open: = false
 
@@ -167,10 +169,14 @@ func _build_pine_forest(on_step: Callable) -> void:
 	add_child(terrain)
 	# Apply the imported terrain transform to physics vertices once. A scaled
 	# physics body cannot represent the slope alignment reliably.
+	pine_soil = forest.get_node("Terrain").material_override
+	west = WestValley.new()
+	terrain.add_child(west)
+	await west.build(self, terrain.get_node("Harim/Terrain002"))
 	for path in ["Harim/Terrain002","BurnedHeights"]:
 		var land:MeshInstance3D = terrain.get_node(path)
 		var surface := ConcavePolygonShape3D.new()
-		surface.set_faces(land.transform * land.mesh.get_faces())
+		surface.set_faces(west.mountain_faces() if path.begins_with("Harim") else land.transform * land.mesh.get_faces())
 		var ground := StaticBody3D.new()
 		ground.collision_layer = 1 | PineForestBase.GROUND
 		ground.add_to_group(NAV_GROUP)
@@ -185,7 +191,6 @@ func _build_pine_forest(on_step: Callable) -> void:
 	ravine.position = ravine.OFFSET
 	ravine.visible = false
 	add_child(ravine)
-	pine_soil = forest.get_node("Terrain").material_override
 	var spawn := Marker3D.new()
 	spawn.name = "SpawnMarker"
 	spawn.position = PineForestBase.ORIGIN + PineForestBase.CLEARING
@@ -203,8 +208,11 @@ func _build_pine_forest(on_step: Callable) -> void:
 	await get_tree().physics_frame
 	ravine.stock(self)
 	_stock_heights(terrain)
+	var west_nav := west.navigation()
 	nav_region.bake_navigation_mesh(true)
 	await nav_region.bake_finished
+	while west_nav.is_baking():
+		await get_tree().process_frame
 	bake_ms = Time.get_ticks_msec() - start
 	on_step.call("Ready", 1.0)
 
@@ -429,6 +437,7 @@ func _forest_slots() -> Array[Dictionary]:
 			sites.append(PineForestBase.ORIGIN + Vector3(x+rng.randf_range(-6,6),0,z+rng.randf_range(-6,6)))
 	const Canyon = preload("res://way/farangi.gd")
 	sites.append_array([Canyon.WRECK+Vector3(0,0,5), Canyon.SUPPLY+Vector3(-3,0,-1), Canyon.EVAC+Vector3(1,0,-4), Canyon.MEDICAL+Vector3(-3,0,0), Canyon.LAIR+Vector3(3,0,-1)])
+	sites.append_array(WestValley.loot_sites())
 	for site in sites:
 		var ground := on_terrain(site,0)
 		var walkable := NavigationServer3D.map_get_closest_point(nav,ground)

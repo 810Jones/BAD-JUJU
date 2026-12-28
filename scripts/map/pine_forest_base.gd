@@ -17,7 +17,7 @@ static func on_heights(at:Vector3) -> bool:
 static func contains(p:Vector3) -> bool:
 	var local := p - MAP_OFFSET
 	if Rect2(366,98,22,106).has_point(Vector2(local.x,local.z)): return true
-	return BOUNDS.has_point(Vector2(local.x,local.z))
+	return BOUNDS.has_point(Vector2(local.x,local.z)) or WestValley.contains(p)
 
 static func route(nav:RID, start:Vector3, goal:Vector3) -> PackedVector3Array:
 	# The mountain and park together exceed the default polygon search limit.
@@ -40,6 +40,7 @@ static func area_name(at:Vector3) -> String:
 	var p := at-ORIGIN
 	if on_heights(at):
 		return "Foggy Pass" if at.z-MAP_OFFSET.z<104 else "Burned Heights"
+	if at.x-MAP_OFFSET.x<BOUNDS.position.x and WestValley.contains(at): return WestValley.area_name(at)
 	if p.z < -100: return "Harim" if p.y > 40 else "Mountain foothills"
 	if p.x < -38 and p.z < -59 and p.y < -5: return "Swamp fringe"
 	if thicket(p)>0.35: return "Overgrown banks"

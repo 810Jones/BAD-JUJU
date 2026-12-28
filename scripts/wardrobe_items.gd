@@ -13,6 +13,7 @@ const CUTOUT := preload("res://assets/chars/wardrobe/garment_cutout.gdshader")
 const BONES := preload("res://scripts/bones.gd")
 
 const SLOTS := ["top", "bottom", "shoes", "hair", "beard", "hat", "glasses", "gloves", "mask"]
+const CLOTHING := ["top", "bottom", "shoes", "hat", "glasses", "gloves", "mask"]
 const DYES := [Color("e8e4da"), Color("2a2a2c"), Color("7d8083"), Color("9c2f2a"), Color("c8772e"), Color("c9a227"),
 	Color("4d6b3a"), Color("2f5f93"), Color("5b3d78"), Color("6b4a32")]
 const DYE_NAMES := ["Bone", "Black", "Grey", "Red", "Rust", "Gold", "Moss", "Blue", "Violet", "Brown"]

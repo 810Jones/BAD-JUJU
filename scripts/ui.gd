@@ -157,6 +157,7 @@ var smoke_btn: Button
 var melee_btn: Button
 var reload_btn: Button
 var create_panel: PanelContainer
+var clothing_store: Control
 var name_edit: LineEdit
 var banner_label: Label
 var joystick: Joystick
@@ -621,6 +622,7 @@ func show_screen(which: String) -> void :
 	weapon_bar.visible = which == "play"
 	_sync_touch_visibility(which, touch)
 	create_panel.visible = which == "create"
+	clothing_store.visible = which == "outfit"
 	difficulty_panel.visible = which == "difficulty"
 	if difficulty_panel.visible:
 		_set_difficulty(difficulty if DIFFICULTIES.has(difficulty) else "normal")
@@ -659,7 +661,7 @@ func show_screen(which: String) -> void :
 
 	if which == "play":
 		layout_play()
-	elif which == "create":
+	elif which in ["create", "outfit"]:
 		_layout_create_for(_create_view_size())
 	else:
 		var shown: = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2.ZERO
@@ -1483,6 +1485,10 @@ func _build_create_panel() -> void :
 	create_panel = preload("res://scripts/menu/survivor_editor.gd").new()
 	root.add_child(create_panel)
 	create_panel.build(self)
+	clothing_store = preload("res://scripts/clothing_store.gd").new()
+	clothing_store.visible = false
+	root.add_child(clothing_store)
+	clothing_store.build(self)
 
 
 func _create_view_size() -> Vector2:
@@ -1492,6 +1498,7 @@ func _create_view_size() -> Vector2:
 func _layout_create_for(sz: Vector2) -> void:
 	if create_panel:
 		create_panel.layout(sz)
+		clothing_store.layout(sz)
 
 
 func _build_difficulty_panel() -> void :
