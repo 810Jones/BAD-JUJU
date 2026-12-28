@@ -152,7 +152,7 @@ func build_async(on_step: Callable) -> void :
 
 
 func on_terrain(p:Vector3, lift:float=0.08) -> Vector3:
-	var query := PhysicsRayQueryParameters3D.create(Vector3(p.x,30,p.z),Vector3(p.x,-20,p.z),PineForestBase.GROUND)
+	var query := PhysicsRayQueryParameters3D.create(Vector3(p.x,110,p.z),Vector3(p.x,-30,p.z),PineForestBase.GROUND)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty(): p.y = hit.position.y + lift
 	return p
@@ -165,6 +165,25 @@ func _build_pine_forest(on_step: Callable) -> void:
 	# Keep legacy player and save coordinates relative to the park during migration.
 	terrain.position = PineForestBase.ORIGIN - forest.position
 	add_child(terrain)
+	# Apply the imported terrain transform to physics vertices once. A scaled
+	# physics body cannot represent the slope alignment reliably.
+	var mountain:MeshInstance3D = terrain.get_node("Harim/Terrain002")
+	var surface := ConcavePolygonShape3D.new()
+	surface.set_faces(mountain.transform * mountain.mesh.get_faces())
+	var ground := StaticBody3D.new()
+	ground.collision_layer = 1 | PineForestBase.GROUND
+	ground.add_to_group(NAV_GROUP)
+	var shape := CollisionShape3D.new()
+	shape.shape = surface
+	ground.add_child(shape)
+	mountain.get_parent().add_child(ground)
+	nav_region.navigation_mesh.agent_max_slope = 52.0
+	nav_region.navigation_mesh.cell_height = .25
+	nav_region.navigation_mesh.filter_baking_aabb = AABB(terrain.position + Vector3(150,-12,5),Vector3(240,125,415))
+	var ravine := preload("res://way/farangi.tscn").instantiate()
+	ravine.position = ravine.OFFSET
+	ravine.visible = false
+	add_child(ravine)
 	pine_soil = forest.get_node("Terrain").material_override
 	var spawn := Marker3D.new()
 	spawn.name = "SpawnMarker"
@@ -405,12 +424,14 @@ func _forest_slots() -> Array[Dictionary]:
 	for x in range(-85,90,24):
 		for z in range(-85,90,24):
 			sites.append(PineForestBase.ORIGIN + Vector3(x+rng.randf_range(-6,6),0,z+rng.randf_range(-6,6)))
+	const Canyon = preload("res://way/farangi.gd")
+	sites.append_array([Canyon.WRECK+Vector3(0,0,5), Canyon.SUPPLY+Vector3(-3,0,-1), Canyon.EVAC+Vector3(1,0,-4), Canyon.MEDICAL+Vector3(-3,0,0), Canyon.LAIR+Vector3(3,0,-1)])
 	for site in sites:
 		var ground := on_terrain(site,0)
 		var walkable := NavigationServer3D.map_get_closest_point(nav,ground)
 		if walkable.distance_to(ground)>3: continue
 		var point := on_terrain(walkable,0)
-		if point.distance_to(get_spawn_point())<4 or not PineForestBase.contains(point):continue
+		if point.distance_to(get_spawn_point())<4 or not (PineForestBase.contains(point) or Canyon.contains_point(point)):continue
 		if absf(on_terrain(point+Vector3.RIGHT*.45,0).y-point.y)>.16:continue
 		slots.append({"pos":point,"rot_y":rng.randf()*TAU,"theme":"forest","building":"","room":"outdoors"})
 	return slots

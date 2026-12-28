@@ -7,14 +7,33 @@ const RIVER := 1 << 27
 const GROUND := 1 << 26
 const Plants := preload("res://scripts/menu/menu_shrubs.gd")
 
+const MAP_OFFSET := ORIGIN - Vector3(270,14,315)
+const BOUNDS := Rect2(173,12,194,400)
+
 static func contains(p:Vector3) -> bool:
-	return absf(p.x-ORIGIN.x)<97 and absf(p.z-ORIGIN.z)<97
+	var local := p - MAP_OFFSET
+	return BOUNDS.has_point(Vector2(local.x,local.z))
+
+static func route(nav:RID, start:Vector3, goal:Vector3) -> PackedVector3Array:
+	# The mountain and park together exceed the default polygon search limit.
+	# Keep short combat queries at the engine default.
+	if start.distance_squared_to(goal) < 10000:
+		return NavigationServer3D.map_get_path(nav,start,goal,true)
+	var query := NavigationPathQueryParameters3D.new()
+	query.map = nav
+	query.start_position = start
+	query.target_position = goal
+	query.path_search_max_polygons = 40000
+	var result := NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(query,result)
+	return result.path
 
 static func thicket(p: Vector3) -> float:
 	return smoothstep(12,74,-p.z)*smoothstep(-14,40,-p.x)
 
 static func area_name(at:Vector3) -> String:
 	var p := at-ORIGIN
+	if p.z < -100: return "Harim" if p.y > 40 else "Mountain foothills"
 	if p.x < -38 and p.z < -59 and p.y < -5: return "Swamp fringe"
 	if thicket(p)>0.35: return "Overgrown banks"
 	if Vector2(p.x-67,p.z+62).length()<35: return "Barren ridge"

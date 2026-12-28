@@ -1502,7 +1502,7 @@ func _update_hud() -> void :
 	WornVisuals.refresh(player)
 	ui.update_hud({
 		"title": Season.title(run.day, cycle.phase), 
-		"stage": PineForestBase.area_name(player.position),
+		"stage": "Farangi" if Ravine.active(run) else PineForestBase.area_name(player.position),
 		"hint": _forest_or_guide_hint(), 
 		"radio_found": run.get("radio_found", false), "jobs_open": Missions.available(run.day), 
 		"clock": "%d:%02d to %s" % [int(cycle.length() - cycle.t) / 60, int(cycle.length() - cycle.t) % 60, "dawn" if cycle.phase == "night" else "night"], 
@@ -1623,12 +1623,21 @@ func _free_forest_point(at:Vector3) -> Vector3:
 		if _in_forest(p) and get_world_3d().direct_space_state.intersect_shape(test,1).is_empty(): return p
 	return _woods_spawn()
 
+const Ravine = preload("res://way/farangi.gd")
+
+func _show_region(below:bool) -> void:
+	if not world or not world.has_node("Farangi"): return
+	world.get_node("Farangi").visible = below
+	world.get_node("WayThrough").visible = not below
+	ui.minimap.select_region(below)
+
 func _woods_spawn() -> Vector3:
+	if Ravine.active(run): return Ravine.WRECK
 	return world.get_spawn_point()
 
 
 func _in_forest(p: Vector3) -> bool:
-	return PineForestBase.contains(p)
+	return Ravine.contains_point(p) if Ravine.active(run) else PineForestBase.contains(p)
 
 
 func _saved_school_passed() -> bool:
@@ -1653,6 +1662,9 @@ func on_school_passed() -> void :
 func _on_start() -> void :
 	player.apply_look(profile.look)
 	_new_run()
+	if not coop or not coop.is_networked():
+		run.farangi = true
+		run.below = true
 	player.position = _woods_spawn()
 	player.position = _free_forest_point(player.position)
 	player.position = world.on_terrain(player.position)
@@ -1667,6 +1679,7 @@ func _on_start() -> void :
 
 func _enter_play() -> void :
 	run["pine_map"] = true
+	_show_region(Ravine.active(run))
 	_drop_warehouse()
 	mode = "play"
 	player.visible = true
@@ -1699,6 +1712,7 @@ func _enter_play() -> void :
 
 
 func _spawn_roamers() -> void :
+	if Ravine.active(run): return
 	if cycle.phase != "day":
 		return
 	var rng: = RandomNumberGenerator.new()
@@ -1803,7 +1817,8 @@ func _update_survival(delta: float) -> void :
 	if run.hp < _max_hp():
 		run.hp = minf(float(_max_hp()), run.hp + delta * Difficulty.fed_regen(run.hunger))
 
-	var sheltered: = warehouse != null or (env_world != null and env_world.inside())
+	# Legacy town limits cut through both the ravine and Harim.
+	var sheltered: = warehouse != null or (env_world != null and env_world.inside()) or (world.forest_only and _in_forest(player.position))
 	var burn: = 0.0 if sheltered else World.dead_zone_damage(player.position)
 	player.in_dead_zone = burn > 0
 	var depth: = 0.0 if sheltered else world.dead_zone_depth(player.position)
@@ -2957,12 +2972,17 @@ func _update_player(delta: float) -> void :
 		coop.set_local_input(Vector2(world_dir.x, world_dir.z), _fire_held())
 	var previous := player.position
 	var moving: = player.move(Vector2(world_dir.x, world_dir.z), delta)
-	var offset := player.position - PineForestBase.ORIGIN
-	if absf(offset.x) >= 97 or absf(offset.z) >= 97:
-		# Preserve motion parallel to the boundary, including vertical motion.
-		offset.x = clampf(offset.x,-96.99,96.99)
-		offset.z = clampf(offset.z,-96.99,96.99)
-		player.position = PineForestBase.ORIGIN + offset
+	if Ravine.active(run):
+		if not Ravine.contains_point(player.position) or player.position.y > 29:
+			player.position = previous
+			player.velocity = Vector3.ZERO
+			moving = false
+	elif not PineForestBase.contains(player.position):
+		var local := player.position - PineForestBase.MAP_OFFSET
+		var bounds := PineForestBase.BOUNDS
+		local.x = clampf(local.x,bounds.position.x,bounds.end.x-.01)
+		local.z = clampf(local.z,bounds.position.y,bounds.end.y-.01)
+		player.position = PineForestBase.MAP_OFFSET + local
 		moving = player.position.distance_squared_to(previous)>0.000001
 	player_moving = moving
 	play_cam_kick = maxf(0.0, play_cam_kick - delta * 6.0)
@@ -3451,6 +3471,7 @@ func _on_input_mode_chosen(mode: String) -> void :
 
 
 func _enter_menu() -> void :
+	_show_region(false)
 	if mode == "create":
 		player.apply_look(profile.look)
 	if player and player.avatar and player.avatar.pose: player.avatar.pose.contact=Callable()
@@ -4995,7 +5016,7 @@ func _respawn(cause: String) -> void :
 	# A completed truck search is a safe checkpoint for the long supply crossing.
 	var story_state: Dictionary = run.get("forest_story", {})
 	if int(story_state.get("chapter", -1)) == 2 and int(story_state.get("count", 0)) >= 1:
-		player.position = _free_forest_point(Vector3(-310, 0, -78))
+		player.position = _free_forest_point(Ravine.SUPPLY if Ravine.active(run) else Vector3(-310, 0, -78))
 	player.position = world.on_terrain(player.position)
 	# A previous wave can remain at camp after death. Keep the wake-up point playable.
 	for z in zombies.duplicate():

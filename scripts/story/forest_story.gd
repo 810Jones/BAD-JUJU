@@ -8,6 +8,7 @@ const LINES_PATH: = "res://data/forest_story.json"
 const SOLO_REPAIR: = 18.0
 const REPAIR_RANGE: = 4.2
 const PART_RANGE: = 1.7
+const Ravine = preload("res://way/farangi.gd")
 const CAMP: = PineForestBase.ORIGIN + PineForestBase.CLEARING
 const TOWER: = Vector3(-329, 0, -24)
 const REPAIR_AT: = Vector3(-324, 0, -22)
@@ -240,8 +241,14 @@ func _process(delta:float) -> void:
 	if _dialogue_kind != "":
 		StoryDirector.of(game)._tracker.visible = false
 		return
+	if st.step == "campaign" and (st.get("rendezvous",false) or (Ravine.active(game.run) and game.run.get("lift_open",false))):
+		_mark_route(Ravine.LAIR, "Mine lift" if game.run.get("lift_open",false) else "Agent Jones")
+		var status := StoryDirector.of(game)._tracker
+		status.text = ("Ride the lift to the surface" if game.run.get("lift_open",false) else "01/10  Wake the Dead\nReport to Jones at the lair") + trail_hint
+		status.visible = game.profile.settings.get("show_objective",true)
+		return
 	if st.step == "campaign" and st.chapter == 3 and not bool(st.get("jones_departed", false)):
-		_mark_route(CAMP, "Agent Jones")
+		_mark_route(_jones_site(), "Agent Jones")
 		var tracker := StoryDirector.of(game)._tracker
 		tracker.text = "03/10  Supplies Secured\nReturn to camp • Speak to Agent Jones" + trail_hint
 		tracker.visible = game.profile.settings.get("show_objective",true)
@@ -396,14 +403,25 @@ func _inspect_school() -> void:
 	_save()
 	_show_dialogue_root()
 
+func _jones_site() -> Vector3:
+	if not Ravine.active(game.run): return CAMP
+	var st := ensure(game.run)
+	return Ravine.WRECK if st.chapter == 0 and not st.get("rendezvous",false) else Ravine.LAIR
+
 func _prompt() -> String:
 	var st := ensure(game.run)
 	if _dialogue_kind != "":
 		return ""
+	if game.run.get("lift_open",false):
+		var landing := Ravine.LAIR if Ravine.active(game.run) else Ravine.TOP
+		if game.player.position.distance_to(game.world.on_terrain(landing)) < 5:
+			return "Ride mine lift"
+	if st.get("rendezvous",false) and game.player.position.distance_to(Ravine.LAIR)<5:
+		return "Report to Jones"
 	if st.get("school_known",false) and game.player.position.distance_to(SCHOOL) <= 6:
 		return "Enter abandoned school"
 	if st.step == "campaign" and st.chapter == 3 and not bool(st.get("jones_departed", false)) :
-		return "Speak to Agent Jones" if game.player.position.distance_to(CAMP) < 6.0 else ""
+		return "Speak to Agent Jones" if game.player.position.distance_to(_jones_site()) < 6.0 else ""
 	if bool(st.get("lusth_rescued", false)) and game.player.position.distance_to(FOOD_TRUCK + Vector3(2.5, 0, 2.0)) < 3.0:
 		return "Talk to Lusth"
 	if bool(st.get("food_truck_known", false)) and game.player.position.distance_to(FOOD_TRUCK) < 5.0:
@@ -414,6 +432,12 @@ func _prompt() -> String:
 
 func _interact() -> bool:
 	if _dialogue_kind != "":
+		return true
+	if _prompt() == "Ride mine lift":
+		_ride_lift()
+		return true
+	if _prompt() == "Report to Jones":
+		_open_dialogue("jones_evac")
 		return true
 	if _prompt() == "Enter abandoned school":
 		_school_room(1)
@@ -612,6 +636,12 @@ func _place_world() -> void :
 	warning.modulate = Color("e9bd75")
 	warning.visibility_range_end = 9
 	root.add_child(warning)
+	var canyon:Node3D = game.world.get_node("Farangi")
+	if not canyon.has_node("Wreck"):
+		for spec in [["Wreck",Ravine.WRECK,2.3],["Supply",Ravine.SUPPLY,.5],["Medical",Ravine.MEDICAL,-.5],["Evac",Ravine.EVAC,1.2]]:
+			var at:Vector3 = game.world.on_terrain(spec[1]+(Vector3(-6,0,2) if spec[0]=="Wreck" else Vector3(2,0,1)),0)
+			var model := _mesh(canyon,"pirate/crate" if spec[0]=="Evac" else "car/truck",spec[0],canyon.to_local(at),spec[2],1.0)
+			if model.mesh: model.create_trimesh_collision()
 	_mesh(root,"car/truck","SupplyTruck",TRUCK,0.4,1.0)
 	_mesh(root,"car/truck","MedicalTruck",TRUCK2,-0.6,1.0)
 	for prop in root.get_children():
@@ -647,7 +677,7 @@ func _spawn_jones() -> void :
 	if jones == null:
 		return
 
-	jones.position = game._free_forest_point(CAMP + Vector3(-3, 0, 0.2))
+	jones.position = game._free_forest_point(_jones_site() + Vector3(-3, 0, 0.2))
 	jones.face(game.player.position)
 	jones.visible = true
 
@@ -789,7 +819,7 @@ func _tutorial_tick(st: Dictionary) -> void:
 	if not tutorial_card.visible:
 		return
 	var hints: Array[String] = [
-		"Move through the clearing with W A S D or the left movement control.",
+		"Move along the trail with W A S D or the left movement control.",
 		"Sprint with Shift or push the phone movement control fully forward.",
 		"Swing the bat with left click, Space, or the attack control.",
 		"Defeat the nearby infected. Watch the mission count at the upper left.",
@@ -885,6 +915,11 @@ var trail_hint := ""
 var next_turn := Vector3.INF
 
 func _target(i:int,n:int) -> Vector3:
+	if Ravine.active(game.run):
+		match i:
+			0: return Ravine.WRECK
+			1: return Ravine.EVAC
+			2: return Ravine.SUPPLY if n == 0 else Ravine.MEDICAL
 	match i:
 		2: return TRUCK if n == 0 else TRUCK2
 		3: return TRUCK2 if n == 0 else GATE
@@ -915,6 +950,12 @@ func _near(i:int,n:int) -> bool:
 
 func _advance(st:Dictionary) -> void:
 	var i := int(st.chapter)
+	if i==0 and Ravine.active(game.run) and st.count==1 and not st.get("rendezvous",false):
+		st.rendezvous=true
+		_spawn_jones()
+		_save()
+		return
+	st.erase("rendezvous")
 	st.count += 1
 	if st.count >= GOALS[i]:
 		st.chapter += 1
@@ -954,6 +995,9 @@ func _search() -> bool:
 		return true
 	match i:
 		2:
+			if Ravine.active(game.run):
+				st.lift_parts = n+1
+				game.ui.toast("Lift relay recovered • 1/2" if n==0 else "Lift fuse recovered • 2/2")
 			if n == 0: game.run.food += 3
 			else:
 				game.run.medicine += 2
@@ -1012,7 +1056,7 @@ func _open_dialogue(kind: String) -> void:
 	var subject: Node3D = null
 	if kind in ["lusth", "lusth_social"]:
 		subject = lusth
-	elif kind in ["jones_intro","jones_departure"]:
+	elif kind in ["jones_intro","jones_departure","jones_evac"]:
 		subject = jones
 	if is_instance_valid(subject) and is_instance_valid(game.player):
 		if subject is Player: subject.face(game.player.global_position)
@@ -1030,9 +1074,14 @@ func _show_dialogue_root() -> void:
 	_clear_choices()
 	card.visible = true
 	match _dialogue_kind:
+		"jones_evac":
+			speaker_label.text = "AGENT JONES"
+			line_label.text = "The lift has no power. We need parts from the trucks, but the evac team turned. Clear the camp first."
+			_dialogue_choice("Which way?", _dialogue_reply.bind("Follow the ravine back north. Stop at the supply crates."))
+			_dialogue_choice("I'll clear the camp.", _accept_evac)
 		"jones_intro":
 			speaker_label.text = "AGENT JONES"
-			line_label.text = "Grab that bat. Two behind you! Take my watch. It'll help you find your way back."
+			line_label.text = "Take the watch. Two infected behind you! Clear them, then meet me at the south end of the ravine."
 			_dialogue_choice("What happened here?", _dialogue_reply.bind("Our evacuation truck went off the road. The rest of my team came back infected."))
 			_dialogue_choice("Take the watch", _take_watch)
 		"school":
@@ -1071,7 +1120,7 @@ func _show_dialogue_root() -> void:
 			_dialogue_choice("Stay on this frequency.", _finish_radio)
 		"jones_departure":
 			speaker_label.text = "AGENT JONES"
-			line_label.text = "Someone is stranded out there. Once the radio is working, we'll have a better chance of staying in touch."
+			line_label.text = "That relay fits. The lift is running again. Take it up and look for survivors."
 			_dialogue_choice("Where will you go?", _dialogue_reply.bind("I have another lead to follow. Keep moving, and watch the radiation. I'll find you again."))
 			_dialogue_choice("What if I need help?", _dialogue_reply.bind("Use the radio. If I can't answer, someone else might. Don't count on a safe place staying safe forever."))
 			_dialogue_choice("I can take it from here.", _finish_jones_departure)
@@ -1085,7 +1134,7 @@ func _dialogue_reply(reply: String) -> void:
 
 func _close_dialogue() -> void:
 	game.ui.visible = true
-	if _dialogue_kind in ["lusth", "lusth_social", "jones_departure", "jones_intro"]:
+	if _dialogue_kind in ["lusth", "lusth_social", "jones_departure", "jones_intro", "jones_evac"]:
 		game.remove_meta("forest_cam")
 	_dialogue_kind = ""
 	_clear_choices()
@@ -1120,9 +1169,33 @@ func _finish_radio() -> void:
 	_save()
 
 
+func _accept_evac() -> void:
+	_close_dialogue()
+	_advance(ensure(game.run))
+
+func _ride_lift() -> void:
+	if not game.run.get("lift_open",false) or game.has_meta("forest_lock"): return
+	game.set_meta("forest_lock",true)
+	fade.visible=true
+	fade.color=Color(0,0,0,0)
+	await create_tween().tween_property(fade,"color:a",1.0,.65).finished
+	var below:bool = not Ravine.active(game.run)
+	game.run.below=below
+	game._clear_zombies()
+	game._show_region(below)
+	game.player.position=game.world.on_terrain(Ravine.LAIR if below else Ravine.TOP)
+	game.player.velocity=Vector3.ZERO
+	game.player.fall_speed=0
+	if not below: game._spawn_roamers()
+	_save()
+	await create_tween().tween_property(fade,"color:a",0.0,.65).finished
+	fade.visible=false
+	game.remove_meta("forest_lock")
+
 func _finish_jones_departure() -> void:
 	var st: Dictionary = ensure(game.run)
 	st.jones_departed = true
+	if Ravine.active(game.run): game.run.lift_open=true
 	_close_dialogue()
 	if jones:
 		jones.visible = false
@@ -1135,7 +1208,7 @@ var gas_tick := 0.0
 func credited(z:Node) -> void:
 	if game.run.is_empty(): return
 	var st := ensure(game.run)
-	if st.step != "campaign": return
+	if st.step != "campaign" or st.get("rendezvous",false): return
 	var i:int = st.chapter
 	var tagged:bool = z.get_meta("forest_wave",-1) == i
 	if z.has_meta("bloater"):
@@ -1206,7 +1279,7 @@ func _mark_route(at: Vector3, title: String) -> void:
 		trail_hint = ""
 		if distance > 12:
 			var nav: RID = game.get_world_3d().navigation_map
-			var path := NavigationServer3D.map_get_path(nav, start, at, true)
+			var path := PineForestBase.route(nav, start, at)
 			var remaining := 7.0
 			for idx in range(1, path.size()):
 				var segment := path[idx] - path[idx-1]
@@ -1228,7 +1301,7 @@ func _campaign(delta:float,st:Dictionary) -> void:
 	var distance := Vector2(diff.x,diff.z).length()
 	if announced != i:
 		if jones and not bool(st.get("jones_departed", false)):
-			jones.position = game._free_forest_point(CAMP + Vector3(-3, 0, 0.2))
+			jones.position = game._free_forest_point(_jones_site() + Vector3(-3, 0, 0.2))
 		if i==9 and jones and jones.visible:
 			jones.face(TOWER)
 			jones.set_talk("talk")
@@ -1296,7 +1369,7 @@ func _campaign(delta:float,st:Dictionary) -> void:
 	label.add_theme_font_size_override("font_size",14)
 	if i==6 and (game.cycle.phase!="night" or st.get("brute_sent",false)): return
 	if i==2 and not st.get("crawler_sent",false) and distance<=14:
-		_spawn("walker",TRUCK+Vector3(1,0,1),2).make_crawler()
+		_spawn("walker",_target(2,0)+Vector3(1,0,1),2).make_crawler()
 		st.crawler_sent=true
 	if i in [2,3,5] or n>=limit or distance>22: return
 	cooldown-=delta

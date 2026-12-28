@@ -435,7 +435,7 @@ func _steer(delta: float) -> void :
 	path_t -= delta
 	if path_t <= 0:
 		path_t = 1.0
-		path = NavigationServer3D.map_get_path(g.get_world_3d().navigation_map, p, t, true)
+		path = PineForestBase.route(g.get_world_3d().navigation_map, p, t)
 		path_i = 0
 	while path_i < path.size() and Vector2(path[path_i].x - p.x, path[path_i].z - p.z).length() < 0.15:
 		path_i += 1

@@ -35,7 +35,8 @@ var round_style: = false:
 		round_style = v
 		material = _round_mask() if v else null
 		_apply_fit()
-const ROUND_SPAN: = 170.0
+func _round_span() -> float:
+	return 62.0 if below else 170.0
 const C_GLOW: = Color(0.4, 1.0, 0.45)
 const MASK: = "\nshader_type canvas_item;\nuniform vec2 centre = vec2(64.0);\nuniform float radius = 60.0;\nvarying vec2 local;\nvoid vertex() { local = VERTEX; }\nvoid fragment() {\n\tfloat d = length(local - centre);\n\tCOLOR.a *= 1.0 - smoothstep(radius - 1.0, radius + 0.5, d);\n}\n"
 
@@ -118,47 +119,79 @@ func _rel_to_map(rel: Vector2) -> Vector2:
 
 
 var park_view:SubViewport
+var map_span := 400.0
+var below := false
+var map_center := MAP_CENTER
+const MAP_CENTER := PineForestBase.MAP_OFFSET + Vector3(270,14,212)
 
 func bind_forest(park:Node3D) -> void:
 	if park_view: return
 	park_view=SubViewport.new()
-	park_view.size=Vector2i(384,384)
+	park_view.size=Vector2i(768,768)
 	park_view.own_world_3d=true
 	park_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	add_child(park_view)
 	var eye:=Camera3D.new()
 	eye.projection=Camera3D.PROJECTION_ORTHOGONAL
-	eye.size=196
-	eye.position=Vector3.UP*80
+	eye.size=map_span
+	eye.position=Vector3.UP*160
 	eye.rotation.x=-PI/2
 	eye.environment=Environment.new()
 	eye.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	eye.environment.ambient_light_color=Color.WHITE
 	eye.environment.ambient_light_energy=1.35
 	park_view.add_child(eye)
-	for source in park.get_children():
+	var sun := DirectionalLight3D.new()
+	sun.name = "ContourLight"
+	sun.rotation_degrees = Vector3(-32,62,0)
+	sun.light_energy = 1.4
+	sun.visible = false
+	park_view.add_child(sun)
+	for source in park.get_children() + [park.get_node("../Harim/Terrain002")]:
 		if not source is MeshInstance3D or source is MultiMeshInstance3D: continue
 		var surface:=MeshInstance3D.new()
 		surface.mesh=source.mesh
 		surface.material_override=source.material_override
-		surface.transform=source.transform
+		surface.transform=source.global_transform
+		surface.position-=MAP_CENTER
 		park_view.add_child(surface)
+	var canyon:MeshInstance3D = park.get_node("../../Farangi/CanyonFloor")
+	var floor_copy := MeshInstance3D.new()
+	floor_copy.name = "RavineMap"
+	floor_copy.mesh = canyon.mesh
+	floor_copy.material_override = canyon.material_override
+	floor_copy.visible = false
+	park_view.add_child(floor_copy)
 	eye.make_current()
 	eye.look_at(Vector3.ZERO, Vector3.FORWARD)
 	eye.force_update_transform()
 	await get_tree().process_frame
 	park_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
+func select_region(ravine:bool) -> void:
+	if not park_view or below == ravine: return
+	below = ravine
+	const Farangi=preload("res://way/farangi.gd")
+	map_center = Farangi.WRECK.lerp(Farangi.LAIR,.5) if below else MAP_CENTER
+	map_span = 160.0 if below else 400.0
+	for surface in park_view.get_children():
+		if surface is MeshInstance3D:
+			surface.visible = (surface.name == "RavineMap") == below
+	park_view.get_node("RavineMap").position = Farangi.WRECK - map_center
+	park_view.get_camera_3d().size = map_span
+	park_view.get_node("ContourLight").visible = below
+	park_view.get_camera_3d().environment.ambient_light_energy = .65 if below else 1.35
+	park_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+
 func _map_rect() -> Rect2:
 	if park_view:
-		var center := PineForestBase.ORIGIN
-		return Rect2(center.x-98,center.z-98,196,196)
+		return Rect2(Vector2(map_center.x,map_center.z)-Vector2.ONE*map_span*.5,Vector2.ONE*map_span)
 	return EnvMinimap.bounds()
 
 func _to_map(p: Vector3) -> Vector2:
 	var box: = _box()
 	if round_style:
-		var kr: = box.x / ROUND_SPAN
+		var kr: = box.x / _round_span()
 		return box * 0.5 + _rel_to_map(Vector2(p.x, p.z) - Vector2(player_pos.x, player_pos.z)) * kr
 	var safe: Rect2 = _map_rect()
 	var k: = minf(box.x / maxf(1.0, safe.size.x), box.y / maxf(1.0, safe.size.y))
@@ -189,11 +222,15 @@ func _draw() -> void :
 	var tl: = _to_map(Vector3(safe.position.x, 0, safe.position.y))
 	var br: = _to_map(Vector3(safe.end.x, 0, safe.end.y))
 	if park_view:
-		var center:=_to_map(PineForestBase.ORIGIN)
-		var span:=196*box.x/ROUND_SPAN if round_style else minf(box.x,box.y)
-		draw_set_transform(center,-(player_yaw+PI) if round_style else 0.0)
-		draw_texture_rect(park_view.get_texture(),Rect2(-Vector2.ONE*span*.5,Vector2.ONE*span),false)
-		draw_set_transform(Vector2.ZERO)
+		var center:=_to_map(map_center)
+		var span:=map_span*box.x/_round_span() if round_style else minf(box.x,box.y)
+		# Keep vertices in control coordinates so the watch mask clips around
+		# the player instead of clipping around the moving texture origin.
+		var uv := PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN])
+		var corners := PackedVector2Array()
+		for corner in uv:
+			corners.append(center + _rel_to_map((corner-Vector2.ONE*.5)*span))
+		draw_polygon(corners,PackedColorArray([Color.WHITE]),uv,park_view.get_texture())
 		var fringe:=_to_map(PineForestBase.ORIGIN+Vector3(-65,0,-83))
 		draw_string_outline(ThemeDB.fallback_font,fringe,"Swamp",HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,C_INK)
 		draw_string(ThemeDB.fallback_font,fringe,"Swamp",HORIZONTAL_ALIGNMENT_LEFT,-1,11,C_LABEL)

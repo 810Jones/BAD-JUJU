@@ -2,7 +2,7 @@
 
 ## Used locally
 
-- [Terrain 002](https://ambientcg.com/view?id=Terrain002), ambientCG, CC0. The 1K OBJ was reduced to 73,257 faces in Blender. Harim uses the original summit at the proposed tower coordinates. Park and mountain still need a connecting landscape.
+- [Terrain 002](https://ambientcg.com/view?id=Terrain002), ambientCG, CC0. The 1K OBJ was reduced to 73,257 faces in Blender. Harim uses the original summit at the proposed tower coordinates. Park and mountain share a walkable boundary in the foothills.
 - [Pine Forest](https://polyhaven.com/), Poly Haven, CC0. The existing project import supplies park terrain, river, stone and plants. The close pine, fir and shrub are simplified copies of the original models. See the Poly Haven manifest under assets/env/polyhaven.
 - [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01), Poly Haven, CC0. Used for supplies and dropped gear.
 
@@ -22,3 +22,7 @@ Checked publisher pages from Bad-Juju-Asset-Links.pdf. Selection does not imply 
 | [National Park Visitors Center](https://sketchfab.com/3d-models/national-park-visitors-center-3f75b73c2a1b46e1b28c8afafd04726b) | novusod | CC BY 4.0 |
 | [Repeater Radio Tower Updated](https://sketchfab.com/3d-models/repeater-radio-tower-updated-f17b20e7e13546efac44aff1f097ef25) | Veterock | CC BY 4.0 |
 | [Waterton Lakes National Park Visitors Center](https://sketchfab.com/3d-models/waterton-lakes-national-park-visitors-center-93b88033c96841439bd13be0931264f3) | pcdawson | CC BY 4.0 |
+
+## Opening terrain
+
+[Loafbrr, Canyon Terrain Asset](https://opengameart.org/content/canyon-terrain-asset), CC0, Godot archive, asset_demo_2. Farangi uses the existing Terrain3D CanyonStorage.res height samples from x −89 through 40 and z −151 through −48. Converted to Wavefront OBJ at native sample spacing, scaled and oriented for the wreck and lair coordinates. CanyonGround diffuse and normal textures are from the same pack. No terrain add-on or scatter add-on is required at runtime.

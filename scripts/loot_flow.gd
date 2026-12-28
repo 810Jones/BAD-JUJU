@@ -37,7 +37,7 @@ func _update_loot() -> void :
 			if game.get("world") != null and game.world.get("map_zones") != null:
 				finds = game.world.map_zones.hazmat_bonus(m, finds, int(game.run.day))
 			if m.theme=="forest" and m.tier=="common":
-				if m.position.distance_to(game.world.get_spawn_point())<8:
+				if m.position.distance_to(game._woods_spawn())<8:
 					finds.append(LootTable.find("wood",2,"common"))
 					finds.append(LootTable.find("food",1,"common"))
 					finds.append(LootTable.find("medicine",1,"uncommon"))
