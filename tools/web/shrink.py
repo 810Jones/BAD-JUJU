@@ -11,7 +11,7 @@ for f in root.rglob("*.import"):
     text = f.read_text()
     if 'type="CompressedTexture2D"' not in text or "compress/mode=2" not in text or rel.startswith(FULL):
         continue
-    limit = 1024 if any(k in rel for k in KEEP_1K) else 512
+    limit = 1024 if any(k in rel for k in KEEP_1K) and "/wardrobe/" not in rel else 512
     if DETAIL.search(rel.rsplit("/", 1)[-1]):
         limit //= 2
     new = re.sub(r"process/size_limit=\d+", f"process/size_limit={limit}", text)

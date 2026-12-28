@@ -970,6 +970,8 @@ func _fit_dialogue_card() -> void:
 		var tw: float = minf(420.0, vp.x - 24.0)
 		tutorial_card.offset_left = -tw * 0.5
 		tutorial_card.offset_right = tw * 0.5
+		# On a phone held sideways, leave room for the Use button on the right.
+		if vp.y < 520: tutorial_card.offset_right = 110
 		tutorial_card.offset_top = 58 if vp.y < 520 else 65
 		tutorial_card.offset_bottom = tutorial_card.offset_top
 
