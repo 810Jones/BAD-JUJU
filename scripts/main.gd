@@ -1445,6 +1445,13 @@ func _frame_camera(which: String) -> void :
 			var story_pose: Array = get_meta("forest_cam")
 			cam_pos = story_pose[0]
 			cam_target = story_pose[1]
+		elif has_meta("jones_lab"):
+			var pivot:=p+Vector3.UP*1.52
+			var arm:=Platform.orbit_offset(Vector3(.38,.44,2.45),cam_yaw,cam_pitch)
+			var ray:=PhysicsRayQueryParameters3D.create(pivot,pivot+arm,1,[player.get_rid()])
+			var hit:=get_world_3d().direct_space_state.intersect_ray(ray)
+			cam_pos=pivot+arm if hit.is_empty() else hit.position-arm.normalized()*.18
+			cam_target=pivot+Platform.orbit_offset(Vector3(.38,.18,-1.6),cam_yaw,cam_pitch)
 		else:
 			cam_pos = p + Platform.orbit_offset(cam_offset, cam_yaw, cam_pitch)
 			var look: = Vector3(0.35, 1.22, -0.5)
@@ -1502,7 +1509,7 @@ func _update_hud() -> void :
 	WornVisuals.refresh(player)
 	ui.update_hud({
 		"title": Season.title(run.day, cycle.phase), 
-		"stage": "Farangi" if Ravine.active(run) else PineForestBase.area_name(player.position),
+		"stage": "Miklat" if has_meta("jones_lab") else "Farangi" if Ravine.active(run) else PineForestBase.area_name(player.position),
 		"hint": _forest_or_guide_hint(), 
 		"radio_found": run.get("radio_found", false), "jobs_open": Missions.available(run.day), 
 		"clock": "%d:%02d to %s" % [int(cycle.length() - cycle.t) / 60, int(cycle.length() - cycle.t) % 60, "dawn" if cycle.phase == "night" else "night"], 
@@ -1796,6 +1803,7 @@ func _edge_proximity() -> float:
 
 
 func _update_survival(delta: float) -> void :
+	if has_meta("jones_lab"):return
 	if debug_god:
 		run.hp = _max_hp()
 		run.hunger = 100.0
@@ -1888,6 +1896,7 @@ func game_paused_for_story() -> bool:
 	return has_meta("forest_lock") or (ui and ui.loading_hold)
 
 func _update_zombies(delta: float) -> void :
+	if has_meta("jones_lab") or has_meta("riding_lift"):return
 	if create_in_run:
 		return
 	zombie_updates += 1
@@ -2932,7 +2941,7 @@ func _update_player(delta: float) -> void :
 		move_target = null
 		return
 	run.fire_cd -= delta
-	if run.fire_cd <= 0 and _fire_held():
+	if not has_meta("jones_lab") and run.fire_cd <= 0 and _fire_held():
 		_fire_nearest()
 	if run.reloading > 0:
 		run.reloading -= delta
@@ -2972,15 +2981,28 @@ func _update_player(delta: float) -> void :
 		coop.set_local_input(Vector2(world_dir.x, world_dir.z), _fire_held())
 	var previous := player.position
 	var moving: = player.move(Vector2(world_dir.x, world_dir.z), delta)
-	if Ravine.active(run):
+	if has_meta("jones_lab"):
+		var room:=preload("res://way/jones_lab.gd")
+		var at:Vector3=(player.position-room.ORIGIN)/room.SCALE
+		if maxf(absf(at.x),absf(at.z))>7.75 or at.y<-.2:
+			player.position=previous
+			player.velocity=Vector3.ZERO
+			player.fall_speed=0
+			moving=false
+	elif Ravine.active(run):
 		if not Ravine.contains_point(player.position) or player.position.y > 29:
 			player.position = previous
 			player.velocity = Vector3.ZERO
 			moving = false
+	elif PineForestBase.on_heights(previous) and world.on_terrain(player.position).y < previous.y - .72:
+		player.position = previous
+		player.velocity = Vector3.ZERO
+		moving = false
 	elif not PineForestBase.contains(player.position):
 		var local := player.position - PineForestBase.MAP_OFFSET
+		if previous.x>PineForestBase.MAP_OFFSET.x+366: local=previous-PineForestBase.MAP_OFFSET
 		var bounds := PineForestBase.BOUNDS
-		local.x = clampf(local.x,bounds.position.x,bounds.end.x-.01)
+		local.x = clampf(local.x,bounds.position.x,maxf(bounds.end.x-.01,previous.x-PineForestBase.MAP_OFFSET.x))
 		local.z = clampf(local.z,bounds.position.y,bounds.end.y-.01)
 		player.position = PineForestBase.MAP_OFFSET + local
 		moving = player.position.distance_squared_to(previous)>0.000001
@@ -2993,7 +3015,7 @@ func _update_player(delta: float) -> void :
 
 	var hold_kind: String = "melee" if run.weapon == "melee" else ("gun" if has_gun else "")
 	var hold_id: String = str(run.melee) if run.weapon == "melee" else _gun()
-	if bool(ForestStory.ensure(run).get("fists", false)):
+	if has_meta("jones_lab") or bool(ForestStory.ensure(run).get("fists", false)):
 		hold_kind = ""
 		hold_id = ""
 	player.avatar.hold(hold_kind, hold_id, 
@@ -3338,7 +3360,7 @@ func _process(delta: float) -> void :
 		camera.position=cam_pos
 		cam_look=cam_target
 	camera.position = camera.position.lerp(cam_pos, minf(1, delta * follow))
-	if mode == "play" and not has_meta("forest_cam") and not warehouse:
+	if mode == "play" and not has_meta("forest_cam") and not has_meta("jones_lab") and not warehouse:
 		var pivot := player.global_position + Vector3.UP * EnvCamClamp.PIVOT_HEIGHT
 		camera.position = EnvCamClamp.clear_arm(get_world_3d().direct_space_state, pivot, camera.position, EnvCamClamp.exclude_actor(player))
 	cam_look = cam_look.lerp(cam_target, minf(1, delta * follow))
@@ -4071,6 +4093,7 @@ func _on_restore_backup_pressed() -> void :
 
 
 func _save_run(interrupted: = false) -> void :
+	if has_meta("riding_lift"): return
 	if run_save_locked or run.is_empty() or mode != "play":
 		return
 	run.phase = cycle.phase
@@ -4449,6 +4472,7 @@ const WAREHOUSE_DOOR_RANGE: = 3.5
 
 
 func _outside_pos() -> Vector3:
+	if has_meta("jones_lab"):return Ravine.LAIR
 	if env_world and env_world.inside():
 		return env_world.outside_pos()
 	return world.get_warehouse_point() if warehouse else player.position

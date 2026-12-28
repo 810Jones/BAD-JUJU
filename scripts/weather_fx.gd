@@ -256,8 +256,9 @@ func update(delta: float) -> void :
 	L = _overcast(L)
 	_update_visibility(delta, L)
 	_update_campfires(delta)
-	_update_cold(delta)
-	_update_lightning(delta)
+	if not game.has_meta("jones_lab"):
+		_update_cold(delta)
+		_update_lightning(delta)
 	_update_precip(delta)
 	if precip.storm and randf() < delta * 0.15 * precip.level:
 		_strike_flash(randf_range(250.0, 3000.0))
@@ -382,7 +383,15 @@ func _update_visibility(delta: float, L: Dictionary) -> void :
 	if not zm.is_empty():
 		r *= float(zm.fog)
 		_fog_tint = _fog_tint.lerp((zm.tint as Color) * clampf(L.sun / 1.3, 0.35, 1.0), clampf((1.0 - float(zm.fog)) * 1.6, 0.0, 1.0))
-	var k: = minf(1.0, delta * 1.5)
+	var pass_fog := 0.0
+	if game.mode=="play" and game.world.pine_soil:
+		var local:Vector3 = game.player.position-PineForestBase.MAP_OFFSET
+		if local.y>60:
+			var dist := Vector2((local.x-296)*.68,local.z-88).length()
+			pass_fog = 1.0-smoothstep(14.,31.,dist)
+			r = r.lerp(Vector2(1.5,10.0),pass_fog)
+			_fog_tint = _fog_tint.lerp(Color("928e84")*daylight,pass_fog)
+	var k: = minf(1.0, delta * (5.0 if pass_fog>.3 else 1.5))
 	env.fog_density = lerpf(0.9, 1.0, 1.0 - _vis)
 	env.fog_depth_begin = lerpf(env.fog_depth_begin, r.x, k)
 	env.fog_depth_end = lerpf(env.fog_depth_end, r.y, k)
@@ -395,7 +404,7 @@ func is_raining() -> bool:
 
 
 func _update_precip(delta: float) -> void :
-	if game.mode != "play" or game.run.is_empty():
+	if game.has_meta("jones_lab") or game.mode != "play" or game.run.is_empty():
 		precip = {"kind": "", "level": 0.0, "stage": "", "storm": false, "wind": 0.0}
 	else:
 		precip = Season.precip(game.run.day, game.cycle.phase, game.cycle.frac())

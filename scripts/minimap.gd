@@ -147,7 +147,7 @@ func bind_forest(park:Node3D) -> void:
 	sun.light_energy = 1.4
 	sun.visible = false
 	park_view.add_child(sun)
-	for source in park.get_children() + [park.get_node("../Harim/Terrain002")]:
+	for source in park.get_children() + [park.get_node("../Harim/Terrain002"),park.get_node("../BurnedHeights")]:
 		if not source is MeshInstance3D or source is MultiMeshInstance3D: continue
 		var surface:=MeshInstance3D.new()
 		surface.mesh=source.mesh

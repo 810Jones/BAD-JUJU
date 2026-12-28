@@ -31,6 +31,21 @@ func test():
 	game._interact()
 	if story._dialogue_kind!="jones_evac":quit(2);return
 	story._accept_evac()
+	if not game.has_meta("jones_lab"):quit(10);return
+	story.lab.arrive(story.lab.WORKBENCH)
+	game.run.hp=61
+	game.run.items.scrap=2
+	var before=game.run.medicine
+	game._interact()
+	if story._dialogue_kind!="workbench":quit(15);return
+	story._craft()
+	if game.run.medicine!=before+1 or game.run.items.scrap!=0:quit(16);return
+	game._interact()
+	story._rest()
+	if game.run.hp!=game._max_hp() or game.cycle.running:quit(17);return
+	story.lab.arrive(story.lab.ENTRY)
+	game._interact()
+	if game.has_meta("jones_lab"):quit(11);return
 	game.player.position=game.world.on_terrain(R.EVAC)
 	for wave in 4:
 		await create_timer(3.2).timeout
@@ -46,11 +61,29 @@ func test():
 	if game.run.forest_story.get("lift_parts",0)!=2: quit(6);return
 	story._finish_jones_departure()
 	for i in 2:
-		print("CHECK prompt ",story._prompt())
-		game._interact()
-		await create_timer(2).timeout
+		if i==0:
+			if not game.has_meta("jones_lab"):quit(12);return
+			story.lab.arrive(story.lab.LANDINGS[0])
+			game._interact()
+			if story._dialogue_kind!="decks":quit(13);return
+			story._change_deck(2)
+			game._interact()
+			story._board()
+		else:
+			print("CHECK prompt ",story._prompt())
+			game._interact()
+		await create_timer(5).timeout
 		if game.run.below != (i==1) or game.has_meta("forest_lock"):quit(7);return
+		if i==0:
+			var map_pos=game.player.position-PineForestBase.MAP_OFFSET
+			if absf(map_pos.y-70)>1:quit(18);return
+			var trail=PineForestBase.route(game.get_world_3d().navigation_map,game.player.position,game.world.get_spawn_point())
+			if trail.is_empty() or trail[-1].distance_to(game.world.get_spawn_point())>2:quit(19);return
 		print("CHECK lift ",game.run.below," ",game.player.position," ",game.has_meta("forest_lock"))
+	if not game.has_meta("jones_lab"):quit(14);return
+	story._change_deck(0)
+	story.lab.arrive(story.lab.ENTRY)
+	game._interact()
 	game._save_run()
 	if not game._load_run() or not game.run.get("lift_open",false) or not game.run.below:quit(8);return
 	if game.player.position.distance_to(R.LAIR)>2:quit(9);return

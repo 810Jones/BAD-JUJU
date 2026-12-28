@@ -37,9 +37,84 @@ func _ready() -> void:
 	nav.filter_baking_aabb = AABB(Vector3(303,24,98),Vector3(81,24,119))
 	region.navigation_mesh = nav
 	add_child(region)
-	region.bake_navigation_mesh(true)
+	region.name = "RavineNav"
 
 const TOP := PineForestBase.MAP_OFFSET + Vector3(296,70,196)
 
 static func active(run:Dictionary) -> bool:
 	return run.get("farangi",false) and (not run.get("lift_open",false) or run.get("below",true))
+
+const CAB = preload("res://way/frontier/burnt-truck-cab.glb")
+const PICKUP = preload("res://way/frontier/wrecked-pickup.glb")
+const CAMP = preload("res://way/frontier/radio-mast-camp.glb")
+const DOOR = preload("res://way/frontier/cold-war-bunker-blast-door.glb")
+const EMBERS = preload("res://way/frontier/campfire-ring.glb")
+
+func stock(world:Node3D) -> void:
+	_place(world,CAB,"Wreck",WRECK+Vector3(-8.8,0,3.6),1.94)
+	_place(world,PICKUP,"Supply",SUPPLY+Vector3(2.8,0,0),-.32)
+	_place(world,CAB,"Medical",MEDICAL+Vector3(3.7,0,1),-.76)
+	_place(world,CAMP,"Evac",EVAC+Vector3(6,0,2),-1.1)
+	_place(world,DOOR,"LairEntry",LAIR+Vector3(-2.9,0,4.1),2.55)
+	var fire := _place(world,EMBERS,"Embers",WRECK+Vector3(-4.6,0,-1.6),.2)
+	var glow := OmniLight3D.new()
+	glow.position.y=.44
+	glow.light_color=Color("ff7d32")
+	glow.omni_range=4.7
+	glow.light_energy=3.4
+	fire.add_child(glow)
+	var sound := AudioStreamPlayer3D.new()
+	sound.stream=preload("res://assets/audio/fire_loop.ogg")
+	sound.max_distance=15
+	sound.unit_size=3
+	sound.volume_db=-9
+	fire.add_child(sound)
+	visibility_changed.connect(func():
+		if is_visible_in_tree(): sound.play()
+		else: sound.stop())
+	landing(world,world.get_node("WayThrough"),TOP+Vector3(0,0,-2.5),0)
+	$RavineNav.bake_navigation_mesh(true)
+
+func _place(world:Node3D,scene:PackedScene,label:String,point:Vector3,yaw:float) -> Node3D:
+	var prop:Node3D=scene.instantiate()
+	prop.name=label
+	add_child(prop)
+	prop.global_position=world.on_terrain(point,0)
+	prop.rotation.y=yaw
+	for mesh:MeshInstance3D in prop.find_children("*","MeshInstance3D",true,false):
+		mesh.visibility_range_end=100
+		if scene==EMBERS or not mesh.mesh: continue
+		mesh.create_trimesh_collision()
+		for body in mesh.get_children():
+			if body is StaticBody3D: body.add_to_group("ravine_ground")
+	return prop
+
+const LIFT = preload("res://way/frontier/mine-elevator-cage.glb")
+
+static func landing(world:Node3D, parent:Node3D, site:Vector3, yaw:float) -> Node3D:
+	var frame:Node3D = LIFT.instantiate()
+	frame.name="MineLift"
+	parent.add_child(frame)
+	var base:Vector3 = world.on_terrain(site,0)
+	for dx in [-.92,.92]:
+		for dz in [-.92,.92]:
+			base.y=minf(base.y,world.on_terrain(site+Vector3(dx,0,dz),0).y)
+	frame.global_position=base
+	frame.rotation.y=yaw
+	finish_cage(frame)
+	return frame
+
+static func finish_cage(frame:Node3D) -> void:
+	for part:MeshInstance3D in frame.find_children("*","MeshInstance3D",true,false):
+		for i in part.mesh.get_surface_count():
+			var mat:=part.get_active_material(i) as StandardMaterial3D
+			if mat:
+				var finish:StandardMaterial3D=mat.duplicate()
+				finish.albedo_color *= Color(.33,.29,.25)
+				part.set_surface_override_material(i,finish)
+
+static func move_cage(frame:Node3D, progress:float) -> void:
+	var car:Node3D = frame.find_child("*lift_car",true,false)
+	var rope:Node3D = frame.find_child("*hoist_rope",true,false)
+	car.position.y=progress
+	rope.scale.y=1.0-progress/1.7

@@ -167,16 +167,17 @@ func _build_pine_forest(on_step: Callable) -> void:
 	add_child(terrain)
 	# Apply the imported terrain transform to physics vertices once. A scaled
 	# physics body cannot represent the slope alignment reliably.
-	var mountain:MeshInstance3D = terrain.get_node("Harim/Terrain002")
-	var surface := ConcavePolygonShape3D.new()
-	surface.set_faces(mountain.transform * mountain.mesh.get_faces())
-	var ground := StaticBody3D.new()
-	ground.collision_layer = 1 | PineForestBase.GROUND
-	ground.add_to_group(NAV_GROUP)
-	var shape := CollisionShape3D.new()
-	shape.shape = surface
-	ground.add_child(shape)
-	mountain.get_parent().add_child(ground)
+	for path in ["Harim/Terrain002","BurnedHeights"]:
+		var land:MeshInstance3D = terrain.get_node(path)
+		var surface := ConcavePolygonShape3D.new()
+		surface.set_faces(land.transform * land.mesh.get_faces())
+		var ground := StaticBody3D.new()
+		ground.collision_layer = 1 | PineForestBase.GROUND
+		ground.add_to_group(NAV_GROUP)
+		var shape := CollisionShape3D.new()
+		shape.shape = surface
+		ground.add_child(shape)
+		land.get_parent().add_child(ground)
 	nav_region.navigation_mesh.agent_max_slope = 52.0
 	nav_region.navigation_mesh.cell_height = .25
 	nav_region.navigation_mesh.filter_baking_aabb = AABB(terrain.position + Vector3(150,-12,5),Vector3(240,125,415))
@@ -200,6 +201,8 @@ func _build_pine_forest(on_step: Callable) -> void:
 	on_step.call("Mapping Pine Forest", 0.7)
 	var start := Time.get_ticks_msec()
 	await get_tree().physics_frame
+	ravine.stock(self)
+	_stock_heights(terrain)
 	nav_region.bake_navigation_mesh(true)
 	await nav_region.bake_finished
 	bake_ms = Time.get_ticks_msec() - start
@@ -1561,3 +1564,21 @@ func _build_debris(c: Vector3, n: int) -> void :
 		if name == "cars/cone" and randf() < 0.5:
 			o.rotation.z = PI / 2
 		await _breathe()
+
+func _stock_heights(terrain:Node3D) -> void:
+	var model := EnvPolyhaven.mesh("dead_tree",1)
+	var ash := StandardMaterial3D.new()
+	var source := model.surface_get_material(0) as StandardMaterial3D
+	if source: ash = source.duplicate()
+	ash.albedo_color = Color(.28,.25,.23)
+	for point in [Vector2(288,184),Vector2(307,190),Vector2(320,178),Vector2(338,188),Vector2(352,191),Vector2(353,187),Vector2(315,152),Vector2(288,154),Vector2(317,129),Vector2(328,122),Vector2(342,125),Vector2(356,134),Vector2(302,105),Vector2(342,165)]:
+		var tree := MeshInstance3D.new()
+		tree.mesh=model
+		tree.material_override=ash
+		var pos:=on_terrain(terrain.position+Vector3(point.x,0,point.y),-.12)
+		tree.position=pos-terrain.position
+		tree.rotation.y=point.x*.7
+		tree.visibility_range_end=110
+		terrain.add_child(tree)
+		tree.create_trimesh_collision()
+		tree.get_child(0).add_to_group(NAV_GROUP)

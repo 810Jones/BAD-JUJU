@@ -10,8 +10,13 @@ const Plants := preload("res://scripts/menu/menu_shrubs.gd")
 const MAP_OFFSET := ORIGIN - Vector3(270,14,315)
 const BOUNDS := Rect2(173,12,194,400)
 
+static func on_heights(at:Vector3) -> bool:
+	var p := at-MAP_OFFSET
+	return p.x>265 and p.z>79 and p.z<216 and p.y>63
+
 static func contains(p:Vector3) -> bool:
 	var local := p - MAP_OFFSET
+	if Rect2(366,98,22,106).has_point(Vector2(local.x,local.z)): return true
 	return BOUNDS.has_point(Vector2(local.x,local.z))
 
 static func route(nav:RID, start:Vector3, goal:Vector3) -> PackedVector3Array:
@@ -33,6 +38,8 @@ static func thicket(p: Vector3) -> float:
 
 static func area_name(at:Vector3) -> String:
 	var p := at-ORIGIN
+	if on_heights(at):
+		return "Foggy Pass" if at.z-MAP_OFFSET.z<104 else "Burned Heights"
 	if p.z < -100: return "Harim" if p.y > 40 else "Mountain foothills"
 	if p.x < -38 and p.z < -59 and p.y < -5: return "Swamp fringe"
 	if thicket(p)>0.35: return "Overgrown banks"

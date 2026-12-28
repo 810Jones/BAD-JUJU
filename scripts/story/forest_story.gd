@@ -8,6 +8,7 @@ const LINES_PATH: = "res://data/forest_story.json"
 const SOLO_REPAIR: = 18.0
 const REPAIR_RANGE: = 4.2
 const PART_RANGE: = 1.7
+var lab:=preload("res://way/jones_lab.gd").new()
 const Ravine = preload("res://way/farangi.gd")
 const CAMP: = PineForestBase.ORIGIN + PineForestBase.CLEARING
 const TOWER: = Vector3(-329, 0, -24)
@@ -46,6 +47,7 @@ static func attach(game: Node) -> void :
 		return
 	if game.get_node_or_null("ForestStory") != null:
 		var existing = game.get_node("ForestStory")
+		if existing.dialogue_light: existing.dialogue_light.visible=false
 		existing.announced = -1
 		existing._spawn_jones()
 		existing._clear_choices()
@@ -197,6 +199,14 @@ static func _node(game: Node) -> ForestStory:
 
 
 func _ready() -> void :
+	lab.game=game
+	game.add_child(lab)
+	var cage:Node3D=Ravine.LIFT.instantiate()
+	cage.name="MineLift"
+	lab.add_child(cage)
+	cage.position=Vector3(-6,9.02,0)*lab.SCALE
+	cage.rotation.y=PI/2
+	Ravine.finish_cage(cage)
 	lines = _read_lines()
 	ensure(game.run)
 	_build_ui()
@@ -219,6 +229,10 @@ func _ready() -> void :
 
 func _process(delta:float) -> void:
 	route_label.get_parent().visible = game.mode == "play"
+	if game.mode=="menu" and game.has_meta("jones_lab"):
+		game.remove_meta("jones_lab")
+		lab.visible=false
+		game.ui.minimap.visible=true
 	if game.mode != "play" or game.run.is_empty() or game.ui.loading_hold:
 		if basement and game.mode == "menu":
 			_leave_school()
@@ -227,6 +241,18 @@ func _process(delta:float) -> void:
 		if tutorial_card:
 			tutorial_card.visible = false
 		announced = -1
+		return
+	if game.has_meta("jones_lab") and not game.has_meta("riding_lift"):
+		route_label.visible=false
+		tutorial_card.visible=false
+		game.ui.minimap.visible=false
+		var display:=StoryDirector.of(game)._tracker
+		display.visible=_dialogue_kind=="" and game.profile.settings.get("show_objective",true)
+		display.text=["MIKLAT   /   REFUGE\nLeft • workbench     Right • stairs","MIKLAT   /   LABORATORY\nUse the east landing to change levels","MIKLAT   /   LOOKOUT\nWest landing • mine lift"][lab.floor_index()]
+		return
+	if game.has_meta("riding_lift"):
+		StoryDirector.of(game)._tracker.visible=false
+		tutorial_card.visible=false
 		return
 	var st := ensure(game.run)
 	if st.step == "pending" and _dialogue_kind == "":
@@ -242,9 +268,9 @@ func _process(delta:float) -> void:
 		StoryDirector.of(game)._tracker.visible = false
 		return
 	if st.step == "campaign" and (st.get("rendezvous",false) or (Ravine.active(game.run) and game.run.get("lift_open",false))):
-		_mark_route(Ravine.LAIR, "Mine lift" if game.run.get("lift_open",false) else "Agent Jones")
+		_mark_route(Ravine.LAIR, "Jones’s lair" if game.run.get("lift_open",false) else "Agent Jones")
 		var status := StoryDirector.of(game)._tracker
-		status.text = ("Ride the lift to the surface" if game.run.get("lift_open",false) else "01/10  Wake the Dead\nReport to Jones at the lair") + trail_hint
+		status.text = ("Enter the lair • Take the lookout lift" if game.run.get("lift_open",false) else "01/10  Wake the Dead\nReport to Jones at the lair") + trail_hint
 		status.visible = game.profile.settings.get("show_objective",true)
 		return
 	if st.step == "campaign" and st.chapter == 3 and not bool(st.get("jones_departed", false)):
@@ -256,7 +282,7 @@ func _process(delta:float) -> void:
 	if st.step == "complete":
 		beacon.visible = true
 		actor.visible=false
-		food_truck.visible = bool(st.get("food_truck_known", false))
+		food_truck.visible = not Ravine.active(game.run)
 		lusth.visible = bool(st.get("lusth_rescued", false))
 		var final_tracker := StoryDirector.of(game)._tracker
 		var needs_school := not bool(game.run.get("school_passed", false))
@@ -412,7 +438,12 @@ func _prompt() -> String:
 	var st := ensure(game.run)
 	if _dialogue_kind != "":
 		return ""
-	if game.run.get("lift_open",false):
+	if game.has_meta("jones_lab"):return lab.prompt()
+	if Ravine.active(game.run) and game.player.position.distance_to(Ravine.LAIR)<5.0:
+		if st.get("rendezvous",false):return "Report to Jones"
+		if st.chapter==3 and not st.get("jones_departed",false):return "Bring the parts to Jones"
+		if st.chapter>=1:return "Enter Jones’s lair"
+	if game.run.get("lift_open",false) and not Ravine.active(game.run):
 		var landing := Ravine.LAIR if Ravine.active(game.run) else Ravine.TOP
 		if game.player.position.distance_to(game.world.on_terrain(landing)) < 5:
 			return "Ride mine lift"
@@ -432,6 +463,25 @@ func _prompt() -> String:
 
 func _interact() -> bool:
 	if _dialogue_kind != "":
+		return true
+	if game.has_meta("jones_lab"):
+		match lab.prompt():
+			"Leave Jones’s lair":
+				lab.leave()
+				_spawn_jones()
+				if ensure(game.run).get("jones_departed",false): jones.visible=false
+				_save()
+			"Talk to Jones":_open_dialogue("jones_social")
+			"Rest • Save • Craft":_open_dialogue("workbench")
+			"Use catwalk access","Lift controls":_open_dialogue("decks")
+		return true
+	if _prompt() in ["Enter Jones’s lair","Report to Jones","Bring the parts to Jones"]:
+		var entry:=_prompt()
+		lab.enter()
+		jones.position=lab.ORIGIN+lab.JONES*lab.SCALE
+		jones.face(game.player.position)
+		if entry=="Report to Jones":_open_dialogue("jones_evac")
+		elif entry=="Bring the parts to Jones":_open_dialogue("jones_departure")
 		return true
 	if _prompt() == "Ride mine lift":
 		_ride_lift()
@@ -614,17 +664,32 @@ func _place_world() -> void :
 	lusth.visible = false
 	food_truck = Node3D.new()
 	food_truck.name = "HotMealsGunShop"
-	food_truck.position = FOOD_TRUCK
+	food_truck.position = Vector3(FOOD_TRUCK.x,0,FOOD_TRUCK.z)
 	food_truck.add_to_group("map_safe_ground")
 	food_truck.set_meta("radius", 9.0)
 	root.add_child(food_truck)
-	_mesh(food_truck, "quaternius/sushi-truck", "FoodTruck", Vector3.ZERO, PI * 0.5, 0.7)
+	var trailer:=_mesh(food_truck, "quaternius/sushi-truck", "FoodTruck", Vector3.ZERO, PI * 0.5, 0.7)
+	if trailer.mesh:
+		for i in trailer.mesh.get_surface_count():
+			var mat:=trailer.get_active_material(i) as StandardMaterial3D
+			if mat:
+				var enamel:StandardMaterial3D=mat.duplicate()
+				enamel.albedo_color *= Color(.39,.32,.29)
+				trailer.set_surface_override_material(i,enamel)
+		trailer.create_trimesh_collision()
 	var shop_sign: = Label3D.new()
-	shop_sign.text = "HOT MEALS\nGUNS • AMMO"
-	shop_sign.position = Vector3(0, 5.5, 0)
+	shop_sign.text = "LUSTH’S   /   GUNS + AMMO"
+	shop_sign.position = Vector3(0, 3.5, 0)
+	shop_sign.visibility_range_end=38
 	shop_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	shop_sign.font_size = 64
+	shop_sign.font_size = 38
 	food_truck.add_child(shop_sign)
+	var lamp:=OmniLight3D.new()
+	lamp.light_color=Color("ffc58a")
+	lamp.position=Vector3(0,2.7,1.8)
+	lamp.light_energy=3
+	lamp.omni_range=7
+	food_truck.add_child(lamp)
 	food_truck.visible = false
 	_mesh(root,"pirate/boat-row-small","GroundedSkiff",REPAIR_AT+Vector3(5,0,7),0.65,1.6)
 	_mesh(root,"survival/signpost","Quarantine",NEST+Vector3(4,0,-3),0.3,1.4)
@@ -636,12 +701,6 @@ func _place_world() -> void :
 	warning.modulate = Color("e9bd75")
 	warning.visibility_range_end = 9
 	root.add_child(warning)
-	var canyon:Node3D = game.world.get_node("Farangi")
-	if not canyon.has_node("Wreck"):
-		for spec in [["Wreck",Ravine.WRECK,2.3],["Supply",Ravine.SUPPLY,.5],["Medical",Ravine.MEDICAL,-.5],["Evac",Ravine.EVAC,1.2]]:
-			var at:Vector3 = game.world.on_terrain(spec[1]+(Vector3(-6,0,2) if spec[0]=="Wreck" else Vector3(2,0,1)),0)
-			var model := _mesh(canyon,"pirate/crate" if spec[0]=="Evac" else "car/truck",spec[0],canyon.to_local(at),spec[2],1.0)
-			if model.mesh: model.create_trimesh_collision()
 	_mesh(root,"car/truck","SupplyTruck",TRUCK,0.4,1.0)
 	_mesh(root,"car/truck","MedicalTruck",TRUCK2,-0.6,1.0)
 	for prop in root.get_children():
@@ -824,7 +883,7 @@ func _tutorial_tick(st: Dictionary) -> void:
 		"Swing the bat with left click, Space, or the attack control.",
 		"Defeat the nearby infected. Watch the mission count at the upper left.",
 		"Use E or the Interact control when an action prompt appears. Follow the marked objective.",
-		"The minimap is at the upper right. Trails lead to the trucks, thicket, and school.",
+		"The orange marker on your watch points to your next objective.",
 		"If you fall, recover your marked gear bag. Escape or the gear button pauses the game."
 	]
 	tutorial_label.text = "FIELD GUIDE %d/7  •  %s" % [stage + 1, hints[stage]]
@@ -895,8 +954,7 @@ const TRUCK2 = Vector3(-316,0,-40)
 const HELI = Vector3(-314,0,-16)
 const GATE = CAMP + Vector3(0,0,-7)
 const PACK = Vector3(-332,0,-48)
-const SHOP_SITE = preload("res://scripts/map/zones_v1.gd").FOOD_TRUCK
-const FOOD_TRUCK = Vector3(SHOP_SITE.x,0,SHOP_SITE.y)
+const FOOD_TRUCK = PineForestBase.MAP_OFFSET + Vector3(296,70,146)
 const GEN = CAMP + Vector3(6,0,-3)
 const NEST = Vector3(-313,0,-62)
 const GOALS = [2,5,2,2,4,2,1,5,7,3]
@@ -1049,6 +1107,8 @@ func _dialogue_choice(label: String, callback: Callable) -> void:
 	choice_box.visible = true
 
 
+var dialogue_light:OmniLight3D
+
 func _open_dialogue(kind: String) -> void:
 	game.ui.visible = false
 	_dialogue_kind = kind
@@ -1056,7 +1116,7 @@ func _open_dialogue(kind: String) -> void:
 	var subject: Node3D = null
 	if kind in ["lusth", "lusth_social"]:
 		subject = lusth
-	elif kind in ["jones_intro","jones_departure","jones_evac"]:
+	elif kind in ["jones_intro","jones_departure","jones_evac","jones_social"]:
 		subject = jones
 	if is_instance_valid(subject) and is_instance_valid(game.player):
 		if subject is Player: subject.face(game.player.global_position)
@@ -1066,7 +1126,20 @@ func _open_dialogue(kind: String) -> void:
 			toward_player = Vector3(0, 0, 1)
 		toward_player = toward_player.normalized()
 		var focus: Vector3 = subject.global_position + Vector3.UP * 1.45
-		game.set_meta("forest_cam", [focus + toward_player * 2.5 + Vector3.UP * 0.15, focus])
+		var side := toward_player.cross(Vector3.UP)
+		var eye := focus + toward_player * 2.25 + Vector3.UP * .12
+		if kind == "jones_intro":
+			eye += side*.37
+			focus += side*.34 - Vector3.UP*.13
+		game.set_meta("forest_cam", [eye, focus])
+		if not dialogue_light:
+			dialogue_light=OmniLight3D.new()
+			game.add_child(dialogue_light)
+			dialogue_light.omni_range=4.0
+			dialogue_light.light_color=Color("ffdfba")
+			dialogue_light.light_energy=4.2
+		dialogue_light.position=focus+toward_player*1.1-side*.55+Vector3.UP*.42
+		dialogue_light.visible=true
 	_show_dialogue_root()
 
 
@@ -1074,6 +1147,24 @@ func _show_dialogue_root() -> void:
 	_clear_choices()
 	card.visible = true
 	match _dialogue_kind:
+		"jones_social":
+			speaker_label.text="AGENT JONES"
+			line_label.text="Listen. Every time the coil hums, the water in those sample jars ripples. Even with the power off."
+			_dialogue_choice("Where’s the water from?",_dialogue_reply.bind("The swamp. The Army brought up seven sealed drums. One came back empty."))
+			_dialogue_choice("Back to the ravine.",_close_dialogue)
+		"workbench":
+			speaker_label.text="MIKLAT   /   FIELD STATION"
+			line_label.text="Safe inside. Rest here or turn two pieces of scrap into a medical kit."
+			_dialogue_choice("Rest and save",_rest)
+			if game.run.items.get("scrap",0)>=2:_dialogue_choice("Craft medical kit",_craft)
+			_dialogue_choice("Step away",_close_dialogue)
+		"decks":
+			speaker_label.text="MIKLAT   /   ACCESS"
+			line_label.text="The relay is online." if game.run.get("lift_open",false) else "The mine lift needs a relay and a fuse."
+			for i in 3:
+				if i!=lab.floor_index():_dialogue_choice(["Refuge","Laboratory","Lookout"][i],_change_deck.bind(i))
+			if lab.floor_index()==2 and game.run.get("lift_open",false):_dialogue_choice("Ride to Burned Heights",_board)
+			_dialogue_choice("Stay here",_close_dialogue)
 		"jones_evac":
 			speaker_label.text = "AGENT JONES"
 			line_label.text = "The lift has no power. We need parts from the trucks, but the evac team turned. Clear the camp first."
@@ -1081,7 +1172,7 @@ func _show_dialogue_root() -> void:
 			_dialogue_choice("I'll clear the camp.", _accept_evac)
 		"jones_intro":
 			speaker_label.text = "AGENT JONES"
-			line_label.text = "Take the watch. Two infected behind you! Clear them, then meet me at the south end of the ravine."
+			line_label.text = "Take my watch. Two infected by the wreck. Deal with them, then follow the ravine south. I'll be at the bunker."
 			_dialogue_choice("What happened here?", _dialogue_reply.bind("Our evacuation truck went off the road. The rest of my team came back infected."))
 			_dialogue_choice("Take the watch", _take_watch)
 		"school":
@@ -1133,8 +1224,9 @@ func _dialogue_reply(reply: String) -> void:
 
 
 func _close_dialogue() -> void:
+	if dialogue_light: dialogue_light.visible=false
 	game.ui.visible = true
-	if _dialogue_kind in ["lusth", "lusth_social", "jones_departure", "jones_intro", "jones_evac"]:
+	if _dialogue_kind in ["lusth", "lusth_social", "jones_departure", "jones_intro", "jones_evac", "jones_social"]:
 		game.remove_meta("forest_cam")
 	_dialogue_kind = ""
 	_clear_choices()
@@ -1173,24 +1265,85 @@ func _accept_evac() -> void:
 	_close_dialogue()
 	_advance(ensure(game.run))
 
+func _rest() -> void:
+	game.run.hp=game._max_hp()
+	_close_dialogue()
+	_save()
+	game.ui.toast("Rested • Health restored")
+
+func _craft() -> void:
+	if game.run.items.get("scrap",0)<2:return
+	game.run.items.scrap-=2
+	game.run.medicine+=1
+	_close_dialogue()
+	_save()
+	game.ui.toast("Medical kit packed")
+
+func _change_deck(i:int) -> void:
+	_close_dialogue()
+	lab.arrive(lab.LANDINGS[i])
+	game.audio.play("creak",game.player.position,-5.0)
+
+func _board() -> void:
+	_close_dialogue()
+	_ride_lift()
+
 func _ride_lift() -> void:
 	if not game.run.get("lift_open",false) or game.has_meta("forest_lock"): return
 	game.set_meta("forest_lock",true)
-	fade.visible=true
-	fade.color=Color(0,0,0,0)
-	await create_tween().tween_property(fade,"color:a",1.0,.65).finished
+	game.ui.visible=false
+	route_label.visible=false
 	var below:bool = not Ravine.active(game.run)
+	var lower:Node3D=lab.get_node("MineLift")
+	var upper:Node3D=game.world.get_node("WayThrough/MineLift")
+	var origin:=upper if below else lower
+	var destination:=lower if below else upper
+	game.audio.play("creak",origin.global_position,0.0)
+	game.set_meta("riding_lift",true)
+	game.player.avatar.hold("","",false)
+	_ride_car(origin,0)
+	_lift_camera(origin)
+	fade.visible=true
+	fade.color=Color.TRANSPARENT
+	var depart:=create_tween().set_parallel()
+	depart.tween_method(func(t:float): _ride_car(origin,t),0.,1.,1.35).set_trans(Tween.TRANS_SINE)
+	depart.tween_property(fade,"color",Color.BLACK,.65).set_delay(.8)
+	await depart.finished
+	Ravine.move_cage(origin,0)
 	game.run.below=below
 	game._clear_zombies()
+	if game.has_meta("jones_lab"):lab.leave()
 	game._show_region(below)
-	game.player.position=game.world.on_terrain(Ravine.LAIR if below else Ravine.TOP)
+	if below:lab.enter(true)
+	var exit_pos:Vector3=game.world.on_terrain(Ravine.LAIR if below else Ravine.TOP)
 	game.player.velocity=Vector3.ZERO
 	game.player.fall_speed=0
+	_lift_camera(destination)
+	_ride_car(destination,1)
+	game.audio.play("creak",destination.global_position,-2.0)
+	await get_tree().create_timer(1.25).timeout
+	var arrive:=create_tween().set_parallel()
+	arrive.tween_method(func(t:float): _ride_car(destination,t),1.,0.,1.55).set_trans(Tween.TRANS_SINE)
+	arrive.tween_property(fade,"color:a",0.0,.55 if below else .28)
+	await arrive.finished
+	game.player.position=lab.ORIGIN+lab.LANDINGS[2]*lab.SCALE if below else exit_pos
+	game.remove_meta("riding_lift")
 	if not below: game._spawn_roamers()
 	_save()
-	await create_tween().tween_property(fade,"color:a",0.0,.65).finished
 	fade.visible=false
+	game.player.visible=true
+	game.ui.visible=true
+	game.remove_meta("forest_cam")
 	game.remove_meta("forest_lock")
+
+func _ride_car(frame:Node3D, height:float) -> void:
+	Ravine.move_cage(frame,height)
+	game.player.position=frame.to_global(Vector3(0,height+.18,0))
+	game.player.rotation.y=frame.rotation.y
+
+func _lift_camera(frame:Node3D) -> void:
+	var focus:=frame.global_position+Vector3.UP*1.85
+	game.set_meta("forest_cam",[frame.to_global(Vector3(.6,2.45,3.2) if game.has_meta("jones_lab") else Vector3(2.5,1.45,5.4)),focus])
 
 func _finish_jones_departure() -> void:
 	var st: Dictionary = ensure(game.run)
@@ -1199,7 +1352,7 @@ func _finish_jones_departure() -> void:
 	_close_dialogue()
 	if jones:
 		jones.visible = false
-	game.ui.toast("Agent Jones left camp. Follow the new trail.")
+	game.ui.toast("Mine lift online • Use the east stairs to reach the lookout")
 	_save()
 
 var hazards:Array = []
@@ -1312,7 +1465,7 @@ func _campaign(delta:float,st:Dictionary) -> void:
 	actor.position = at
 	lusth.visible = (i == 4 and n == 3 and not bool(st.get("lusth_rescued", false))) or bool(st.get("lusth_rescued", false))
 	lusth.position = game.world.on_terrain(FOOD_TRUCK + Vector3(2.5, 0, 2.0) if bool(st.get("lusth_rescued", false)) else PACK + Vector3(1.2, 0, 0))
-	food_truck.visible = bool(st.get("food_truck_known", false))
+	food_truck.visible = not Ravine.active(game.run)
 	gas_tick -= delta
 	if gas_tick <= 0:
 		gas_tick = 1

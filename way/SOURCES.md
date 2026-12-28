@@ -26,3 +26,10 @@ Checked publisher pages from Bad-Juju-Asset-Links.pdf. Selection does not imply 
 ## Opening terrain
 
 [Loafbrr, Canyon Terrain Asset](https://opengameart.org/content/canyon-terrain-asset), CC0, Godot archive, asset_demo_2. Farangi uses the existing Terrain3D CanyonStorage.res height samples from x −89 through 40 and z −151 through −48. Converted to Wavefront OBJ at native sample spacing, scaled and oriented for the wreck and lair coordinates. CanyonGround diffuse and normal textures are from the same pack. No terrain add-on or scatter add-on is required at runtime.
+
+## Farangi and Burned Heights
+
+- [Canyon Terrain Asset](https://opengameart.org/content/canyon-terrain-asset), Loafbrr, CC0. Burned Heights uses the rock_platforms_2 scene scaled onto the mountain, with Poly Haven rocky trail maps. Collision comes from the supplied mesh. The dead trees are the existing Poly Haven forest import.
+- [Mine elevator cage](https://grab3d.com/models/buildings/mine-elevator-cage/), Grab3D, CC0 1.0. Original GLB. The game animates the supplied car and rope pivots.
+- Tevy, CC0 1.0. Original LOD0 GLBs converted for Godot by decoding meshopt geometry and Basis textures with glTF Transform and Basis Universal. Textures limited to 1024 pixels. [Burnt cab](https://tevy.dev/models/burnt-truck-cab), [pickup wreck](https://tevy.dev/models/wrecked-pickup), [campfire ring](https://tevy.dev/models/campfire-ring), [radio mast camp](https://tevy.dev/models/radio-mast-camp), [blast door](https://tevy.dev/models/cold-war-bunker-blast-door), [control room](https://tevy.dev/models/cold-war-bunker-control-room), [cave entrance](https://tevy.dev/models/cave-entrance).
+- [Sci-Fi Reactor Room](https://tevy.dev/models/scifi-reactor-room), Tevy, CC0 1.0. Same glTF conversion as the other Tevy assets. Its two original raised catwalks, reactor, console, walls, stairs and ladder supply the three-level lab.
