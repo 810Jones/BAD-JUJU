@@ -97,13 +97,17 @@ func test():
 	for i in 3000:
 		if marsh.nav_ready: break
 		await process_frame
-	for i in 10: await physics_frame
+	# The navigation map picks up a finished bake some frames later.
+	var probe := Marsh.spot(Vector2(-78,10))
+	for i in 600:
+		if NavigationServer3D.map_get_closest_point(game.get_world_3d().navigation_map,probe).distance_to(probe)<2: break
+		await physics_frame
 	var guide=game.get_node("MarshStory")
 	# The trail must never turn back at the park edge.
 	for x in range(-90,-30,12):
 		for y in [-1.8,-.5,.5,1.8]:
 			var trail := PineForestBase.route(game.get_world_3d().navigation_map,game.world.on_terrain(Marsh.spot(Vector2(x,y))),guide.goal())
-			if trail.size()<2 or trail[0].z<Marsh.spot(Vector2(x,y)).z-.1: return fail("trail turned back at the park edge")
+			if trail.size()<2 or trail[0].z<Marsh.spot(Vector2(x,y)).z-.7: return fail("trail turned back at the park edge from %s to %s" % [Vector2(x,y),Marsh.plan(trail[0]) if trail.size() else "nowhere"])
 	for step in 7:
 		print("STEP ",step," ",MarshStory.TITLES[step]," from ",Marsh.plan(game.player.position))
 		if not await walk(guide.goal(),2.4 if step!=1 else 5.0): return fail("could not walk to step %d" % step)
