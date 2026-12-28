@@ -8,9 +8,9 @@ const LINES_PATH: = "res://data/forest_story.json"
 const SOLO_REPAIR: = 18.0
 const REPAIR_RANGE: = 4.2
 const PART_RANGE: = 1.7
-const CAMP: = Vector3(-250, 0, -70)
-const TOWER: = Vector3(-378, 0, -24)
-const REPAIR_AT: = Vector3(-362, 0, -22)
+const CAMP: = PineForestBase.ORIGIN + PineForestBase.CLEARING
+const TOWER: = Vector3(-329, 0, -24)
+const REPAIR_AT: = Vector3(-324, 0, -22)
 const PARTS: Array[Vector3] = [
 	Vector3(-300, 0, -96), Vector3(-332, 0, -48), Vector3(-276, 0, -28), 
 	Vector3(-352, 0, -110), Vector3(-220, 0, -58), 
@@ -46,6 +46,8 @@ static func attach(game: Node) -> void :
 	if game.get_node_or_null("ForestStory") != null:
 		var existing = game.get_node("ForestStory")
 		existing.announced = -1
+		existing._spawn_jones()
+		existing._clear_choices()
 		existing.route_refresh = 0
 		existing.cooldown = 0
 		existing.actor.visible = false
@@ -113,7 +115,7 @@ static func ensure(run: Dictionary) -> Dictionary:
 	var raw: Variant = run.get("forest_story", null)
 	var st: Dictionary = raw if typeof(raw) == TYPE_DICTIONARY else {}
 	var fresh: = raw == null
-	if fresh and (int(run.get("day", 1)) > 1 or bool(run.get("look_chosen", false)) or StoryState.has_watch(run)):
+	if fresh and StoryState.has_watch(run):
 		st["step"] = "campaign"
 	st["step"] = str(st.get("step", "pending"))
 	st.chapter = clampi(int(st.get("chapter",0)),0,10)
@@ -215,6 +217,7 @@ func _ready() -> void :
 
 
 func _process(delta:float) -> void:
+	route_label.get_parent().visible = game.mode == "play"
 	if game.mode != "play" or game.run.is_empty() or game.ui.loading_hold:
 		if basement and game.mode == "menu":
 			_leave_school()
@@ -225,6 +228,8 @@ func _process(delta:float) -> void:
 		announced = -1
 		return
 	var st := ensure(game.run)
+	if st.step == "pending" and _dialogue_kind == "":
+		_open_dialogue("jones_intro")
 	_tutorial_tick(st)
 	if generator_model:
 		generator_model.visible = bool(st.get("generator_unlocked", false))
@@ -607,45 +612,12 @@ func _place_world() -> void :
 	warning.modulate = Color("e9bd75")
 	warning.visibility_range_end = 9
 	root.add_child(warning)
-	for k in 7:
-		var radial:=Vector3.RIGHT.rotated(Vector3.UP,TAU*k/7)
-		var stone:=_mesh(root,"nature/rock_smallA","SealStone",NEST+radial*2.3,k*1.25,1.15)
-		stone.scale.y*=1.8
-		_mesh(root,"nature/grass_large","MarshGrass",NEST+radial*2.9,k*0.7,1.25)
-		_mesh(root,"nature/mushroom_tanGroup","Fungus",NEST+radial*1.9,k,0.85)
-		_mesh(root,"nature/grass_large","Reeds",REPAIR_AT+Vector3(5,0,7)+radial*2.5,k,1.6)
-	var mud:=MeshInstance3D.new()
-	var stain:=CylinderMesh.new()
-	stain.height=0.024
-	stain.top_radius=2.65
-	stain.bottom_radius=2.7
-	mud.mesh=stain
-	mud.position=NEST
-	var ooze:=StandardMaterial3D.new()
-	ooze.albedo_color=Color("202821")
-	ooze.roughness=0.18
-	mud.material_override=ooze
-	root.add_child(mud)
-	var dress: Array = [
-		["survival/fence-fortified", TOWER + Vector3(6, 0, 4), 0.4, 1.0], 
-		["survival/fence-fortified", TOWER + Vector3(6, 0, -2), 0.4, 1.0], 
-		["suburban/fence-low", TOWER + Vector3(-5, 0, 5), 1.2, 1.0], 
-		["pirate/crate", TOWER + Vector3(3.2, 0, 2.2), 0.6, 1.2], 
-		["survival/box-large", TOWER + Vector3(-3.0, 0, 3.4), 0.2, 1.15], 
-		["survival/barrel", TOWER + Vector3(2.4, 0, -2.6), 1.0, 1.1], 
-	]
-	for i in dress.size():
-		var spec: Array = dress[i]
-		_mesh(root, str(spec[0]), "TowerDress%d" % i, spec[1], float(spec[2]), float(spec[3]))
-	for i in 3:
-		var lamp: = OmniLight3D.new()
-		lamp.light_color = Color(1.0, 0.82, 0.45) if i == 0 else Color(0.8, 0.9, 1.0)
-		lamp.omni_range = 14.0 if i == 0 else 6.0
-		lamp.light_energy = 0.0
-		lamp.position = TOWER + Vector3(0, 7.5 - float(i), 0.4 * float(i))
-		root.add_child(lamp)
-		lights.append(lamp)
-
+	_mesh(root,"car/truck","SupplyTruck",TRUCK,0.4,1.0)
+	_mesh(root,"car/truck","MedicalTruck",TRUCK2,-0.6,1.0)
+	for prop in root.get_children():
+		if prop != route_label:
+			var offset:float = prop.position.y
+			prop.position = game.world.on_terrain(prop.position) + Vector3.UP * offset
 
 func _mesh(parent: Node3D, key: String, node_name: String, at: Vector3, yaw: float, scale: float) -> MeshInstance3D:
 	var mi: = MeshInstance3D.new()
@@ -675,8 +647,8 @@ func _spawn_jones() -> void :
 	if jones == null:
 		return
 
-	jones.position = CAMP + Vector3(4.6, 0, 0.2)
-	jones.rotation.y = atan2(-2.9, 0.3)
+	jones.position = game._free_forest_point(CAMP + Vector3(-3, 0, 0.2))
+	jones.face(game.player.position)
 	jones.visible = true
 
 
@@ -817,7 +789,7 @@ func _tutorial_tick(st: Dictionary) -> void:
 	if not tutorial_card.visible:
 		return
 	var hints: Array[String] = [
-		"Move away from the fire with W A S D or the left movement control.",
+		"Move through the clearing with W A S D or the left movement control.",
 		"Sprint with Shift or push the phone movement control fully forward.",
 		"Swing the bat with left click, Space, or the attack control.",
 		"Defeat the nearby infected. Watch the mission count at the upper left.",
@@ -896,7 +868,7 @@ const PACK = Vector3(-332,0,-48)
 const SHOP_SITE = preload("res://scripts/map/zones_v1.gd").FOOD_TRUCK
 const FOOD_TRUCK = Vector3(SHOP_SITE.x,0,SHOP_SITE.y)
 const GEN = CAMP + Vector3(6,0,-3)
-const NEST = Vector3(-350,0,-26)
+const NEST = Vector3(-313,0,-62)
 const GOALS = [2,5,2,2,4,2,1,5,7,3]
 const CHAPTER_PAY = [100,150,200,250,350,450,600,800,1000,1400]
 var cooldown := 0.0
@@ -1034,14 +1006,16 @@ func _dialogue_choice(label: String, callback: Callable) -> void:
 
 
 func _open_dialogue(kind: String) -> void:
+	game.ui.visible = false
 	_dialogue_kind = kind
 	game.set_meta("forest_lock", true)
 	var subject: Node3D = null
 	if kind in ["lusth", "lusth_social"]:
 		subject = lusth
-	elif kind == "jones_departure":
+	elif kind in ["jones_intro","jones_departure"]:
 		subject = jones
 	if is_instance_valid(subject) and is_instance_valid(game.player):
+		if subject is Player: subject.face(game.player.global_position)
 		var toward_player: Vector3 = game.player.global_position - subject.global_position
 		toward_player.y = 0
 		if toward_player.length_squared() < 0.01:
@@ -1056,6 +1030,11 @@ func _show_dialogue_root() -> void:
 	_clear_choices()
 	card.visible = true
 	match _dialogue_kind:
+		"jones_intro":
+			speaker_label.text = "AGENT JONES"
+			line_label.text = "Grab that bat. Two behind you! Take my watch. It'll help you find your way back."
+			_dialogue_choice("What happened here?", _dialogue_reply.bind("Our evacuation truck went off the road. The rest of my team came back infected."))
+			_dialogue_choice("Take the watch", _take_watch)
 		"school":
 			var st := ensure(game.run)
 			var searched := int(st.get("school_searched",0)) >= school_floor
@@ -1105,7 +1084,8 @@ func _dialogue_reply(reply: String) -> void:
 
 
 func _close_dialogue() -> void:
-	if _dialogue_kind in ["lusth", "lusth_social", "jones_departure"]:
+	game.ui.visible = true
+	if _dialogue_kind in ["lusth", "lusth_social", "jones_departure", "jones_intro"]:
 		game.remove_meta("forest_cam")
 	_dialogue_kind = ""
 	_clear_choices()
@@ -1113,6 +1093,13 @@ func _close_dialogue() -> void:
 	card.visible = false
 	game.remove_meta("forest_lock")
 
+
+func _take_watch() -> void:
+	StoryState.give_watch(game.run)
+	ensure(game.run).step = "campaign"
+	_close_dialogue()
+	game.player.play("idle")
+	_save()
 
 func _finish_lusth() -> void:
 	var st: Dictionary = ensure(game.run)
@@ -1157,16 +1144,6 @@ func credited(z:Node) -> void:
 		gas.omni_range = 5
 		gas.position = z.position+Vector3.UP
 		add_child(gas)
-		var cloud := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = 3
-		sphere.height = 3
-		cloud.mesh = sphere
-		var mat := StandardMaterial3D.new()
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(0.55,0.65,0.2,0.28)
-		cloud.material_override = mat
-		gas.add_child(cloud)
 		hazards.append(gas)
 		get_tree().create_timer(6,false).timeout.connect(gas.queue_free)
 	if i == 9 and tagged:
@@ -1246,12 +1223,12 @@ func _mark_route(at: Vector3, title: String) -> void:
 func _campaign(delta:float,st:Dictionary) -> void:
 	var i:int = st.chapter
 	var n:int = st.count
-	var at := _target(i,n)
+	var at:Vector3 = game.world.on_terrain(_target(i,n))
 	var diff:Vector3 = at-game.player.position
 	var distance := Vector2(diff.x,diff.z).length()
 	if announced != i:
 		if jones and not bool(st.get("jones_departed", false)):
-			jones.position = CAMP+Vector3(4.6,0,0.2)
+			jones.position = game._free_forest_point(CAMP + Vector3(-3, 0, 0.2))
 		if i==9 and jones and jones.visible:
 			jones.face(TOWER)
 			jones.set_talk("talk")
@@ -1261,7 +1238,7 @@ func _campaign(delta:float,st:Dictionary) -> void:
 	actor.visible = i==4 or (i==5 and n==0)
 	actor.position = at
 	lusth.visible = (i == 4 and n == 3 and not bool(st.get("lusth_rescued", false))) or bool(st.get("lusth_rescued", false))
-	lusth.position = FOOD_TRUCK + Vector3(2.5, 0, 2.0) if bool(st.get("lusth_rescued", false)) else PACK + Vector3(1.2, 0, 0)
+	lusth.position = game.world.on_terrain(FOOD_TRUCK + Vector3(2.5, 0, 2.0) if bool(st.get("lusth_rescued", false)) else PACK + Vector3(1.2, 0, 0))
 	food_truck.visible = bool(st.get("food_truck_known", false))
 	gas_tick -= delta
 	if gas_tick <= 0:
@@ -1351,18 +1328,6 @@ func _campaign(delta:float,st:Dictionary) -> void:
 			enemy.t=enemy.t.duplicate()
 			enemy.max_hp=enemy.hp
 			enemy.hp=maxi(1,int(st.get("ranger_hp",enemy.hp)))
-			var brim := MeshInstance3D.new()
-			brim.name="RangerHat"
-			var hat := CylinderMesh.new()
-			hat.top_radius=0.26
-			hat.bottom_radius=0.58
-			hat.height=0.19
-			brim.mesh=hat
-			var felt := StandardMaterial3D.new()
-			felt.albedo_color=Color("56482e")
-			brim.material_override=felt
-			brim.position.y=3.24
-			enemy.add_child(brim)
 	cooldown=3
 
 var signal_audio:AudioStreamWAV

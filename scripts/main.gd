@@ -1009,41 +1009,10 @@ func _find_skeleton(n: Node) -> Skeleton3D:
 
 
 func _on_watch_given() -> void :
-	_attach_wrist_watch()
+	StoryState.give_watch(run)
 	ui.show_screen("play")
 	_update_hud()
 	_save_run()
-
-
-func _attach_wrist_watch() -> void :
-	if player == null:
-		return
-	var sk: = _find_skeleton(player)
-	if sk == null or sk.get_node_or_null("WristWatch") != null:
-		return
-	var bone: = "RightHand"
-	if sk.find_bone(bone) < 0:
-		for candidate in ["mixamorig:RightHand", "mixamorig_RightHand"]:
-			if sk.find_bone(candidate) >= 0:
-				bone = candidate
-				break
-	var att: = BoneAttachment3D.new()
-	att.name = "WristWatch"
-	att.bone_name = bone
-	sk.add_child(att)
-	var watch: = Node3D.new()
-	var case_mi: = MeshInstance3D.new()
-	var cm: = CylinderMesh.new()
-	cm.top_radius = 0.02
-	cm.bottom_radius = 0.021
-	cm.height = 0.01
-	case_mi.mesh = cm
-	case_mi.rotation_degrees = Vector3(90, 0, 0)
-	watch.add_child(case_mi)
-	watch.position = Vector3(0.0, 0.06, 0.02)
-	watch.scale = Vector3(0.55, 0.55, 0.55)
-	att.add_child(watch)
-
 
 
 func _dev_drive_intro(oi: OmjIntro) -> void :
@@ -1687,8 +1656,6 @@ func _on_start() -> void :
 	player.position = _woods_spawn()
 	player.position = _free_forest_point(player.position)
 	player.position = world.on_terrain(player.position)
-	if StoryState.has_watch(run):
-		_attach_wrist_watch()
 	player.rotation = Vector3(0, PI / 2, 0)
 	cycle.start_day()
 
@@ -1723,6 +1690,9 @@ func _enter_play() -> void :
 		env_world.on_run_ready()
 	if machine:
 		machine._rebuild_bolt_ons()
+	if not coop or not coop.is_networked():
+		StoryDirector.of(self).on_run_ready()
+		ForestStory.attach(self)
 	_spawn_roamers()
 	_update_hud()
 
@@ -3488,6 +3458,7 @@ func _enter_menu() -> void :
 		editing_menu_look=false
 		(ui.look_save.get_meta("title") as Label).text="Begin"
 	if has_node("ForestStory"):
+		ui.visible = true
 		get_node("ForestStory").card.visible=false
 		get_node("ForestStory").fade.visible=false
 		remove_meta("forest_lock")
@@ -3953,6 +3924,7 @@ func _notification(what: int) -> void :
 
 
 func _on_back() -> void :
+	if has_meta("forest_lock") and mode == "play": return
 	if ui == null or mode == "loading":
 		return
 	if is_chat_open():
@@ -4130,8 +4102,6 @@ func _load_run() -> bool:
 	if not run.get("pine_map",false) or not _in_forest(player.position):
 		player.position = _woods_spawn()
 	player.position = world.on_terrain(player.position)
-	if StoryState.has_watch(run):
-		_attach_wrist_watch()
 	player.rotation = Vector3(0, PI / 2, 0)
 	cycle.phase = run.phase
 	Season.apply(run)
@@ -4792,6 +4762,7 @@ const RESPAWN_CLEAR_RADIUS: = 18.0
 
 
 func _forest_or_guide_hint() -> String:
+	if has_node("ForestStory") and run.has("forest_story"): return ""
 	if run.get("pine_map",false):
 		match PineForestBase.area_name(player.position):
 			"Swamp fringe": return "Swamp boundary reached"
