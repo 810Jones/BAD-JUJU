@@ -18,6 +18,18 @@ The campaign test also tries a wrong safe combination, opens the Army file and c
 
 The heights test walks a player capsule continuously from the lift via Foggy Pass and the summit to the park spawn. It steers sideways to get around obstacles. Directly following navigation points can snag near map coordinates (300, 295). This test does not exercise enemy steering or touch input.
 
+## Full story playthrough
+
+```sh
+XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --headless --fixed-fps 60 --path . --script res://tests/story_playthrough.gd
+```
+
+This plays all ten chapters and the school from a new game. It walks, swings the bat, presses interact and picks dialogue choices. It never moves the player or edits the story, so a PASS means the story can be finished. It takes several minutes. Add `-- --seed=2` to vary combat, or `-- --from=8` to start at a later chapter while working on it. The lift stairs inside Miklat are covered by the lab walking test: the playthrough uses the catwalk access from the ground floor.
+
+`tests/rock_traps.gd` drops a player beside every rock in the park and fails if any spot cannot be walked out of. Run it after moving rocks or changing `scripts/player.gd`.
+
+The helicopter wreck, radio tower, school, truck wrecks and camp fire are placed by `way/park_sites.gd`. Trees and rocks are kept out of the circles in its `CLEARED` list.
+
 ## Remaining work
 
 - Walk the approach to the bunker and upper catwalk without test positioning. Verify overhead clearance and touch controls.

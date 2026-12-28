@@ -203,6 +203,12 @@ func _build_pine_forest(on_step: Callable) -> void:
 	await get_tree().physics_frame
 	ravine.stock(self)
 	_stock_heights(terrain)
+	var sites := preload("res://way/park_sites.gd").new()
+	sites.name = "ParkSites"
+	terrain.add_child(sites)
+	sites.global_transform = Transform3D.IDENTITY
+	sites.stock(self)
+	await get_tree().physics_frame
 	nav_region.bake_navigation_mesh(true)
 	await nav_region.bake_finished
 	bake_ms = Time.get_ticks_msec() - start
