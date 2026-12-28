@@ -159,6 +159,27 @@ func on_terrain(p:Vector3, lift:float=0.08) -> Vector3:
 	if not hit.is_empty(): p.y = hit.position.y + lift
 	return p
 
+# The mountain overlaps the plateau. A generic ground ray can hit the
+# hillside below the lip, letting a player slide onto the park trail.
+func _plateau_top(at:Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x,110,at.z),Vector3(at.x,48,at.z),PineForestBase.PLATEAU)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.position.y if hit and hit.normal.y > .6 else -INF
+
+func leaves_cliff(previous:Vector3, target:Vector3) -> bool:
+	var p := previous - PineForestBase.MAP_OFFSET
+	if p.y < 63 or p.x < 255 or p.z < 55 or p.z > 230: return false
+	var next := target - PineForestBase.MAP_OFFSET
+	# Foggy Pass joins the mountain above the north-west lip.
+	if Rect2(272,74,39,24).has_point(Vector2(next.x,next.z)):
+		return on_terrain(target).y < previous.y - .72
+	var top := _plateau_top(previous)
+	if top < previous.y - .85 or top > previous.y + .4: return false
+	if not PineForestBase.contains(target): return true
+	var floor_y := _plateau_top(target)
+	if floor_y < maxf(previous.y - .72, PineForestBase.MAP_OFFSET.y + 66): return true
+	return on_terrain(target).y > floor_y + .65
+
 func _build_pine_forest(on_step: Callable) -> void:
 	on_step.call("Opening Pine Forest", 0.1)
 	await _build_nav_region()
@@ -179,6 +200,7 @@ func _build_pine_forest(on_step: Callable) -> void:
 		surface.set_faces(west.mountain_faces() if path.begins_with("Harim") else land.transform * land.mesh.get_faces())
 		var ground := StaticBody3D.new()
 		ground.collision_layer = 1 | PineForestBase.GROUND
+		if path == "BurnedHeights": ground.collision_layer |= PineForestBase.PLATEAU
 		ground.add_to_group(NAV_GROUP)
 		var shape := CollisionShape3D.new()
 		shape.shape = surface
@@ -1597,3 +1619,47 @@ func _stock_heights(terrain:Node3D) -> void:
 		terrain.add_child(tree)
 		tree.create_trimesh_collision()
 		tree.get_child(0).add_to_group(NAV_GROUP)
+	_stock_scar(terrain,model,ash)
+
+func _stock_scar(terrain:Node3D, wood:Mesh, ash:Material) -> void:
+	# The Poly Haven dead tree is a horizontal log. Stand a subset on end
+	# and seat the cut ends in the slope. Keep the lift and west trail clear.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77291
+	var solids := StaticBody3D.new()
+	solids.name = "BurnScar"
+	solids.add_to_group(NAV_GROUP)
+	terrain.add_child(solids)
+	var logs := wood.duplicate() as Mesh
+	logs.surface_set_material(0,ash)
+	var stones := EnvPolyhaven.mesh("rock_b",1).duplicate() as Mesh
+	var slate := stones.surface_get_material(0).duplicate() as StandardMaterial3D
+	slate.albedo_color = Color(.44,.40,.37)
+	stones.surface_set_material(0,slate)
+	var snags := []
+	var blocks := []
+	var chips := []
+	for anchor in [Vector2(283,193),Vector2(310,199),Vector2(319,171),Vector2(283,164),Vector2(281,130),Vector2(321,113),Vector2(362,121),Vector2(352,152),Vector2(334,159),Vector2(360,184),Vector2(380,145)]:
+		for i in 24:
+			var at:Vector2 = anchor + Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(.0,8.)
+			if at.x>289 and at.x<312: continue
+			var pos := Vector3(at.x,0,at.y)
+			pos.y = _plateau_top(terrain.position+pos)-terrain.position.y
+			if pos.y<66 or absf(on_terrain(terrain.position+pos,0).y-terrain.position.y-pos.y)>.35:continue
+			var rot := Basis(Vector3.UP,rng.randf()*TAU)
+			if i<4:
+				var scale_factor := rng.randf_range(.78,2.1)
+				var lean := Basis(Vector3.BACK,PI*.5+rng.randf_range(-.22,.22))
+				var basis := (rot*lean).scaled(Vector3.ONE*scale_factor)
+				snags.append(Transform3D(basis,pos-basis*Vector3(-1.36,.15,0)))
+			elif i<7:
+				var size := rng.randf_range(1.1,3.3)
+				blocks.append(Transform3D(rot.scaled(Vector3.ONE*size),pos-Vector3.UP*.21*size))
+			else:
+				var size := rng.randf_range(.08,.27)
+				chips.append(Transform3D(rot.scaled(Vector3.ONE*size),pos-Vector3.UP*.25*size))
+	PineForestBase._solid_props(solids,logs,snags,"dead")
+	PineForestBase._solid_props(solids,stones,blocks,"rock")
+	EnvPolyhaven.cells(terrain,logs,snags,"Snags",0,116,32,true)
+	EnvPolyhaven.cells(terrain,stones,blocks,"Basalt",0,74,28,true)
+	EnvPolyhaven.cells(terrain,stones,chips,"Scree",0,21,16)

@@ -105,3 +105,7 @@ Finished CC0 assets from the [MakeHuman community asset packs](https://static.ma
 | `clan/clan_tree.glb`, the Mother Tree and the trees around the clan | [Amazon Inspired Tree](https://opengameart.org/content/amazon-inspired-tree), the "BigTree" file | FabinhoSC | CC0 |
 
 Both are the finished models, exported to GLB with textures at 1024 pixels. The Gate House is the game's own cottage. The ground is the existing mountain mesh. `way/west_valley.gd` levels two spots on it and paints the trail.
+
+## Burned Heights ground cover
+
+The project’s Poly Haven Pine Forest import supplies the fallen trunk and rock scans in `assets/env/polyhaven/glb/dead_tree_lod1.glb` and `rock_b_lod1.glb`. The plateau reuses these CC0 meshes with darker materials, varied orientation and scale. The contact shapes use the imported geometry.

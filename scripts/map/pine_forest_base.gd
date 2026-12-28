@@ -5,6 +5,7 @@ const ORIGIN := Vector3(-245,0,-52.5)
 const CLEARING := Vector3(50,1.13,25)
 const RIVER := 1 << 27
 const GROUND := 1 << 26
+const PLATEAU := 1 << 25
 const Sites := preload("res://way/park_sites.gd")
 const Plants := preload("res://scripts/menu/menu_shrubs.gd")
 
@@ -143,7 +144,7 @@ func depth_at(pos:Vector3) -> float:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return 0.0 if hit.is_empty() else maxf(0.0,hit.position.y-pos.y)
 
-func _solid_props(parent:StaticBody3D, mesh:Mesh, instances:Array, key:String) -> void:
+static func _solid_props(parent:StaticBody3D, mesh:Mesh, instances:Array, key:String) -> void:
 	# Share one simplified hull across placements of the same imported mesh.
 	var hull := mesh.create_convex_shape(true,true)
 	for xf:Transform3D in instances:

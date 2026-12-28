@@ -18,6 +18,8 @@ The campaign test also tries a wrong safe combination, opens the Army file and c
 
 The heights test walks a player capsule continuously from the lift via Foggy Pass and the summit to the park spawn. It steers sideways to get around obstacles. Directly following navigation points can snag near map coordinates (300, 295). This test does not exercise enemy steering or touch input.
 
+Run `tests/cliff_rim.gd` with the same headless command as the walking test. It traces 360 outward routes from the plateau in 20 cm increments. Only the northwestern pass should permit a transition to mountain terrain. It checks the same mesh boundary used during play. It does not simulate jumping, every approach angle or every possible spawn.
+
 ## Full story playthrough
 
 ```sh
@@ -34,7 +36,7 @@ The helicopter wreck, radio tower, school, truck wrecks and camp fire are placed
 
 - Walk the approach to the bunker and upper catwalk without test positioning. Verify overhead clearance and touch controls.
 - The three levels use the supplied reactor hall. The lookout and refuge are currently linked through a deck selection interaction. The lower two decks have a continuous walking route. The Army file is an optional clue rather than a required mission.
-- The plate uses a sourced cliff mesh. Verify the entire perimeter, the intended single escape route, and sightlines. The ravine is isolated, so the view down into the starting area is still missing. The western path from the lift to the shop and pass is outside the eastern radiation zone.
+- The plate uses a sourced cliff mesh. Test diagonal movement along the rim, close-up views of the pass and sightlines from the summit. The ravine is isolated, so the view down into the starting area is still missing. The western path from the lift to the shop and pass is outside the eastern radiation zone.
 - The control room and cave mouth are candidate assets. The blast door, reactor room, cage and wreck models are in use. The opening uses a fire ring, light and sound. The flames and drifting ash use Kenney sprites.
 - Check phone performance, web export and browser play before promoting this branch.
 

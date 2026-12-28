@@ -27,7 +27,7 @@ func check():
 				var heading=d.normalized()
 				if i>75 and i%90<35:heading=heading.rotated(1.35)
 				body.move(heading,1./60)
-				if not PineForestBase.contains(body.position) or (PineForestBase.on_heights(prev) and game.world.on_terrain(body.position).y<prev.y-.72):
+				if not PineForestBase.contains(body.position) or game.world.leaves_cliff(prev,body.position):
 					print("EDGE ",prev-ref," -> ",body.position-ref)
 					quit(2);return
 				if i%20==0:await physics_frame

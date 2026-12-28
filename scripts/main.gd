@@ -3006,7 +3006,8 @@ func _update_player(delta: float) -> void :
 			player.position = previous
 			player.velocity = Vector3.ZERO
 			moving = false
-	elif PineForestBase.on_heights(previous) and world.on_terrain(player.position).y < previous.y - .72:
+	elif world.leaves_cliff(previous, player.position):
+		player.fall_speed = 0
 		player.position = previous
 		player.velocity = Vector3.ZERO
 		moving = false
