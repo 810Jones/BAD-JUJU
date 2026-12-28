@@ -23,6 +23,10 @@ Checked publisher pages from Bad-Juju-Asset-Links.pdf. Selection does not imply 
 | [Repeater Radio Tower Updated](https://sketchfab.com/3d-models/repeater-radio-tower-updated-f17b20e7e13546efac44aff1f097ef25) | Veterock | CC BY 4.0 |
 | [Waterton Lakes National Park Visitors Center](https://sketchfab.com/3d-models/waterton-lakes-national-park-visitors-center-93b88033c96841439bd13be0931264f3) | pcdawson | CC BY 4.0 |
 
+## The marsh
+
+No new downloads. The ground is the Poly Haven Pine Forest scan, mirrored along the park edge and flooded. The hut, jetty, overhang and tropical plants are from the Tropical Environment Pack above, the truck is Tevy's pickup wreck and the drums are Poly Haven barrel_03, all CC0. The water shader and lily pads come from the first swamp. way/marsh_seal.gdshader draws the seven rings.
+
 ## Opening terrain
 
 [Loafbrr, Canyon Terrain Asset](https://opengameart.org/content/canyon-terrain-asset), CC0, Godot archive, asset_demo_2. Farangi uses the existing Terrain3D CanyonStorage.res height samples from x −89 through 40 and z −151 through −48. Converted to Wavefront OBJ at native sample spacing, scaled and oriented for the wreck and lair coordinates. CanyonGround diffuse and normal textures are from the same pack. No terrain add-on or scatter add-on is required at runtime.

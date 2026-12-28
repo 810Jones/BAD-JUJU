@@ -540,6 +540,7 @@ func _ensure_campaign() -> void :
 	seed(1337)
 	world.forest_only = true
 	world.swamp_open = false
+	EnvWater.flat_map = false
 	world.set_meta("forest_only", true)
 	await world.build_async( func(_step, frac):
 		if ui:
@@ -548,6 +549,8 @@ func _ensure_campaign() -> void :
 	)
 	if world.pine_soil:
 		ui.minimap.bind_forest(world.get_node("WayThrough/Yaar"))
+		if _saved_school_passed():
+			world.open_beyond_forest()
 	else:
 		ContainerPlacer.place(world)
 	env_world = EnvWorld.new()
@@ -1527,6 +1530,7 @@ func _update_hud() -> void :
 	})
 	HudLive.sync(self)
 	ui.minimap.player_pos = _outside_pos()
+	ui.minimap.focus_marsh(Marsh.contains(player.position))
 	ui.minimap.player_yaw = player.rotation.y
 	var zs: PackedVector3Array = []
 	for z in zombies:
@@ -1664,11 +1668,28 @@ func on_school_passed() -> void :
 		return
 	run["school_passed"] = true
 	_save_run()
+	_sync_marsh()
+	MarshStory.attach(self)
+	ui.toast("Flooded passage open • Head south")
+
+
+func _sync_marsh() -> void :
+	Marsh.opened = bool(run.get("school_passed", false))
+	if Marsh.opened:
+		world.open_beyond_forest()
+	if world.has_node("Marsh"):
+		var marsh: Marsh = world.get_node("Marsh")
+		marsh.visible = Marsh.opened
+		ui.minimap.add_marsh(marsh.surfaces)
+		for m in marsh.markers:
+			m.searched_day = int(run.get("loot_searched", {}).get(LootTable.key(m.position), -1))
+			m._refresh(run.day)
 
 
 func _on_start() -> void :
 	player.apply_look(profile.look)
 	_new_run()
+	_sync_marsh()
 	if not coop or not coop.is_networked():
 		run.farangi = true
 		run.below = true
@@ -1713,6 +1734,7 @@ func _enter_play() -> void :
 	if not coop or not coop.is_networked():
 		StoryDirector.of(self).on_run_ready()
 		ForestStory.attach(self)
+		MarshStory.attach(self)
 	_spawn_roamers()
 	_update_hud()
 
@@ -1730,6 +1752,9 @@ func _spawn_roamers() -> void :
 	for i in maxi(0,20-existing):
 		var site := PineForestBase.ORIGIN + Vector3(rng.randf_range(-85,85),0,rng.randf_range(-85,85))
 		if site.distance_to(player.position)>25: points.append(world.on_terrain(site))
+	if Marsh.opened:
+		for site in Marsh.roam_points(rng):
+			if site.distance_to(player.position)>25: points.append(world.on_terrain(site))
 	for i in points.size():
 		var at: = NavigationServer3D.map_get_closest_point(nav_map, points[i])
 		var z: = _spawn_at("runner" if i % 5 == 4 else "walker", at)
@@ -2844,6 +2869,8 @@ func _damage_zombie(z: Zombie, dmg: int, point: Vector3, hits: = 1, quiet: = fal
 		run.kills += 1
 		if has_node("ForestStory"):
 			get_node("ForestStory").credited(z)
+		if has_node("MarshStory"):
+			get_node("MarshStory").credited(z)
 		run.night_kills += 1
 		var reward: = int(z.get_meta("elite_pay", Progression.kill_pay(z.type, run.day)))
 		profile.coins += reward
@@ -3005,6 +3032,9 @@ func _update_player(delta: float) -> void :
 		player.position = previous
 		player.velocity = Vector3.ZERO
 		moving = false
+	elif Marsh.contains(previous) and not PineForestBase.contains(player.position):
+		player.position = Marsh.hold(player.position)
+		moving = player.position.distance_squared_to(previous)>0.000001
 	elif not PineForestBase.contains(player.position):
 		var local := player.position - PineForestBase.MAP_OFFSET
 		if previous.x>PineForestBase.MAP_OFFSET.x+366: local=previous-PineForestBase.MAP_OFFSET
@@ -4150,6 +4180,7 @@ func _load_run() -> bool:
 		run.lvl[k] = int(run.lvl[k])
 	player.apply_look(profile.look)
 	player.position = Vector3(d.player[0], 0, d.player[1])
+	_sync_marsh()
 	if not run.get("pine_map",false) or not _in_forest(player.position):
 		player.position = _woods_spawn()
 	player.position = world.on_terrain(player.position)
@@ -4836,6 +4867,8 @@ func _interact_text() -> String:
 	var forest_prompt: = ForestStory.prompt(self)
 	if forest_prompt != "":
 		return forest_prompt
+	if has_node("MarshStory") and get_node("MarshStory").prompt() != "":
+		return get_node("MarshStory").prompt()
 
 	if bool(run.get("downed", false)) or _coop_self_downed:
 		return "You're down. A teammate can revive you"
@@ -4887,6 +4920,8 @@ func _interact_text() -> String:
 func _interact() -> void :
 
 	if ForestStory.interact(self):
+		return
+	if has_node("MarshStory") and get_node("MarshStory").interact():
 		return
 	if StoryDirector.of(self).interact():
 		return
@@ -5017,6 +5052,8 @@ func _update_markers() -> void :
 	var story = get_node_or_null("ForestStory")
 	if story and story.route_goal != Vector3.INF and run.get("forest_story", {}).get("step", "") == "campaign":
 		ms.append({"pos": story.route_goal, "color": Color("ffb347")})
+	if has_node("MarshStory") and not get_node("MarshStory").done():
+		ms.append({"pos": get_node("MarshStory").goal(), "color": Color("ffb347")})
 	ui.minimap.markers = ms
 
 
@@ -5048,6 +5085,8 @@ func _respawn(cause: String) -> void :
 	var story_state: Dictionary = run.get("forest_story", {})
 	if int(story_state.get("chapter", -1)) == 2 and int(story_state.get("count", 0)) >= 1:
 		player.position = _free_forest_point(Ravine.SUPPLY if Ravine.active(run) else Vector3(-310, 0, -78))
+	if Marsh.contains(at):
+		player.position = _free_forest_point(Marsh.spot(Marsh.CAMP))
 	player.position = world.on_terrain(player.position)
 	# A previous wave can remain at camp after death. Keep the wake-up point playable.
 	for z in zombies.duplicate():

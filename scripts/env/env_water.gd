@@ -80,7 +80,13 @@ static func region_rect() -> Rect2:
 
 
 
+# These pools belong to the old flat town map. Pine Forest worlds use WaterQuery.
+static var flat_map: = true
+
+
 static func depth_at(p: Vector3) -> float:
+	if not flat_map:
+		return 0.0
 	var q: = Vector2(p.x, p.z)
 	var r: = region_rect()
 	if not (q.x >= r.position.x and q.x < r.end.x and q.y >= r.position.y and q.y < r.end.y):

@@ -15,20 +15,22 @@ static func on_heights(at:Vector3) -> bool:
 	return p.x>265 and p.z>79 and p.z<216 and p.y>63
 
 static func contains(p:Vector3) -> bool:
+	if Marsh.contains(p): return true
 	var local := p - MAP_OFFSET
 	if Rect2(366,98,22,106).has_point(Vector2(local.x,local.z)): return true
 	return BOUNDS.has_point(Vector2(local.x,local.z))
 
-static func route(nav:RID, start:Vector3, goal:Vector3) -> PackedVector3Array:
+static func route(nav:RID, start:Vector3, goal:Vector3, layers:int=1) -> PackedVector3Array:
 	# The mountain and park together exceed the default polygon search limit.
 	# Keep short combat queries at the engine default.
 	if start.distance_squared_to(goal) < 10000:
-		return NavigationServer3D.map_get_path(nav,start,goal,true)
+		return NavigationServer3D.map_get_path(nav,start,goal,true,layers)
 	var query := NavigationPathQueryParameters3D.new()
 	query.map = nav
 	query.start_position = start
 	query.target_position = goal
 	query.path_search_max_polygons = 40000
+	query.navigation_layers = layers
 	var result := NavigationPathQueryResult3D.new()
 	NavigationServer3D.query_path(query,result)
 	return result.path
@@ -37,6 +39,7 @@ static func thicket(p: Vector3) -> float:
 	return smoothstep(12,74,-p.z)*smoothstep(-14,40,-p.x)
 
 static func area_name(at:Vector3) -> String:
+	if Marsh.contains(at): return Marsh.area_name(at)
 	var p := at-ORIGIN
 	if on_heights(at):
 		return "Foggy Pass" if at.z-MAP_OFFSET.z<104 else "Burned Heights"

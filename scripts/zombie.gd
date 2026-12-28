@@ -262,7 +262,7 @@ func steer(target: Vector3, delta: float, nav_map: RID) -> float:
 	path_timer -= delta
 	if path_timer <= 0 or path.is_empty():
 		path_timer = 0.5 + randf() * 0.2
-		path = PineForestBase.route(nav_map, position, target)
+		path = PineForestBase.route(nav_map, position, target, 1 | Marsh.CLIMB)
 		path_i = 1 if path.size() > 1 else 0
 
 		if has_meta("guard_box"):

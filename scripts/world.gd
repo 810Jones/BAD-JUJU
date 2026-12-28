@@ -1477,28 +1477,15 @@ func _seal_span(root: Node3D, span_name: String, at: Vector3, size: Vector3) -> 
 	root.add_child(body)
 
 
+# Safe to call again. The marsh is built once and stays for later runs.
 func open_beyond_forest() -> void :
-
-
-	return
-	if get_node_or_null("Swamp") != null and swamp_open:
-		var south: = get_node_or_null("ForestSeal/South")
-		if south:
-			south.queue_free()
-		return
 	swamp_open = true
-	set_meta("forest_only", false)
-	if not Expansions.unlocked.has("swamp"):
-		Expansions.unlocked.append("swamp")
-		Expansions.revision += 1
-	var south_wall: = get_node_or_null("ForestSeal/South")
-	if south_wall:
-		south_wall.queue_free()
-		_seal_south(get_node("ForestSeal"), Expansions.REGIONS["forest"], false)
-	await get_tree().process_frame
-	if get_node_or_null("Swamp") == null:
-		await _build_env("swamp")
-	ScoutDressing.add_swamp(self)
+	if has_node("Marsh") or not pine_soil: return
+	var started := Time.get_ticks_msec()
+	var marsh := Marsh.new()
+	add_child(marsh)
+	marsh.build(self)
+	print("load: marsh %d ms" % (Time.get_ticks_msec() - started))
 
 
 func _build_env(part: String) -> void :

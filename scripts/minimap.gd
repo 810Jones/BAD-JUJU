@@ -183,6 +183,27 @@ func select_region(ravine:bool) -> void:
 	park_view.get_camera_3d().environment.ambient_light_energy = .65 if below else 1.35
 	park_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
+func add_marsh(surfaces:Array[MeshInstance3D]) -> void:
+	if not park_view or park_view.has_node("MarshMap"): return
+	var copy := Node3D.new()
+	copy.name="MarshMap"
+	for source in surfaces:
+		var surface := MeshInstance3D.new()
+		surface.mesh=source.mesh
+		surface.material_override=source.material_override
+		surface.transform=source.transform
+		surface.position-=MAP_CENTER
+		copy.add_child(surface)
+	park_view.add_child(copy)
+
+func focus_marsh(on:bool) -> void:
+	if not park_view or below: return
+	var center := MAP_CENTER+Vector3(0,0,200) if on else MAP_CENTER
+	if map_center==center: return
+	map_center=center
+	park_view.get_camera_3d().position=center-MAP_CENTER+Vector3.UP*160
+	park_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+
 func _map_rect() -> Rect2:
 	if park_view:
 		return Rect2(Vector2(map_center.x,map_center.z)-Vector2.ONE*map_span*.5,Vector2.ONE*map_span)
