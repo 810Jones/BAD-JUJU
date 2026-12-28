@@ -18,6 +18,7 @@ const SPRINT_REGEN: = 1.0 / 4.0
 const SPRINT_MIN: = 0.2
 const JUMP_V: = 4.2
 const GRAVITY: = 12.0
+const AIR_TIME: = 2.0 * JUMP_V / GRAVITY
 const WADE_DEPTH: = 0.45
 const SWIM_DEPTH: = EnvWater.SWIM_DEPTH
 const UNDER_DEPTH: = EnvWater.SINK_DEPTH

@@ -650,6 +650,8 @@ func _town_paths() -> PackedStringArray:
 		_collect_res(root, out)
 	for extra in [
 		"res://assets/anim/player.res", 
+		"res://assets/anim/universal.res", 
+		"res://assets/anim/mixamo_packs.res", 
 		"res://assets/anim/zombie.res", 
 		"res://assets/anim/boss.res", 
 		"res://assets/ui/splash.png", 
@@ -3039,7 +3041,7 @@ func _update_player(delta: float) -> void :
 				audio.play(audio.footstep_key(self, player.position), player.position, -10, 0.08)
 				step_timer = clampf(1.25/maxf(0.1,player.velocity.length()),0.19,0.62)
 	else:
-		if aim_target and player.avatar.pose.action=="":
+		if aim_target and not player.avatar.pose.is_acting():
 			player.face(aim_target.position)
 		if not player.avatar.anim_ctl: player.play("idle")
 

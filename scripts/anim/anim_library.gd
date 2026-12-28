@@ -16,6 +16,12 @@ static func real_library(kind: String) -> AnimationLibrary:
 		var lib: AnimationLibrary = null
 		if path != "" and ResourceLoader.exists(path):
 			lib = load(path) as AnimationLibrary
+		if kind == "player" and lib != null:
+			for extra_path in AnimRoles.EXTRA_PLAYER_LIBS:
+				var extra: AnimationLibrary = load(extra_path)
+				for clip in extra.get_animation_list():
+					if not lib.has_animation(clip):
+						lib.add_animation(clip, extra.get_animation(clip))
 		_real[kind] = lib
 	return _real[kind]
 
@@ -44,14 +50,24 @@ static func build(model_key: String, sk: Skeleton3D) -> Dictionary:
 		var spec: Dictionary = roles[role]
 		var a: Animation = null
 		var clip_name: String = role
-		if model_key == "survivor_f" and real and real.has_animation(role + "_f"):
-			clip_name = role + "_f"
+		if kind == "player":
+			clip_name = AnimRoles.player_clip(model_key, role)
 		if real and real.has_animation(clip_name):
 			a = _adapt(kind, clip_name, real.get_animation(clip_name), sk)
 
 
 			if bool(spec.get("loop", false)):
 				a = _in_place(a, role)
+			if kind == "player":
+				if AnimRoles.CLIP_TRIMS.has(role):
+					a = _trim(a, AnimRoles.CLIP_TRIMS[role].x, AnimRoles.CLIP_TRIMS[role].y)
+				if (a.loop_mode != Animation.LOOP_NONE) != bool(spec.get("loop", false)):
+					a = a.duplicate()
+					a.loop_mode = Animation.LOOP_LINEAR if bool(spec.get("loop", false)) else Animation.LOOP_NONE
+				if AnimRoles.CLIP_RATES.has(role):
+					a = _rated(a, AnimRoles.CLIP_RATES[role])
+				if AnimRoles.JUMP_WINDOWS.has(clip_name):
+					a = _fit_jump(_in_place(a, role), AnimRoles.JUMP_WINDOWS[clip_name], Locomotion.AIR_TIME)
 			sources[role] = "mixamo"
 		elif real and spec.has("alias") and real.has_animation(str(spec.alias.role)):
 
@@ -177,6 +193,45 @@ static func _in_place(src: Animation, _role: String) -> Animation:
 	return a
 
 
+static func _rated(src: Animation, rate: float) -> Animation:
+	var a: = _retime(src, rate)
+	a.loop_mode = src.loop_mode
+	for m in src.get_meta_list():
+		a.set_meta(m, src.get_meta(m))
+	if src.has_meta("authored_speed"):
+		a.set_meta("authored_speed", float(src.get_meta("authored_speed")) * absf(rate))
+	return a
+
+
+# Locomotion lifts the whole body the moment jump is pressed, so the clip has to
+# start at takeoff and touch down when the body does. Its own rise is removed,
+# otherwise the two heights add up.
+static func _fit_jump(src: Animation, window: Vector2, air_time: float) -> Animation:
+	var a: = Animation.new()
+	var recover: = src.length - window.y
+	a.length = air_time + recover
+	var frames: = int(ceil(a.length * 30.0))
+	for ti in src.get_track_count():
+		var kind: = src.track_get_type(ti)
+		if not kind in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D]:
+			continue
+		var nt: = a.add_track(kind)
+		a.track_set_path(nt, src.track_get_path(ti))
+		var is_hips: = _is_hips_track(src, ti)
+		var stand_y: = src.position_track_interpolate(ti, src.length).y if is_hips else 0.0
+		for f in frames + 1:
+			var t: = minf(f / 30.0, a.length)
+			var from: = lerpf(window.x, window.y, t / air_time) if t < air_time else window.y + t - air_time
+			if kind == Animation.TYPE_ROTATION_3D:
+				a.rotation_track_insert_key(nt, t, src.rotation_track_interpolate(ti, from))
+			else:
+				var p: = src.position_track_interpolate(ti, from)
+				if is_hips and t < air_time:
+					p.y = minf(p.y, stand_y)
+				a.position_track_insert_key(nt, t, p)
+	return a
+
+
 static func _copy_anim(src: Animation) -> Animation:
 	var a: = Animation.new()
 	a.length = src.length
@@ -198,7 +253,7 @@ static func has_real(kind: String, role: String) -> bool:
 	var real: = real_library(kind)
 	if real == null:
 		return false
-	if real.has_animation(role):
+	if real.has_animation(AnimRoles.player_clip("", role) if kind == "player" else role):
 		return true
 	var spec: Dictionary = AnimRoles.roles(kind).get(role, {})
 	return spec.has("alias") and real.has_animation(str(spec.alias.role))
