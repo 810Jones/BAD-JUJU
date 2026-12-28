@@ -12,7 +12,7 @@ const LIMIT := 5400.0
 class Driver extends DebugBot:
 	const LAB_LIFT := [Vector2(1,7.29),Vector2(5.94,7.28)]
 	# Dialogue choices that move the story on. Anything else is small talk.
-	const FORWARD := ["Take the watch","I'll clear the camp.","I can take it from here.","Let's get you back.","Stay on this frequency.","Lookout","Ride to Burned Heights","Read roster","Read ledger","Inspect flood valve","Descend to B2","Descend to B3","Return outside"]
+	const FORWARD := ["Take the watch","I'll clear the camp.","I can take it from here.","Let's get you back.","Stay on this frequency.","Lookout","Ride to Burned Heights","Read roster","Read ledger","Inspect flood valve","Descend to B2","Descend to B3","Return outside","Keep exploring"]
 	var story:Node
 	var chapter := -1
 	var chapter_at := 0.0
@@ -50,7 +50,7 @@ class Driver extends DebugBot:
 			chapter_at=simulated
 			walked=0
 			best=INF
-		if st.step=="complete" and g.run.get("school_passed",false) and story._dialogue_kind=="":
+		if st.step=="complete" and st.get("demo_end_seen",false) and story._dialogue_kind=="":
 			finished=true
 			return
 		if simulated>LIMIT: failed="ran out of time"
@@ -247,7 +247,7 @@ func play() -> void:
 		printerr("FAIL chapter %d: %s" % [driver.chapter+1,driver.failed])
 		quit(1)
 		return
-	print("PASS story played from "+("the ravine" if from<5 else "chapter %d" % from)+" to the flood valve, %d deaths" % driver.stats.deaths)
+	print("PASS story played from "+("the ravine" if from<5 else "chapter %d" % from)+" to the demo ending, %d deaths" % driver.stats.deaths)
 	quit()
 
 func _skip_to(game:Node,chapter:int) -> void:

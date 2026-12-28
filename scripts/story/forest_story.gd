@@ -295,6 +295,8 @@ func _process(delta:float) -> void:
 		if needs_school:
 			_mark_route(SCHOOL, "Abandoned school")
 			final_tracker.text = "Deep Forest secured\nFind the school • Inspect the flood valve" + trail_hint
+		elif DEMO_ENDS_AT_SCHOOL and not st.get("demo_end_seen",false) and not basement and not game.has_meta("forest_lock"):
+			_open_demo_end()
 	if st.step == "campaign" and not game.run.get("downed",false):
 		_campaign(delta,st)
 	elif st.step == "cutscene":
@@ -381,6 +383,8 @@ func _show_step(step: String) -> void :
 
 
 const SCHOOL := Vector3(-322, 0, 22)
+# The story stops at the flood valve until the swamp is ready. Set this to false when it is.
+const DEMO_ENDS_AT_SCHOOL := true
 var basement: Node3D
 var school_floor := 0
 
@@ -424,6 +428,30 @@ func _leave_school() -> void:
 	game.camera.position = game.cam_pos
 	game.cam_look = game.cam_target
 	_close_dialogue()
+
+func _open_demo_end() -> void:
+	ensure(game.run).demo_end_seen = true
+	_save()
+	var title := Label.new()
+	title.name = "DemoTitle"
+	title.text = "BAD JUJU"
+	title.add_theme_font_override("font",speaker_label.get_theme_font("font"))
+	title.add_theme_font_size_override("font_size",56 if get_viewport().get_visible_rect().size.x < 500 else 96)
+	title.add_theme_color_override("font_color",OmjIntro.C_GLOW)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title.anchor_bottom = .6
+	fade.add_child(title)
+	fade.color = Color(0,0,0,.88)
+	fade.visible = true
+	_open_dialogue("demo_end")
+
+func _close_demo_end(to_menu:bool) -> void:
+	fade.visible = false
+	fade.get_node("DemoTitle").queue_free()
+	_close_dialogue()
+	if to_menu: game._quit_to_menu()
 
 func _inspect_school() -> void:
 	var st := ensure(game.run)
@@ -1243,7 +1271,7 @@ func _show_dialogue_root() -> void:
 			var searched := int(st.get("school_searched",0)) >= school_floor
 			speaker_label.text = "ABANDONED SCHOOL • B%d" % school_floor
 			var descriptions := ["A class roster lies on the teacher’s desk.", "A ledger sits among the classroom records.", "Black water seeps through the boiler room drain."]
-			var clues := ["The last class was sent downstairs. Someone circled the basement archive.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "Seven rings mark the valve. The flooded passage leads to the swamp."]
+			var clues := ["The last class was sent downstairs. Someone circled the basement archive.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "Seven rings mark the valve. It turns. Far below, the water starts to drain."]
 			line_label.text = clues[school_floor-1] if searched else descriptions[school_floor-1]
 			if not searched:
 				_dialogue_choice(["Read roster", "Read ledger", "Inspect flood valve"][school_floor-1], _inspect_school)
@@ -1252,6 +1280,11 @@ func _show_dialogue_root() -> void:
 			if school_floor > 1:
 				_dialogue_choice("Go up one floor", _school_room.bind(school_floor-1))
 			_dialogue_choice("Return outside", _leave_school)
+		"demo_end":
+			speaker_label.text = "END OF THE DEMO"
+			line_label.text = "The water under the school is going down. Whatever it was hiding can wait until next time. Thanks for playing."
+			_dialogue_choice("Keep exploring", _close_demo_end.bind(false))
+			_dialogue_choice("Main menu", _close_demo_end.bind(true))
 		"lusth":
 			speaker_label.text = "LUSTH"
 			line_label.text = "Jones sent you? I thought the infected had me. Thanks for coming."
