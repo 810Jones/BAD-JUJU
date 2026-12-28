@@ -38,6 +38,8 @@ var support: Variant = null
 
 
 var relax_w: = 0.0
+# True while the playing clip has its own arm motion, so empty hands follow it.
+var clip_arms: = false
 var talk_mode: = ""
 var talk_w: = 0.0
 var move_speed: = 0.0
@@ -115,7 +117,7 @@ func tick(delta: float) -> void :
 	var want_aim: = aiming and stance in ["pistol", "rifle"]
 	aim_w = move_toward(aim_w, 1.0 if want_aim else 0.0, delta * (6.0 if want_aim else 3.0))
 	recoil = maxf(0.0, recoil - delta * 7.0)
-	relax_w = move_toward(relax_w, 1.0 if stance in ["none", "melee"] else 0.0, delta * 5.0)
+	relax_w = move_toward(relax_w, 1.0 if stance == "melee" or (stance == "none" and not clip_arms) else 0.0, delta * 5.0)
 	talk_w = move_toward(talk_w, 1.0 if talk_mode != "" else 0.0, delta * 5.0)
 	if talk_mode != "":
 		_talk_last = talk_mode

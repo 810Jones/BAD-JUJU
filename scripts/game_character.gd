@@ -31,6 +31,8 @@ var _hidden_weapon: = false
 
 
 var _act_t: = 0.0
+var _jump_role: = "jump_up"
+var _recovering: = 0.0
 var motion_carrying: = false
 
 const ACTS: = {"eat": ["eat", "upper"], "drink": ["drink", "upper"], "med": ["use_med", "upper"], "gasp": ["gasp", "upper"], 
@@ -66,6 +68,7 @@ func _build(key: String) -> void :
 		anim_ctl = PlayerAnim.new()
 		body.add_child(anim_ctl)
 		anim_ctl.setup(body, body.sources)
+		pose.clip_arms = _has_clip_arms()
 
 	weapon_mode = "bone" if AnimLibrary.has_real("player", "idle_aim") and AnimLibrary.has_real("player", "fire") else "ik"
 	pose.mode = weapon_mode
@@ -79,6 +82,10 @@ func _build(key: String) -> void :
 		_play_death()
 	else:
 		play("idle")
+
+
+func _has_clip_arms() -> bool:
+	return anim_ctl != null and anim_ctl.state() == "stand" and anim_ctl.is_real("idle") and anim_ctl.is_real("walk")
 
 
 func play(anim_name: String, speed: = 1.0) -> void :
@@ -251,11 +258,9 @@ func play_event(name: String, arg: = 0) -> void :
 		"hurt":
 			hurt()
 		"jump":
-			if anim_ctl:
-				anim_ctl.full("jump_up")
+			_jump(0.0)
 		"land":
-			if anim_ctl:
-				anim_ctl.full("land")
+			_land()
 		"die":
 			die(arg)
 		"revive":
@@ -269,23 +274,45 @@ func play_event(name: String, arg: = 0) -> void :
 
 
 
+func _jump(speed: float) -> void :
+	if anim_ctl == null:
+		return
+	_recovering = 0.0
+	var pistol_run: = speed > 2.0 and _held_kind == "gun" and pose.stance == "pistol" and anim_ctl.is_real("jump_pistol_run")
+	_jump_role = "jump_pistol_run" if pistol_run else "jump_up"
+	anim_ctl.full(_jump_role)
+
+
+# A fitted jump clip already contains its landing. Moving off cuts it short.
+func _land() -> void :
+	if anim_ctl == null:
+		return
+	if anim_ctl.is_real(_jump_role):
+		_recovering = anim_ctl.length_of(_jump_role) - Locomotion.AIR_TIME
+	else:
+		anim_ctl.full("land")
+
+
 func drive(motion: Locomotion, local_v: Vector2) -> void :
 	position.y = motion.body_offset()
 	motion_carrying = motion.carrying
 	for e in motion.events:
 		if e == "jump":
 			_event("jump")
-			if anim_ctl:
-				anim_ctl.full("jump_up")
+			_jump(local_v.length())
 		elif e == "land":
 			_event("land")
-			if anim_ctl:
-				anim_ctl.full("land")
+			_land()
 		elif e == "climb_out":
 			_play_act(e)
 		elif e == "gasp":
 			act(e)
 	motion.events.clear()
+	if _recovering > 0.0:
+		_recovering -= get_process_delta_time()
+		if local_v.length() > 0.1:
+			_recovering = 0.0
+			anim_ctl.end_full()
 	_act_t = maxf(0.0, _act_t - get_process_delta_time())
 	var st: = motion.state()
 	var busy: = st in [Locomotion.State.SWIM, Locomotion.State.TREAD, Locomotion.State.DROWN, Locomotion.State.DOWNED, 
@@ -299,6 +326,7 @@ func drive(motion: Locomotion, local_v: Vector2) -> void :
 		return
 	pose.move_speed = local_v.length()
 	anim_ctl.set_state(anim_ctl.from_locomotion(st, local_v.length() > 0.1, motion.emote, motion.injured, motion.dragging))
+	pose.clip_arms = _has_clip_arms()
 	anim_ctl.set_move(local_v)
 	_drive_hold(busy)
 

@@ -23,6 +23,8 @@ const PLAYER: = {
 	"walk_back": {"files": ["pl_walk_back", "walk backward"], "ph": "walk", "ph_speed": -1.0, "loop": true, "speed": 1.4}, 
 	"strafe_l": {"files": ["pl_strafe_l", "walk left"], "ph": "strafe", "loop": true, "speed": 1.3}, 
 	"strafe_r": {"files": ["pl_strafe_r", "walk right"], "ph": "strafe", "ph_speed": -1.0, "loop": true, "speed": 1.3}, 
+	"strafe_run_l": {"files": ["left strafe"], "ph": "strafe", "loop": true, "speed": 4.4}, 
+	"strafe_run_r": {"files": ["right strafe"], "ph": "strafe", "ph_speed": -1.0, "loop": true, "speed": 4.4}, 
 	"run": {"files": ["pl_rifle_run", "run forward"], "ph": "run", "loop": true, "speed": 3.6}, 
 	"run_back": {"files": ["run backward", "pl_walk_back"], "ph": "run", "ph_speed": -1.0, "loop": true, "speed": 3.2}, 
 	"sprint": {"files": ["pl_sprint", "sprint forward"], "ph": "run", "ph_speed": 1.4, "loop": true, "speed": 5.6}, 
@@ -30,6 +32,7 @@ const PLAYER: = {
 	"crouch_walk": {"files": ["pl_crouch_walk", "walk crouching forward"], "ph": "crouch_walk", "loop": true, "speed": 1.1}, 
 	"crouch_back": {"files": ["walk crouching backward", "pl_crouch_walk"], "ph": "crouch_walk", "ph_speed": -1.0, "loop": true, "speed": 1.0}, 
 	"jump_up": {"files": ["jump up", "pl_jump"], "ph": "jump"}, 
+	"jump_pistol_run": {"files": ["pistol jump"], "ph": "jump"}, 
 	"jump_air": {"files": ["jump loop"], "ph": "jump", "loop": true}, 
 	"land": {"files": ["jump down"], "ph": "land"}, 
 	"fire": {"files": ["firing rifle", "pl_fire_stand"], "ph": "idle", "upper": true}, 
@@ -192,6 +195,48 @@ const BOSS: = {
 const EMOTES: = ["wave", "cheer", "point", "salute", "dance", "taunt", "clap", "victory"]
 const LIBS: = {"player": "res://assets/anim/player.res", "zombie": "res://assets/anim/zombie.res", "boss": "res://assets/anim/boss.res"}
 const REF_HEIGHT: = 1.8
+
+# Every male character plays MALE_CLIPS and every female character plays the
+# same set with FEMALE_CLIPS on top. Values are clip names in player.res; a
+# role missing here plays the clip that shares its name.
+const FEMALE_MODELS: = ["survivor_f"]
+const MALE_CLIPS: = {
+	"run": "running",
+	"sprint": "standard_run",
+	"walk_back": "walk",
+	"run_back": "pistol_run_backward",
+	"strafe_run_l": "left_strafe",
+	"strafe_run_r": "right_strafe",
+	"jump_pistol_run": "pistol_jump_2",
+	"death": "sword_and_shield_death",
+	"death_b": "sword_and_shield_death",
+	"death_c": "sword_and_shield_death",
+}
+const FEMALE_CLIPS: = {
+	"idle": "idle_f",
+	"walk": "walk_f",
+	"walk_back": "walk_f",
+	"run": "run_f",
+	"strafe_l": "strafe_l_f",
+	"strafe_r": "strafe_r_f",
+	"strafe_run_l": "female_locomotion_pack_left_strafe",
+	"strafe_run_r": "female_locomotion_pack_right_strafe",
+	"jump_up": "jump_up_f",
+}
+# Playback rate baked into a role. A negative rate plays the clip backward.
+const CLIP_RATES: = {"sprint": 1.25, "walk_back": -1.0}
+# Seconds in the source clip when the feet leave the ground and touch down.
+const JUMP_WINDOWS: = {
+	"jump_up": Vector2(0.72, 1.32),
+	"jump_up_f": Vector2(0.6, 1.1),
+	"pistol_jump_2": Vector2(0.03, 0.62),
+}
+
+
+static func player_clip(model_key: String, role: String) -> String:
+	if model_key in FEMALE_MODELS and FEMALE_CLIPS.has(role):
+		return FEMALE_CLIPS[role]
+	return MALE_CLIPS.get(role, role)
 
 
 static func kind_for(model_key: String) -> String:
