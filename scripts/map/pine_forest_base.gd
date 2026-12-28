@@ -165,7 +165,7 @@ func _surface(label:String,mesh:Mesh,mat:Material,solid:bool)->void:
 		node.get_child(0).add_to_group("nav_source")
 		if label=="Terrain": node.get_child(0).collision_layer |= GROUND
 
-func _trunk(trunks:StaticBody3D,pos:Vector3,size:float) -> void:
+static func _trunk(trunks:StaticBody3D,pos:Vector3,size:float) -> void:
 	var shape := CylinderShape3D.new()
 	shape.radius = clampf(size*0.020,0.075,0.53)
 	shape.height = 4

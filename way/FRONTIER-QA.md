@@ -45,3 +45,13 @@ The helicopter wreck, radio tower, school, truck wrecks and camp fire are placed
 The story ends at the school's flood valve while the swamp is on hold. `DEMO_ENDS_AT_SCHOOL` in `scripts/story/forest_story.gd` turns the ending screen off when the swamp goes back in.
 
 `tools/web/build.sh OUT` makes the browser version with smaller textures, then `python3 tools/web/pack.py OUT SITE 2.2` cuts it into page files under 24 MB. Any plain web host can serve the result. `tests/draw_load.gd` prints how much is drawn along the story.
+
+## Landscape comparisons
+
+Run the following on Linux with a display. The script prints its isolated output directory and captures twelve views with consistent lighting and fog. These views are for terrain inspection. They do not exercise campaign weather or mission triggers.
+
+```sh
+XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --rendering-method gl_compatibility --resolution 960x540 --path . --script res://tests/landscape_views.gd
+```
+
+Use the heights walking test to check the lift route immediately when the map signals readiness. The western region can finish registering before the larger mountain region. Run the clothing stores test to cover the walk from the park to the clan, Gate House and back.

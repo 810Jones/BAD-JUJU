@@ -194,6 +194,7 @@ func _build_pine_forest(on_step: Callable) -> void:
 	west = WestValley.new()
 	terrain.add_child(west)
 	await west.build(self, terrain.get_node("Harim/Terrain002"))
+	preload("res://way/harim.gd").seat_cliff(terrain.get_node("BurnedHeights"))
 	for path in ["Harim/Terrain002","BurnedHeights"]:
 		var land:MeshInstance3D = terrain.get_node(path)
 		var surface := ConcavePolygonShape3D.new()
@@ -201,6 +202,7 @@ func _build_pine_forest(on_step: Callable) -> void:
 		var ground := StaticBody3D.new()
 		ground.collision_layer = 1 | PineForestBase.GROUND
 		if path == "BurnedHeights": ground.collision_layer |= PineForestBase.PLATEAU
+		else: ground.set_meta("harim",true)
 		ground.add_to_group(NAV_GROUP)
 		var shape := CollisionShape3D.new()
 		shape.shape = surface
@@ -230,6 +232,7 @@ func _build_pine_forest(on_step: Callable) -> void:
 	await get_tree().physics_frame
 	ravine.stock(self)
 	_stock_heights(terrain)
+	preload("res://way/harim.gd").plant(terrain)
 	var west_nav := west.navigation()
 	var sites := preload("res://way/park_sites.gd").new()
 	sites.name = "ParkSites"
@@ -241,6 +244,15 @@ func _build_pine_forest(on_step: Callable) -> void:
 	await nav_region.bake_finished
 	while west_nav.is_baking():
 		await get_tree().process_frame
+	# The smaller west region can become queryable first. Baking finished
+	# does not mean the map has registered the main region yet.
+	var nav_map:=get_world_3d().navigation_map
+	var lift:=terrain.position+Vector3(296,70,196)
+	for tick in 300:
+		if NavigationServer3D.map_get_closest_point_owner(nav_map,lift)==nav_region.get_rid():
+			break
+		if tick==299:push_warning("Main terrain navigation is still synchronizing")
+		await get_tree().physics_frame
 	bake_ms = Time.get_ticks_msec() - start
 	on_step.call("Ready", 1.0)
 

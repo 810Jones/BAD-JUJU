@@ -223,6 +223,33 @@ func _aim_menu_sun() -> void :
 	sun.global_transform = Transform3D(Basis.looking_at(d, Vector3.UP), sun.global_position)
 
 
+var ridge_sky:Sky
+var ridge_material:ShaderMaterial
+var ridge_settings:=Vector3(-1,-1,-1)
+
+func landscape_sky(daylight:float, clarity:float) -> void:
+	if not ridge_sky:
+		var source:=EnvPolyhaven.sky_texture()
+		if not source:return
+		ridge_material=ShaderMaterial.new()
+		ridge_material.shader=preload("res://way/harim_sky.gdshader")
+		ridge_material.set_shader_parameter("panorama",source)
+		ridge_sky=Sky.new()
+		ridge_sky.radiance_size=Sky.RADIANCE_SIZE_32
+		ridge_sky.sky_material=ridge_material
+	if env.sky!=ridge_sky or env.background_mode!=Environment.BG_SKY:
+		if _menu_sky_tw and _menu_sky_tw.is_valid():_menu_sky_tw.kill()
+		env.sky=ridge_sky
+		env.background_mode=Environment.BG_SKY
+	# Quantize updates to avoid rebuilding the sky reflection every frame.
+	var tint:=Color.from_rgba8(env.fog_light_color.r8,env.fog_light_color.g8,env.fog_light_color.b8)
+	var settings:=Vector3((tint.r8<<16)|(tint.g8<<8)|tint.b8,snappedf(clampf(daylight*.75,.025,1.),.025),snappedf(clampf(clarity,.0,1.),.025))
+	if settings==ridge_settings:return
+	ridge_settings=settings
+	ridge_material.set_shader_parameter("haze",tint)
+	ridge_material.set_shader_parameter("exposure",settings.y)
+	ridge_material.set_shader_parameter("visibility",settings.z)
+
 func _apply_forest_sky() -> void :
 	var forest: Node = game.world.get_node_or_null("DeepForest") if game.world else null
 	if forest == null or not forest.has_method("apply"):
@@ -377,7 +404,7 @@ func _update_visibility(delta: float, L: Dictionary) -> void :
 	_fog_tint = Color(tint.r * daylight, tint.g * daylight, tint.b * daylight)
 	var r: = fog_range(_vis)
 	if game.mode == "play" and game.world.pine_soil:
-		r = r.lerp(Vector2(60,510), smoothstep(0.76,1.0,_vis))
+		r = r.lerp(Vector2(32,146), smoothstep(0.76,1.0,_vis))
 	if game.mode == "menu":
 		r = Vector2(16.0, 70.0).lerp(Vector2(4.0, 46.0), menu_rad)
 
@@ -395,6 +422,12 @@ func _update_visibility(delta: float, L: Dictionary) -> void :
 			_fog_tint = _fog_tint.lerp(Color("928e84")*daylight,pass_fog)
 	var k: = minf(1.0, delta * (5.0 if pass_fog>.3 else 1.5))
 	env.fog_density = lerpf(0.9, 1.0, 1.0 - _vis)
+	if game.mode=="play" and game.world.pine_soil and not game.has_meta("jones_lab") and not preload("res://way/farangi.gd").active(game.run):
+		env.fog_enabled=true
+		env.fog_density=1.
+		landscape_sky(L.sun,_vis*(1.-pass_fog))
+	elif ridge_sky and env.sky==ridge_sky and env.background_mode==Environment.BG_SKY:
+		restore_flat_sky()
 	env.fog_depth_begin = lerpf(env.fog_depth_begin, r.x, k)
 	env.fog_depth_end = lerpf(env.fog_depth_end, r.y, k)
 	if game.ui and game.ui.minimap:

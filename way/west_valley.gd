@@ -174,6 +174,7 @@ func _ground(mountain:MeshInstance3D) -> void:
 			stays.append_array(index.slice(i,i+3))
 			_kept.append_array([a,b,c])
 	source[Mesh.ARRAY_INDEX]=stays
+	preload("res://way/harim.gd").paint(mountain,source,points)
 	var rest := ArrayMesh.new()
 	rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,source)
 	mountain.mesh=rest
@@ -449,6 +450,43 @@ func _grow() -> void:
 			EnvPolyhaven.cells(self,mesh,places,"PH_west_"+key+str(lod),[0,6,15,34][lod],[6,15,34,140][lod],12,lod==0)
 	for key in low:
 		EnvPolyhaven.cells(self,EnvPolyhaven.mesh(key,1),low[key],"PH_"+key+"_west",0,15,10)
+
+	_verge()
+
+# Keep the trail readable from both ends. The shaded banks below the clan
+# favour ferns, with roots along the Mother Tree and nettles up the slope.
+func _verge() -> void:
+	var library:=preload("res://scripts/menu/menu_shrubs.gd")
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=9201
+	var patches:={"shrub":[],"nettle":[],"fern":[],"roots":[]}
+	for i in 350:
+		var a:Vector2=ROUTE[i%(ROUTE.size()-1)]
+		var b:Vector2=ROUTE[i%(ROUTE.size()-1)+1]
+		var side:=1 if rng.randf()<.5 else -1
+		var center:=a.lerp(b,rng.randf())+(b-a).normalized().orthogonal()*rng.randf_range(3.1,14.)*side
+		var kind:="shrub" if rng.randf()<.22 else ("nettle" if center.y<170 else "fern")
+		for j in range(2 if kind=="shrub" else 5):
+			var p:=center+Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(.1,2.3)
+			if trail(p)<2.3 or p.distance_to(CLAN)<10 or p.distance_to(GATE)<9 or p.distance_to(HUT)<7:continue
+			var y:=ground(p)
+			if is_nan(y):continue
+			var size:Vector2=library.PLANTS[kind].scale
+			var basis:=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(size.x,size.y))
+			patches[kind].append(Transform3D(basis,Vector3(p.x,y-.04,p.y)))
+	for i in 32:
+		var angle:=rng.randf()*TAU
+		var p:=MOTHER_TREE+Vector2.RIGHT.rotated(angle)*rng.randf_range(3.,7.)
+		var pos:=_at(p)
+		if not pos.is_finite() or trail(p)<2:continue
+		var basis:=Basis(Vector3.UP,-angle).scaled(Vector3.ONE*rng.randf_range(1.2,2.8))
+		patches.roots.append(Transform3D(basis,pos-Vector3.UP*.05))
+	EnvPolyhaven.cells(self,EnvPolyhaven.mesh("roots",1),patches.roots,"ClanRoots",0,16,12)
+	for key in ["fern","nettle","shrub"]:
+		for part in library._meshes(library.PLANTS[key].path):
+			var placements:=[]
+			for t:Transform3D in patches[key]:placements.append(t*part.xf)
+			EnvPolyhaven.cells(self,part.mesh,placements,"WestBank_"+key,0,16,14)
 
 # The valley's own walking mesh, joined to the park's along the seam.
 func navigation() -> NavigationRegion3D:

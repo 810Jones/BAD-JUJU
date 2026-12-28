@@ -109,3 +109,7 @@ Both are the finished models, exported to GLB with textures at 1024 pixels. The 
 ## Burned Heights ground cover
 
 The project’s Poly Haven Pine Forest import supplies the fallen trunk and rock scans in `assets/env/polyhaven/glb/dead_tree_lod1.glb` and `rock_b_lod1.glb`. The plateau reuses these CC0 meshes with darker materials, varied orientation and scale. The contact shapes use the imported geometry.
+
+## Harim and western valley
+
+Harim keeps ambientCG Terrain 002 and the project's Poly Haven Pine Forest surfaces. The mountain uses the supplied rocky trail, mossy rock and forest ground textures with the original pine, fir, rock, fern and grass models. The lower faces of Loafbrr's platform are fitted to the slopes. The valley reuses Pine Forest roots, shrubs and the existing CC0 fern_02 and nettle_plant imports. No new artwork is required.

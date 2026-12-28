@@ -5,9 +5,12 @@ func check():
 	var game=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	while not game._town_ready:await process_frame
-	for i in 60:await physics_frame
 	var nav=game.get_world_3d().navigation_map
 	var from=game.world.on_terrain(ref+Vector3(296,70,196))
+	if NavigationServer3D.map_get_closest_point(nav,from).distance_to(from)>3:
+		push_error("Lift route missing when the map reported ready")
+		quit(4)
+		return
 	var body=Player.new()
 	root.add_child(body)
 	body.floor_max_angle=.95
@@ -17,6 +20,7 @@ func check():
 	for site in [Vector3(309,75,90),Vector3(284,100,40),game.world.get_spawn_point()-ref]:
 		var to=game.world.on_terrain(ref+site)
 		var path=PineForestBase.route(nav,body.position,to)
+		print("TRAIL ",site," nodes ",path.size()," end ",path[-1]-ref if path.size() else Vector3.ZERO," target ",to-ref)
 		if path.is_empty() or path[-1].distance_to(to)>2:quit(1);return
 		for target in path:
 			for i in 900:
