@@ -1,0 +1,40 @@
+extends SceneTree
+var ref:=PineForestBase.MAP_OFFSET
+func _initialize():check.call_deferred()
+func check():
+	var game=load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	while not game._town_ready:await process_frame
+	for i in 60:await physics_frame
+	var nav=game.get_world_3d().navigation_map
+	var from=game.world.on_terrain(ref+Vector3(296,70,196))
+	var body=Player.new()
+	root.add_child(body)
+	body.floor_max_angle=.95
+	body.floor_snap_length=.55
+	body.position=from
+	await physics_frame
+	for site in [Vector3(309,75,90),Vector3(284,100,40),game.world.get_spawn_point()-ref]:
+		var to=game.world.on_terrain(ref+site)
+		var path=PineForestBase.route(nav,body.position,to)
+		if path.is_empty() or path[-1].distance_to(to)>2:quit(1);return
+		for target in path:
+			for i in 900:
+				var v=target-body.position
+				var d=Vector2(v.x,v.z)
+				if d.length()<.5:break
+				var prev=body.position
+				var heading=d.normalized()
+				if i>75 and i%90<35:heading=heading.rotated(1.35)
+				body.move(heading,1./60)
+				if not PineForestBase.contains(body.position) or (PineForestBase.on_heights(prev) and game.world.on_terrain(body.position).y<prev.y-.72):
+					print("EDGE ",prev-ref," -> ",body.position-ref)
+					quit(2);return
+				if i%20==0:await physics_frame
+				if i==899:
+					if body.get_slide_collision_count():print("HIT ",body.get_slide_collision(0).get_collider().get_path())
+					print("BLOCK ",body.position-ref," -> ",target-ref)
+					quit(3);return
+		print("WALK ",body.position-ref)
+	print("PASS lift to pass, summit and park")
+	quit()
