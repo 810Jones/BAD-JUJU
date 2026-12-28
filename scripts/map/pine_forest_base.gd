@@ -51,7 +51,6 @@ static func area_name(at:Vector3) -> String:
 
 const DIR := "res://assets/env/pine_forest/"
 const TERRAIN = preload("res://assets/env/pine_forest/terrain.obj")
-var _ground: Mesh
 const MODELS := {"pine":"pine_a","fir":"fir_a","rock":"rock_a","dead":"dead_tree","fern":"fern","grass":"grass","roots":"roots"}
 
 func _ready() -> void:
@@ -59,8 +58,7 @@ func _ready() -> void:
 	soil.shader = preload("res://scripts/map/pine_ground.gdshader")
 	for key in ["forest_ground_04","rocky_trail","mossy_rock","forest_leaves_04"]:
 		soil.set_shader_parameter(key,load(EnvPolyhaven.TEX+"terrain_"+key+"_diff.jpg"))
-	_ground = WestValley.paint_lane(_levelled_terrain())
-	_surface("Terrain",_ground,soil,true)
+	_surface("Terrain",WestValley.paint_lane(_levelled_terrain()),soil,true)
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://scripts/map/pine_river.gdshader")
 	_surface("River",load(DIR+"river_water.obj"),water,false)
@@ -177,7 +175,7 @@ func _trunk(trunks:StaticBody3D,pos:Vector3,size:float) -> void:
 
 func _understory(groups:Dictionary,trunks:StaticBody3D) -> void:
 	# Anchor cover on the imported vertices. UV holds the trail and river masks.
-	var arrays := _ground.surface_get_arrays(0)
+	var arrays := TERRAIN.surface_get_arrays(0)
 	var points:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var masks:PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var plants := {"shrub":[],"nettle":[],"weed":[]}
@@ -185,7 +183,7 @@ func _understory(groups:Dictionary,trunks:StaticBody3D) -> void:
 	rng.seed = 812
 	for i in points.size():
 		var p := points[i]
-		if masks[i].x>0.12 or masks[i].y>0.24 or Sites.cleared(p+ORIGIN) or WestValley.on_lane(p+ORIGIN): continue
+		if masks[i].x>0.12 or masks[i].y>0.24 or Sites.cleared(p+ORIGIN): continue
 		var jungle := thicket(p)
 		var dense := 1.0-smoothstep(14,43,Vector2(p.x-3,p.z+2).length())
 		var dry := Vector2(p.x-67,p.z+62).length()
@@ -208,6 +206,9 @@ func _understory(groups:Dictionary,trunks:StaticBody3D) -> void:
 			var k:String = ["shrub","nettle","weed"][rng.randi_range(0,2)]
 			var size:Vector2 = Plants.PLANTS[k].scale
 			plants[k].append(Transform3D(spin.scaled(Vector3.ONE*rng.randf_range(size.x,size.y)*(1.0+jungle*0.45)),p))
+	# Cleared afterwards, so the random plants everywhere else stay where they were tested.
+	for kinds in [groups,plants]:
+		for k in kinds: kinds[k]=kinds[k].filter(func(t): return not WestValley.on_lane(t.origin+ORIGIN))
 	for k in plants:
 		for part in Plants._meshes(Plants.PLANTS[k].path):
 			var xs := []
