@@ -64,6 +64,10 @@ class Driver extends DebugBot:
 		if g.has_meta("forest_lock"): return
 		var at:Vector3=g.player.position
 		if last!=Vector3.INF and last.distance_to(at)<3: walked+=last.distance_to(at)
+		elif last!=Vector3.INF:
+			# Waking at camp after a death is a fresh start, not being stuck.
+			best=INF
+			best_at=simulated
 		last=at
 		_survive()
 		snag_t-=delta

@@ -45,7 +45,11 @@ const unpacked = name => {
 				if (!reader) {
 					if (i === parts.length) { out.close(); return; }
 					const answer = await realFetch(parts[i++]);
-					if (!answer.ok) throw new Error('Part of the game did not download (' + answer.status + ').');
+					if (!answer.ok) {
+						const error = new Error('part of the game did not download (' + answer.status + ').');
+						fail(error);
+						throw error;
+					}
 					reader = answer.body.getReader();
 				}
 				const {done, value} = await reader.read();
@@ -64,7 +68,10 @@ window.fetch = (what, options) => {
 	const name = String(what && what.url || what).split('/').pop().split('?')[0];
 	return FILES[name] ? Promise.resolve(unpacked(name)) : realFetch(what, options);
 };
+let failed = false;
 const fail = error => {
+	if (failed) return;
+	failed = true;
 	console.error(error);
 	start.hidden = false;
 	bar.hidden = true;
