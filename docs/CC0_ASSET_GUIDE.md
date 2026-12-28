@@ -1,4 +1,4 @@
-# Bad Juju: CC0 asset guide
+# Bad Juju: free asset guide
 
 A shopping list of free assets for the game. Compiled 28 December 2026.
 
@@ -7,12 +7,12 @@ A shopping list of free assets for the game. Compiled 28 December 2026.
 ## Rules
 
 1. **Art direction is realistic.** Use the sections marked Realistic first. The low-poly section at the end is a fallback only.
-2. **Only use assets marked CC0 / Public Domain** on their own page. CC0 allows commercial use, editing and selling the game with no credit.
-3. "Free", "royalty free" and "CC BY" are not CC0. CC BY allows commercial use but requires credit.
+2. **Only two licences are allowed.** CC0 / Public Domain needs no credit. CC BY (Sketchfab calls it "CC Attribution") needs a credit, which goes in `credits.json`.
+3. **Skip everything else,** even if it is free: NonCommercial (NC), ShareAlike (SA), NoDerivatives (ND), Editorial, Sketchfab "Free Standard", custom licences, and any page where the licence is unclear. "Free" or "royalty free" alone is not enough.
 4. Save a screenshot or PDF of the licence with each download. Mint.gg says its GLB files carry no licence information inside them.
-5. Add an entry to `credits.json` for every asset added (asset, author, license, link).
+5. Add an entry to `credits.json` for every asset added (asset, author, license, link). For CC BY, also say if we changed it, for example "CC BY 4.0, modified".
 6. CC0 does not cover trademarks. Remove real car badges, brand names and logos.
-7. Some sources are AI-generated or AI-assisted (noted below). Some stores require this to be disclosed.
+7. Some sources are AI-generated or AI-assisted (noted below). Some stores require this to be disclosed, so pick a handmade or scanned model when there is one.
 
 ## Download these first
 
@@ -21,8 +21,9 @@ A shopping list of free assets for the game. Compiled 28 December 2026.
 | 1 | Wrecked and rusty vehicles (Mint) | Replace the toy-style cars | [Post-apocalyptic set](https://mint.gg/free-3d-post-apocalyptic-models) |
 | 2 | Military transport helicopter (Mint) | Replace the 732-triangle crashed helicopter | [Model page](https://mint.gg/free-3d-models/military-transport-helicopter) |
 | 3 | Abandoned buildings (Mint) | Village, town and roadside structures | [Abandoned set](https://mint.gg/free-3d-abandoned-models) |
-| 4 | 16 rigged zombies (Polyy.AI) | More zombie variety | [Pack page](https://polyyai.itch.io/3d-zombies-pack) |
-| 5 | Vests, backpacks, hats (Mint) | Replace the placeholder boxes players wear | [Apparel](https://mint.gg/free-3d-models/collection/blank-apparel-and-clothing) |
+| 4 | Modular Wood Structures (loafbrr) | Lootable forest cabins: 260 pieces, 10 ready-made houses, Godot format | [Pack page](https://loafbrr.itch.io/modular-wood-structures) |
+| 5 | 16 rigged zombies (Polyy.AI) | More zombie variety | [Pack page](https://polyyai.itch.io/3d-zombies-pack) |
+| 6 | Vests, backpacks, hats (Mint) | Replace the placeholder boxes players wear | [Apparel](https://mint.gg/free-3d-models/collection/blank-apparel-and-clothing) |
 
 **About Mint.gg:** its library is listed as CC0, with about 9,600 models. Most are around 19,000 triangles and 2-4 MB. Its fire station page says Mint generated that model, so treat the library as AI-generated unless a page says otherwise. Check the undersides, interiors and wheels before relying on a model. Models are static.
 
@@ -60,6 +61,104 @@ A shopping list of free assets for the game. Compiled 28 December 2026.
 
 **Not found as CC0:** a realistic helicopter that is already crashed, or a wrecked jeep. Plan: take an intact model, separate the rotor and tail in Blender, bend the body, and add rust and burn textures.
 
+## Forest structures
+
+Goal: most buildings should be lootable. There are two ways to get there.
+
+### Way 1: build them with our own system (best for most buildings)
+
+The game already makes lootable houses from floor plans. Each plan lists rooms, walls, doors, windows, furniture, loot spots and zombie hiding places. The `shack` and `cabin` plans in `scripts/env/env_plans.gd` are good ones to copy.
+
+A new plan gives us an enterable building with working loot, at the right scale, with no download. Good candidates: ranger station, hunting cabin, park store, campground washroom, sawmill office, bunkhouse.
+
+To make them look realistic, use CC0 wood textures from Poly Haven: [Raw Plank Wall](https://polyhaven.com/a/raw_plank_wall), [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks), [Brown Planks 04](https://polyhaven.com/a/brown_planks_04). Wall and floor materials are set in `scripts/buildings/building_materials.gd`.
+
+For a fire lookout, `scripts/map/tower_station.gd` already builds a tower with stairs and a deck.
+
+### Way 2: downloaded models
+
+A downloaded building is only scenery until someone adds collision, a doorway players fit through, and loot spots. Allow time for that on each one.
+
+**Enterable, or listed with an interior:**
+
+| Asset | Author | Licence | Triangles | Notes |
+|---|---|---|---|---|
+| [Modular Wood Structures](https://loafbrr.itch.io/modular-wood-structures) | loafbrr | CC0 | 48,864 for the whole pack | **Best find.** 260 pieces plus 10 ready-made houses. Comes in Godot and GLB formats. Western frontier style, 1K textures |
+| [Building Kit 3](https://loafbrr.itch.io/building-kit-3) | loafbrr | CC0 | not listed | 166 pieces with floors, ceilings and stairs |
+| [Old Wooden Shed](https://sketchfab.com/3d-models/old-wooden-shed-761c0879b18041e1a42bc10de88d2228) | donnichols | CC BY | not listed | Listed as enterable, separate door |
+| [Worn Shed](https://sketchfab.com/3d-models/worn-shed-pbr-game-ready-be6edd62e55a4f9a99da940fc164a5b9) | donnichols | CC BY | 2,100 | PBR, separate door. Interior not confirmed |
+| [Log Cabin + Ruined Version](https://sketchfab.com/3d-models/log-cabin-ruined-version-f00cf20dcb394724a4f42221ca09b1b6) | Edmund 3D | CC BY | 87,600 | Intact and ruined pair, with items inside the intact one |
+| [Log Cabin Interior](https://sketchfab.com/3d-models/log-cabin-interior-b53e349e8e0e4714b4a40c02e9a411c9) | ollimoisio | CC BY | not listed | Inside of a Finnish log cabin |
+| [Log Cabin](https://sketchfab.com/3d-models/log-cabin-07363bec96644674baa5877b63268e50) | Luis Gustavo | CC BY | not listed | Simple interior |
+| [Horror House modular kit](https://sketchfab.com/3d-models/modular-kit-horror-housev2-update-95ff4d6976954485bc1b2add71eecdeb) | Pieter Ferreira | CC BY | not listed | 62 pieces for houses and interiors |
+| [Abandoned Building modular kit](https://sketchfab.com/3d-models/abandoned-building-modular-environment-kit-376aead6cd3d41bda715cbab99c440fa) | olegolegperepelica | CC BY | 1,900 | Rooms and corridors |
+| [Furnished Abandoned House](https://sketchfab.com/3d-models/low-poly-furnished-abandoned-house-ab6c142e1c494c8e84dd82c852138501) | NeoKG | CC BY | 108,000 | Furnished rooms. Titled low-poly, so check the look |
+| [Post-Apocalyptic House](https://sketchfab.com/3d-models/abandoned-post-apocalyptic-house-865820a9abe1484a95e7cd4da9ffbd15) | C01L3D | CC BY | 524,000 | Fully enterable survivor hideout. Must be reduced a lot. Author notes texture problems |
+| [Caravan with interior](https://sketchfab.com/3d-models/realistic-caravan-caravelle-3d-model-90e7ba7a6b954fd5824c170bb0de8c98) | ARTEL_3D | CC BY | not listed | Clean, needs dirt and damage |
+| [School Bus](https://sketchfab.com/3d-models/school-bus-9fd02ae207d340d08f00d28cf233982c) | Jay0123 | CC BY | 28,633 | Full interior. Clean, needs rust |
+| [Shipping container with moving doors](https://sketchfab.com/3d-models/20ft-shipping-container-model-f95ba47208db4641aa3b9296ac957ef0) | CommieTommy | CC BY | not listed | Doors open. Good loot spot |
+| [Wooden Outhouse](https://sketchfab.com/3d-models/wooden-outhouse-c7574e33980f40a3b694cd91c696507f) | Dreamwood Studio | CC BY | 1,700 | Interior included |
+
+**Park and ranger:**
+
+| Asset | Author | Licence | Triangles | Notes |
+|---|---|---|---|---|
+| [Fire lookout tower](https://sketchfab.com/3d-models/fire-lookout-tower-f7b4e5e0c64a4ec5a5331609c943ef2f) | k1llreal | CC BY | 7,100 | Made for a game. Interior not confirmed |
+| [National Park Visitors Center](https://sketchfab.com/3d-models/national-park-visitors-center-3f75b73c2a1b46e1b28c8afafd04726b) | novusod | CC BY | not listed | Small rest-area building |
+| [Waterton Lakes visitor centre](https://sketchfab.com/3d-models/waterton-lakes-national-park-visitors-center-93b88033c96841439bd13be0931264f3) | pcdawson | CC BY | not listed | Laser scan of a real one after a wildfire |
+| [A Park Structure](https://sketchfab.com/3d-models/a-park-structure-c2ec82db2bf8450e93d9e59b691db417) | VertaScan | CC BY | not listed | Park pavilion scan |
+| [Gazebo for the park](https://sketchfab.com/3d-models/gazebo-for-the-park-76b07068ed1c47798f51b609d303ace7) | smolaaa | CC BY | 14,000 | Picnic shelter |
+| [Wooden Sign](https://sketchfab.com/3d-models/wooden-sign-256975ecc4a947a79ffe2a0e963e8bbd) | Carlos | CC BY | not listed | Realistic trail sign |
+| [Hunting blind](https://sketchfab.com/3d-models/hunting-blind-4770d11522614c398936df090d829a70) | Piotr Lezanski | CC BY | not listed | Photo scan, background needs trimming |
+
+**Cabins and barns, interior not confirmed:**
+
+| Asset | Author | Licence | Triangles | Notes |
+|---|---|---|---|---|
+| [Scandinavian Log Cabin](https://sketchfab.com/3d-models/scandinavian-log-cabin-e89718f746484189902162a91ae0b504) | rivetech | CC BY | not listed | PBR, made for games |
+| [Forest Cabin](https://sketchfab.com/3d-models/forest-cabin-game-ready-3d-environment-asset-6549da49369145cf852b2d4e7554b176) | Sampreeth Yadav | CC BY | not listed | PBR, made for games |
+| [Wooden Log Cabin](https://sketchfab.com/3d-models/wooden-log-cabin-21bf3df011b147598cdb43fea839cef7) | donnichols | CC BY | not listed | PBR, separate door |
+| [Old wooden barn](https://sketchfab.com/3d-models/old-wooden-barn-4887c7e3de244a9db3eb5b4974418b1b) | Elizabeth Watts | CC BY | 24,000 | Made for games |
+| [Village shed](https://sketchfab.com/3d-models/village-shed-cd809f1bab2b4fa29f2e5b5f96637df2) | Scans Planet | CC BY | not listed | Photo scan |
+| [Tree House](https://sketchfab.com/3d-models/tree-house-494788a17a7e4c6d9ea62b43e2730607) | Grigorii Ischenko | CC BY | 38,000 | High in the forest |
+
+**Work and military:**
+
+| Asset | Author | Licence | Triangles | Notes |
+|---|---|---|---|---|
+| [Old Sawmill](https://sketchfab.com/3d-models/old-sawmill-industrial-building-39e4cd568ce74dd3a58118d3a5b94471) | simple and extensive design | CC BY | 41,500 | PBR |
+| [Sawmill in Trenta](https://sketchfab.com/3d-models/sawmill-in-trenta-slovenia-6c28f95f49d1480f923acb60ea18fc30) | fotogram | CC BY | 199,000 | Scan of a real wooden sawmill in a national park |
+| [Mine entrance](https://sketchfab.com/3d-models/mine-entrance-4b5cb8b903754de4a3665b841090347b) | almarudjord | CC BY | 3,900 | Tagged low-poly |
+| [Mine Entrance](https://sketchfab.com/3d-models/mine-entrance-d9302e6171db4db1875047241ba95387) | Jen S Abbott | CC BY | 11,100 | Check the art style |
+| [Wooden Support Beam](https://sketchfab.com/3d-models/wooden-support-beam-93e44ade0d8548d3afcd5c2ce01203c8) | Cianon | CC BY | 172 | Repeat it to make a mine tunnel |
+| [Old Bunker](https://sketchfab.com/3d-models/old-bunker-6e1dfcb207b34c6b9ffaa3c9f07125eb) | PionX | CC BY | not listed | Scan of a bunker entry, already cleaned up |
+| [Bunker entrance](https://sketchfab.com/3d-models/bunker-entrance-99bd1d22370244b08488a607ffd8ddb6) | Scans Planet | CC BY | not listed | Photo scan |
+| [Bunker LO36, outside only](https://sketchfab.com/3d-models/bunker-lo36-exterior-32fd5fba0fd94884a14e5ac6db202768) | matousekfoto | CC BY | not listed | Scan of a concrete pillbox |
+| [Military Tent](https://sketchfab.com/3d-models/military-tent-d0d6d9a9f5ab4939932dd27bbaa5ca7d) | Khata | CC BY | 15,000 | PBR |
+| [Small Military Base](https://sketchfab.com/3d-models/small-military-base-2c5bea48650c4f1b989bf716512daaf2) | Jungle Jim | CC BY | 25,000 | Tents and towers |
+| [Guard Tower](https://sketchfab.com/3d-models/guard-tower-free-asset-963071f5fe404970a40b166bcee430b8) | Lex713 | CC BY | not listed | PBR, 2K textures |
+| [Security Booth](https://sketchfab.com/3d-models/security-booth-cabina-de-seguridad-b15e6647ee434bcea57b2d965d3a1b30) | claudio | CC BY | not listed | Has a barrier. Park gate or checkpoint |
+| [Repeater Radio Tower](https://sketchfab.com/3d-models/repeater-radio-tower-updated-f17b20e7e13546efac44aff1f097ef25) | Veterock | CC BY | 180,000 | Players can walk on it. Must be reduced |
+| [Brick Substation](https://sketchfab.com/3d-models/brick-substation-7f9407d4c2e64df489ef4d9f33190f2a) | CommonSpence | CC BY | not listed | Small power building, 4K textures |
+| [Plane crash](https://sketchfab.com/3d-models/plane-crash-by-a-brothel-in-nevada-9931703442a14a3db2cd53c368706c64) | Azad Balabanian | CC BY | not listed | Scan of a real wreck |
+| [Abandoned Old Bus](https://sketchfab.com/3d-models/abandoned-old-bus-7acca98c959a4740b5aa8a42647dfc58) | dylanheyes | CC BY | 110,600 | Rusty |
+
+**Ruins and creepy places:**
+
+| Asset | Author | Licence | Triangles | Notes |
+|---|---|---|---|---|
+| [Forest house ruin](https://sketchfab.com/3d-models/forest-house-ruin-d19549af2c6c45638cedaa70f805414b) | matousekfoto | CC BY | not listed | Photo scan with three 8K textures. Must be reduced |
+| [Collapsed Gothic Chapel Ruin](https://sketchfab.com/3d-models/collapsed-gothic-chapel-ruin-993a5bada2bd4f34846051f497eb38b3) | Pigcraft | CC BY | not listed | No roof, stone floor, ivy. Use the Sketchfab download, not the Fab one, which can have a different licence |
+| [Abandoned chapel](https://sketchfab.com/3d-models/hapel-abandoned-objects-ff6ff22d970d4ee1a70da47f5527a014) | SKMT | CC BY | 272,000 | Must be reduced |
+| [Ruined Church](https://sketchfab.com/3d-models/ruined-church-85968ae9da6941bea41614cedfcd3e11) | andreidrmb | CC BY | 330,000 | Drone scan. Must be reduced |
+| [Tombstone](https://sketchfab.com/3d-models/cc0-tombstone-3990a38c91c5435f84bd2f8c05dfb189) | plaggy | CC0 | not listed | 4K PBR, for graveyards |
+| [Old Forest Well](https://sketchfab.com/3d-models/old-forest-well-d1c0a5293ff94b5c8edd62cd4d1ef902) | Adam Glachan | CC BY | not listed | Made to suit a dense forest |
+| [Stone Well](https://sketchfab.com/3d-models/stone-well-d142bc12e1264a67976bae0dba9c81fc) | ridgie_std | CC BY | not listed | 4K textures, realistic style |
+
+**Checked and rejected (licence does not allow it, or is unclear):** Firewatch Tower by WhySoloco, Abandoned Chapel by GoldenCanaria, Ruined Medieval Church by Cryptic3D, Hunting tower by p.wb, Gatehouse by monkeypunk.studio, Forest Hut by ScanMe, Static Caravan by Lady Lion Studios (its textures have separate terms). Jurassic Park visitor centres are also out: the design belongs to a film studio.
+
+**Still not found:** a ready-made realistic ranger station with an interior, a root cellar. Build these with Way 1.
+
 ## Structures: Realistic
 
 | Structure | Triangles | Best area | Where |
@@ -91,7 +190,7 @@ A shopping list of free assets for the game. Compiled 28 December 2026.
 
 Mint buildings are single models, so assume there is no usable interior until checked.
 
-**Not found as realistic CC0:** fire lookout tower, ranger station, cave or mine entrance.
+**Not found as realistic CC0:** fire lookout tower, ranger station, cave or mine entrance. See [Forest structures](#forest-structures) for versions that need credit.
 
 ## Clothing and character customization
 
@@ -135,7 +234,7 @@ Mint buildings are single models, so assume there is no usable interior until ch
 | Gloves | [MakeHuman gloves01](https://static.makehumancommunity.org/assets/assetpacks/gloves01.html) |
 | Casual suits and shoes | [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
 
-**Avoid** MakeHuman suits03. It has the jacket and hoodie, but it is CC BY.
+MakeHuman suits03 has a jacket and hoodie. It is CC BY, so it is allowed with a credit.
 
 **Longer-term option:** build new survivors in MakeHuman/MPFB (a free Blender add-on). Its clothes are made to fit its own bodies, and its [licence page](https://static.makehumancommunity.org/about/license.html) covers use of exports. This would give real outfit swapping, but it replaces the current survivor models.
 
@@ -197,9 +296,9 @@ Mint buildings are single models, so assume there is no usable interior until ch
 | Zombies Sound Pack | 24 WAV sounds | [OpenGameArt](https://opengameart.org/content/zombies-sound-pack) |
 | Ambient Effects | About 2 GB | [itch.io](https://kmontesdev.itch.io/fantasy-ambient-sound-effects-pack-cc0) |
 
-## Backup: realistic scans that require credit (CC BY, not CC0)
+## Wrecked vehicles that need credit (CC BY)
 
-Real photo scans of real wrecks. Listed as CC Attribution: commercial use is allowed, but the author must be credited in the game. **Get the owner's approval before using these.** Raw scans need heavy reduction.
+Photo scans and models listed as CC Attribution. Allowed, as long as the author is in `credits.json`. Raw scans need heavy reduction.
 
 - [Old Green Jeep, wrecked and rusty](https://sketchfab.com/3d-models/old-green-jeep-wrecked-and-rusty-f2be92a29de04fdfa7b8205c06692e42) (59,900 triangles)
 - [Helicopter Wreck](https://sketchfab.com/3d-models/helicopter-wreck-293277dd22814a5e95837d1299341e5e)
@@ -207,7 +306,6 @@ Real photo scans of real wrecks. Listed as CC Attribution: commercial use is all
 - [Burnt Car](https://sketchfab.com/3d-models/burnt-car-a588154a74a64bdd92024cbeee0aef43)
 - [Wrecked Minivan](https://sketchfab.com/3d-models/wrecked-minivan-free-scan-5e9d8cf1b6de424a894f9e8a5637d3ee)
 - [Abandoned Car, raw scan](https://sketchfab.com/3d-models/abandoned-car-free-raw-scan-ec6f31deffd3416a82783195222816ff)
-- [Fire lookout tower](https://sketchfab.com/3d-models/fire-lookout-tower-f7b4e5e0c64a4ec5a5331609c943ef2f)
 
 ## Fallback: low-poly and stylized (does not match the art direction)
 
@@ -222,7 +320,7 @@ Use only for far-away objects or blocking out a level.
 
 ## Steps for adding an asset
 
-1. Open the page, confirm it says CC0, and save proof.
+1. Open the page, confirm it says CC0 or CC BY, and save proof.
 2. Download GLB where offered.
 3. Check it in Blender: real-world scale in metres, origin at the base, no logos, sensible triangle count. The game also runs in a web browser, so keep textures at 1K-2K.
 4. Put it under `assets/`. Vehicles and buildings go in `assets/env/pbr/<name>/` as `model.glb` with `diff.jpg`, `nor.jpg` and `arm.jpg` beside it. The loader in `scripts/env/env_pbr.gd` ignores textures inside the GLB, so extract them first, and it applies one material to the whole model. Guns go in `assets/items/guns/`, and characters in `assets/chars/`.
