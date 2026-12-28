@@ -227,5 +227,5 @@ Use only for far-away objects or blocking out a level.
 3. Check it in Blender: real-world scale in metres, origin at the base, no logos, sensible triangle count. The game also runs in a web browser, so keep textures at 1K-2K.
 4. Put it under `assets/`. Vehicles and buildings go in `assets/env/pbr/<name>/` as `model.glb` with `diff.jpg`, `nor.jpg` and `arm.jpg` beside it. The loader in `scripts/env/env_pbr.gd` ignores textures inside the GLB, so extract them first, and it applies one material to the whole model. Guns go in `assets/items/guns/`, and characters in `assets/chars/`.
 5. Open the project in Godot 4.7 and let it import. Commit the `.import` files too.
-6. Add the entry to `credits.json`.
+6. Add the entry to `credits.json`. It shows up on the Credits page in the game's settings automatically. If the asset was made with AI, say so in the `asset` text, for example "Abandoned House (AI-generated)", so we know what to declare on store forms such as Steam's.
 7. Open a pull request.
