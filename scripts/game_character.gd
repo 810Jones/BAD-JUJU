@@ -485,7 +485,9 @@ func apply_look(look: Variant) -> void :
 			modular = true
 			break
 	if not modular:
+		body.reset_hit_flash()
 		_tint_survivor(l)
+		WardrobeItems.dress(body, l)
 		return
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		mi.visible = String(mi.name) in worn

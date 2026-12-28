@@ -41,6 +41,8 @@ static func normalize(look: Variant) -> Dictionary:
 
 		if look.get("shirt_tint") is Color:
 			out.shirt_tint = look.shirt_tint
+	out.wear = WardrobeItems.normalize_wear(look if look is Dictionary else {}, out.body)
+	out.dye = WardrobeItems.normalize_dye(look if look is Dictionary else {})
 	return out
 
 
