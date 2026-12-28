@@ -109,12 +109,12 @@ func _show_bag() -> void :
 		if k.begins_with("off:"):
 			var worn_id: String = game.run.worn[k.substr(4)]
 			rows.append({"text": LootTable.ITEMS[worn_id].name + " (worn)", "color": Color("9fd8ff"), 
-				"sub": "Tap to take off · warmth %d" % LootTable.ITEMS[worn_id].warmth})
+				"sub": "Tap to take off" + _warm(worn_id)})
 			continue
 		if k.begins_with("wear:"):
 			var wear_id: String = k.substr(5)
 			rows.append({"text": "Wear " + LootTable.ITEMS[wear_id].name.to_lower(), "color": Color("9fd8ff"), 
-				"sub": "Warmth +%d" % LootTable.ITEMS[wear_id].warmth})
+				"sub": "Tap to put on" + _warm(wear_id)})
 			continue
 		var text: String
 		var item_name: String = LootTable.ITEMS[k].name
@@ -141,6 +141,11 @@ func _show_bag() -> void :
 	game.ui.show_loot("Bag", rows, "Carrying %d/%d · warmth %d/%d" % [w, Carry.LIMIT, Clothing.warmth(game.run), Clothing.max_warmth()], 
 		w > Carry.LIMIT, true)
 
+
+
+func _warm(id: String) -> String:
+	var warmth: int = LootTable.ITEMS[id].warmth
+	return " · warmth %d" % warmth if warmth > 0 else ""
 
 
 func _bag_keys(run: Dictionary) -> Array:

@@ -48,6 +48,12 @@ static func refresh(player: Node) -> void :
 	sk.set_meta(KEY_META, key)
 	_clear(sk)
 
+	# Pieces with a fitted model are already on the survivor.
+	worn = worn.duplicate()
+	for slot in worn.keys():
+		var piece: Dictionary = Clothing.PIECES.get(worn[slot], {})
+		if piece.has("item") or piece.has("base"):
+			worn.erase(slot)
 	var holder: = sk
 	if worn.has("head"):
 		_attach(sk, holder, "head", _hat(str(worn.head)))

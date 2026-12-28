@@ -122,7 +122,7 @@ var park_view:SubViewport
 var map_span := 400.0
 var below := false
 var map_center := MAP_CENTER
-const MAP_CENTER := PineForestBase.MAP_OFFSET + Vector3(270,14,212)
+const MAP_CENTER := PineForestBase.MAP_OFFSET + Vector3(200,14,212)
 
 func bind_forest(park:Node3D) -> void:
 	if park_view: return
@@ -147,7 +147,7 @@ func bind_forest(park:Node3D) -> void:
 	sun.light_energy = 1.4
 	sun.visible = false
 	park_view.add_child(sun)
-	for source in park.get_children() + [park.get_node("../Harim/Terrain002"),park.get_node("../BurnedHeights")]:
+	for source in park.get_children() + [park.get_node("../Harim/Terrain002"),park.get_node("../BurnedHeights"),park.get_node("../WestValley/WestGround")]:
 		if not source is MeshInstance3D or source is MultiMeshInstance3D: continue
 		var surface:=MeshInstance3D.new()
 		surface.mesh=source.mesh

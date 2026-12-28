@@ -261,6 +261,13 @@ func set_tint(c: Color) -> void :
 				mi.set_surface_override_material(i, d)
 
 
+## Forget the remembered hit-flash surfaces. Call after changing what the character wears.
+func reset_hit_flash() -> void :
+	set_emission(Color.BLACK)
+	_hit_materials.clear()
+	_hit_colors.clear()
+
+
 func set_emission(c: Color) -> void :
 
 
@@ -276,3 +283,8 @@ func set_emission(c: Color) -> void :
 					_hit_colors.append(local.albedo_color)
 	for i in _hit_materials.size():
 		_hit_materials[i].albedo_color = _hit_colors[i] if c == Color.BLACK else _hit_colors[i].lerp(Color("ed624c"), 0.65)
+	for mi in model.find_children("Wear_*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var worn: Material = mi.get_active_material(i)
+			if worn is ShaderMaterial:
+				worn.set_shader_parameter("hit", 0.0 if c == Color.BLACK else 1.0)

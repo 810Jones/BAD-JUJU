@@ -41,6 +41,20 @@ static func normalize(look: Variant) -> Dictionary:
 
 		if look.get("shirt_tint") is Color:
 			out.shirt_tint = look.shirt_tint
+	out.wear = WardrobeItems.normalize_wear(look if look is Dictionary else {}, out.body)
+	out.dye = WardrobeItems.normalize_dye(look if look is Dictionary else {})
+	return out
+
+
+## The survivor in the clothes they start with. Body, skin, hair and beard are theirs; clothes belong to the run.
+static func undressed(look: Variant) -> Dictionary:
+	var out := normalize(look)
+	out.erase("shirt_tint")
+	out.shirt_color = 0
+	out.pants_color = 0
+	for slot in WardrobeItems.CLOTHING:
+		out.wear[slot] = ""
+		out.dye[slot] = 0
 	return out
 
 

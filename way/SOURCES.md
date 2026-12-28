@@ -46,3 +46,62 @@ Reactor hall changes for traversal include moving the supplied front wall outwar
 ## Fire and ash
 
 [Particle Pack](https://kenney.nl/assets/particle-pack), Kenney, CC0 1.0, downloaded from the [publisher’s OpenGameArt listing](https://opengameart.org/content/particle-pack-80-sprites). The fire, flame, smoke and dirt textures are unchanged. Sprite placement, tints, animation and drift are applied in Godot. Original license accompanies the textures.
+
+## Survivor clothing, hair and accessories
+
+Finished CC0 assets from the [MakeHuman community asset packs](https://static.makehumancommunity.org/assets/assetpacks.html). Both the pack listing and the notice inside each item's own file say CC0; items where the two disagree were left out. Nothing was modelled for the game. Each item was carried from the MakeHuman body onto the man's and woman's existing skeletons, moved clear of the body and the other layers, and given smaller WebP textures. The camisole, bob, army helmet and motorcycle helmet have fewer triangles than the originals. The bare skin that shows under short clothes is the CC0 MakeHuman body from makehuman_system_assets, coloured from each survivor's own skin texture. The scripts are in `tools/wardrobe`.
+
+| In game | Source item | Author | Pack |
+| --- | --- | --- | --- |
+| T-shirt | elvs_crude_t-shirt_male | Makehuman edited by Elvaerwyn | [shirts01](https://static.makehumancommunity.org/assets/assetpacks/shirts01.html) |
+| Pocket T-shirt | male_casualsuit06 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Knit sweater | toigo_fisherman_sweater | MRT (toigo) | [shirts01](https://static.makehumancommunity.org/assets/assetpacks/shirts01.html) |
+| Striped shirt | male_casualsuit03 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Field jacket | male_casualsuit05 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Suit jacket | male_elegantsuit01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Chainmail tunic | rehmanpolanski_viking_tunic | Rehman Polanski | [suits02](https://static.makehumancommunity.org/assets/assetpacks/suits02.html) |
+| Tank top | toigo_keyhole_tank_top | MRT (toigo) | [shirts01](https://static.makehumancommunity.org/assets/assetpacks/shirts01.html) |
+| Camisole | toigo_camisole_top | MRT (toigo) | [shirts01](https://static.makehumancommunity.org/assets/assetpacks/shirts01.html) |
+| Overalls | male_worksuit01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Jeans | male_casualsuit02 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Cargo pants | cortu_cargo_pants | Cortu Johnstone | [pants01](https://static.makehumancommunity.org/assets/assetpacks/pants01.html) |
+| Wool pants | toigo_wool_pants | MRT (toigo) | [pants01](https://static.makehumancommunity.org/assets/assetpacks/pants01.html) |
+| Canvas pants | rehmanpolanski_viking_pants | Rehman Polanski | [suits02](https://static.makehumancommunity.org/assets/assetpacks/suits02.html) |
+| Leggings | female_sportsuit01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Denim shorts | cortu_jeans_shorts | Cortu Johnstone | [pants01](https://static.makehumancommunity.org/assets/assetpacks/pants01.html) |
+| Brown shoes | shoes01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Camo sneakers | shoes02 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Black shoes | shoes04 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Trainers | shoes05 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Blue sneakers | shoes06 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Ankle boots | toigo_ankle_boots_male | MRT (toigo) | [shoes01](https://static.makehumancommunity.org/assets/assetpacks/shoes01.html) |
+| Short | short02 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Crop | short01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Swept | short03 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Slick | short04 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Bob | bob01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Long | long01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Ponytail | ponytail01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Braid | braid01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Afro | afro01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Full beard | rehmanpolanski_beard_viking | Rehman Polanski | [bodyparts05](https://static.makehumancommunity.org/assets/assetpacks/bodyparts05.html) |
+| Moustache | rehmanpolanski_moustache_viking | Rehman Polanski | [bodyparts05](https://static.makehumancommunity.org/assets/assetpacks/bodyparts05.html) |
+| Fedora | fedora01 | MakeHuman team | [makehuman_system_assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Army helmet | mrgreaterthan_m1_helmet | MrGreaterThan | [hats02](https://static.makehumancommunity.org/assets/assetpacks/hats02.html) |
+| Motorcycle helmet | culturalibre_motorcycle_helmet | culturalibre | [hats02](https://static.makehumancommunity.org/assets/assetpacks/hats02.html) |
+| Bucket hat | aethelraed_unraed_cloche_hat | AEthelraed_Unraed | [hats01](https://static.makehumancommunity.org/assets/assetpacks/hats01.html) |
+| Santa hat | joepal_xmas_cap | Joel Palmius | [hats01](https://static.makehumancommunity.org/assets/assetpacks/hats01.html) |
+| Black frames | spamrakuen_tbm_glasses_frames_01 | spamrakuen | [glasses01](https://static.makehumancommunity.org/assets/assetpacks/glasses01.html) |
+| Round shades | toigo_round_glasses_leopard | MRT (toigo) | [glasses01](https://static.makehumancommunity.org/assets/assetpacks/glasses01.html) |
+| Gloves | toigo_gloves_short | MRT (toigo) | [gloves01](https://static.makehumancommunity.org/assets/assetpacks/gloves01.html) |
+| Long gloves | toigo_gloves_medium | MRT (toigo) | [gloves01](https://static.makehumancommunity.org/assets/assetpacks/gloves01.html) |
+| Medical mask | joepal_medical_mouth_protection | Joel Palmius | [masks01](https://static.makehumancommunity.org/assets/assetpacks/masks01.html) |
+
+## Clothing stores (the west valley)
+
+| In the game | Source | Author | License |
+| --- | --- | --- | --- |
+| `clan/thatched_shack.glb`, the tree people's store | [Old Medieval House](https://opengameart.org/content/old-medieval-house) | Spiral | CC0 |
+| `clan/clan_tree.glb`, the Mother Tree and the trees around the clan | [Amazon Inspired Tree](https://opengameart.org/content/amazon-inspired-tree), the "BigTree" file | FabinhoSC | CC0 |
+
+Both are the finished models, exported to GLB with textures at 1024 pixels. The Gate House is the game's own cottage. The ground is the existing mountain mesh. `way/west_valley.gd` levels two spots on it and paints the trail.

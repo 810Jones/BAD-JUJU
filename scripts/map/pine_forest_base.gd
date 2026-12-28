@@ -18,7 +18,7 @@ static func on_heights(at:Vector3) -> bool:
 static func contains(p:Vector3) -> bool:
 	var local := p - MAP_OFFSET
 	if Rect2(366,98,22,106).has_point(Vector2(local.x,local.z)): return true
-	return BOUNDS.has_point(Vector2(local.x,local.z))
+	return BOUNDS.has_point(Vector2(local.x,local.z)) or WestValley.contains(p)
 
 static func route(nav:RID, start:Vector3, goal:Vector3) -> PackedVector3Array:
 	# The mountain and park together exceed the default polygon search limit.
@@ -41,6 +41,7 @@ static func area_name(at:Vector3) -> String:
 	var p := at-ORIGIN
 	if on_heights(at):
 		return "Foggy Pass" if at.z-MAP_OFFSET.z<104 else "Burned Heights"
+	if at.x-MAP_OFFSET.x<BOUNDS.position.x and WestValley.contains(at): return WestValley.area_name(at)
 	if p.z < -100: return "Harim" if p.y > 40 else "Mountain foothills"
 	if p.x < -38 and p.z < -59 and p.y < -5: return "Swamp fringe"
 	if thicket(p)>0.35: return "Overgrown banks"
@@ -57,7 +58,7 @@ func _ready() -> void:
 	soil.shader = preload("res://scripts/map/pine_ground.gdshader")
 	for key in ["forest_ground_04","rocky_trail","mossy_rock","forest_leaves_04"]:
 		soil.set_shader_parameter(key,load(EnvPolyhaven.TEX+"terrain_"+key+"_diff.jpg"))
-	_surface("Terrain",_levelled_terrain(),soil,true)
+	_surface("Terrain",WestValley.paint_lane(_levelled_terrain()),soil,true)
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://scripts/map/pine_river.gdshader")
 	_surface("River",load(DIR+"river_water.obj"),water,false)
@@ -87,7 +88,7 @@ func _ready() -> void:
 		var size := float(row[4])
 		if Vector2(pos.x-CLEARING.x,pos.z-CLEARING.z).length()<6.5: continue
 		if absf(pos.z+32)<2.7 and pos.x>16 and pos.x<41: continue
-		if Sites.cleared(pos+ORIGIN): continue
+		if Sites.cleared(pos+ORIGIN) or WestValley.on_lane(pos+ORIGIN): continue
 		var dry := Vector2(pos.x-67,pos.z+62).length()
 		if dry<35 and key!="rock":
 			if key!="dead" or dry<9: continue
@@ -205,6 +206,9 @@ func _understory(groups:Dictionary,trunks:StaticBody3D) -> void:
 			var k:String = ["shrub","nettle","weed"][rng.randi_range(0,2)]
 			var size:Vector2 = Plants.PLANTS[k].scale
 			plants[k].append(Transform3D(spin.scaled(Vector3.ONE*rng.randf_range(size.x,size.y)*(1.0+jungle*0.45)),p))
+	# Cleared afterwards, so the random plants everywhere else stay where they were tested.
+	for kinds in [groups,plants]:
+		for k in kinds: kinds[k]=kinds[k].filter(func(t): return not WestValley.on_lane(t.origin+ORIGIN))
 	for k in plants:
 		for part in Plants._meshes(Plants.PLANTS[k].path):
 			var xs := []

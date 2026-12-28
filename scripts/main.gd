@@ -1290,7 +1290,7 @@ func _parse_args() -> void :
 
 func _on_resize() -> void :
 	if player:
-		_frame_camera(mode if mode in ["menu", "create"] else "play")
+		_frame_camera(mode if mode in ["menu", "create", "outfit"] else "play")
 
 
 
@@ -1428,15 +1428,16 @@ func _frame_camera(which: String) -> void :
 		drift += Vector3(-0.05, 0.03, 0.04) * menu_cam_kick * menu_cam_kick
 		cam_pos = Vector3(mid.x - MENU_CAM_BACK, eye.y, mid.z) + drift
 		cam_target = Vector3(mid.x + 1, eye.y, mid.z) + drift
-	elif which == "create":
+	elif which in ["create", "outfit"]:
 
 
+		var editor: Control = ui.create_panel if which == "create" else ui.clothing_store
 		var cvs: = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720)
 		var pose: Array = CreateFraming.create_camera(p, CreateFraming.is_portrait(cvs))
 		cam_pos = pose[0]
 		cam_target = pose[1]
-		if ui.create_panel.close_up:
-			var focus := p + Vector3.UP * (1.54 if ui.create_panel.draft.body == 1 else 1.65)
+		if editor.close_up:
+			var focus := p + Vector3.UP * (1.54 if editor.draft.body == 1 else 1.65)
 			var portrait := CreateFraming.is_portrait(cvs)
 			var offset := Vector3(0, -0.45, 0) if portrait else Vector3(0.37, -0.07, -0.14)
 			cam_pos = focus + Vector3(0.36, 0.02, 0.94) * (1.6 if portrait else 1.0) + offset
@@ -1591,7 +1592,7 @@ func _enter_create_in_run() -> void :
 func _finish_create_in_run() -> void :
 	create_in_run = false
 	run["look_chosen"] = true
-	player.apply_look(profile.look)
+	player.apply_look(Clothing.dressed(profile.look, run))
 	if _create_return.size() == 2:
 		player.position = _create_return[0]
 		player.rotation = _create_return[1]
@@ -1639,6 +1640,7 @@ func _show_region(below:bool) -> void:
 	world.get_node("Farangi").visible = below
 	world.get_node("WayThrough").visible = not below
 	ui.minimap.select_region(below)
+	if profile: _update_markers()
 
 func _woods_spawn() -> Vector3:
 	if Ravine.active(run): return Ravine.WRECK
@@ -2551,8 +2553,9 @@ func _unhandled_input(event: InputEvent) -> void :
 		if is_chat_open():
 			return
 		_fire_nearest()
-	elif mode == "create" and _is_preview_drag(event):
-		if not ui.create_panel.get_global_rect().has_point(event.position):
+	elif mode in ["create", "outfit"] and _is_preview_drag(event):
+		var panel: Control = ui.create_panel if mode == "create" else ui.clothing_store
+		if not panel.get_global_rect().has_point(event.position):
 			var sens: = float(_look_settings().get("look_sensitivity", 1.0))
 			player.rotation.y += event.relative.x * Platform.LOOK_PIXEL_SCALE * sens
 			create_drag_pause = CREATE_DRAG_PAUSE
@@ -3007,6 +3010,9 @@ func _update_player(delta: float) -> void :
 		player.position = previous
 		player.velocity = Vector3.ZERO
 		moving = false
+	elif not PineForestBase.contains(player.position) and WestValley.contains(previous):
+		player.position = world.on_terrain(WestValley.hold(previous, player.position))
+		moving = player.position.distance_squared_to(previous)>0.000001
 	elif not PineForestBase.contains(player.position):
 		var local := player.position - PineForestBase.MAP_OFFSET
 		if previous.x>PineForestBase.MAP_OFFSET.x+366: local=previous-PineForestBase.MAP_OFFSET
@@ -3317,6 +3323,8 @@ func _process(delta: float) -> void :
 		_update_ambience(delta)
 	var hint: = _interact_text()
 	shop_ui.set_prompt(hint != "" and not ui.touch_controls and not mission_ui.is_open() and ui.current=="play", hint)
+	if world and world.west and player:
+		world.west.tick(delta, player.position)
 	if mode == "play" and not run.is_empty():
 		AnimHooks.tick_world(self, delta)
 	if mode == "play" and not run.is_empty() and not coop_client:
@@ -4012,6 +4020,8 @@ func _on_back() -> void :
 			_enter_menu()
 		"shop":
 			_leave_shop()
+		"outfit":
+			ui.clothing_store.cancel()
 
 
 func _on_settings_pressed() -> void :
@@ -4150,7 +4160,7 @@ func _load_run() -> bool:
 		run.loot_searched = {}
 	for k in run.lvl:
 		run.lvl[k] = int(run.lvl[k])
-	player.apply_look(profile.look)
+	player.apply_look(Clothing.dressed(profile.look, run))
 	player.position = Vector3(d.player[0], 0, d.player[1])
 	if not run.get("pine_map",false) or not _in_forest(player.position):
 		player.position = _woods_spawn()
@@ -4436,6 +4446,41 @@ func _on_owner_job(accepted: bool) -> void :
 	_save_run()
 	_owner_say("job_taken")
 	print("owner: job accepted pays %d" % run.mission.payout)
+
+
+# Try clothes on in front of the shopkeeper. Nothing is spent until the player buys.
+func _enter_clothing_store(id: String) -> void :
+	if mode != "play":
+		return
+	for z in zombies:
+		if not z.dead and z.position.distance_to(player.position) < 12.0:
+			ui.toast("Clear the zombies first")
+			return
+	mode = "outfit"
+	cycle.running = false
+	move_target = null
+	player.velocity = Vector3.ZERO
+	# Stand beside the shopkeeper, clear of the building, so the camera has a view.
+	player.position = world.on_terrain(WestValley.spot(WestValley.STORES[id].stand))
+	ui.clothing_store.open(id, profile, run)
+	ui.show_screen("outfit")
+	_frame_camera("outfit")
+	camera.position = cam_pos
+	cam_look = cam_target
+
+
+func _leave_clothing_store() -> void :
+	if mode != "outfit":
+		return
+	player.apply_look(Clothing.dressed(profile.look, run))
+	mode = "play"
+	cycle.running = true
+	ui.show_screen("play")
+	_frame_camera("play")
+	camera.position = cam_pos
+	cam_look = cam_target
+	_update_hud()
+	_save_run()
 
 
 func _leave_shop() -> void :
@@ -4865,6 +4910,9 @@ func _interact_text() -> String:
 		return bed_text
 	if not as_guest and _late_pass_text() != "":
 		return _late_pass_text()
+	var store: = WestValley.store_near(player.position)
+	if store != "" and world.west and not as_guest:
+		return WestValley.STORES[store].prompt
 	if _near_shop():
 		return "Enter store"
 	if warehouse == null and player.position.distance_to(world.get_warehouse_point()) < WAREHOUSE_DOOR_RANGE:
@@ -4913,6 +4961,10 @@ func _interact() -> void :
 	if env_world and env_world.interact(env_world.interact_text()):
 		return
 	if _try_job_interact():
+		return
+	var store: = WestValley.store_near(player.position)
+	if store != "" and _interact_text() == WestValley.STORES[store].prompt:
+		_enter_clothing_store(store)
 		return
 	if _interact_text().begins_with("Repair barricade"):
 		loot._repair_barricade()
@@ -5016,6 +5068,9 @@ func _update_markers() -> void :
 		ms.append({"pos": Vector3(-322, 0, 22), "color": Color("ffd27a")})
 	if not run.is_empty() and bool(run.get("forest_story", {}).get("food_truck_known", false)):
 		ms.append({"pos": ForestStory.FOOD_TRUCK, "color": Color("f7c46b")})
+	if not run.is_empty() and world.west and not Ravine.active(run):
+		for id in WestValley.STORES:
+			ms.append({"pos": WestValley.spot(WestValley.STORES[id].at), "color": Color("8fd694")})
 	var story = get_node_or_null("ForestStory")
 	if story and story.route_goal != Vector3.INF and run.get("forest_story", {}).get("step", "") == "campaign":
 		ms.append({"pos": story.route_goal, "color": Color("ffb347")})
