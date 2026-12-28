@@ -48,10 +48,12 @@ The story ends at the school's flood valve while the swamp is on hold. `DEMO_END
 
 ## Landscape comparisons
 
-Run the following on Linux with a display. The script prints its isolated output directory and captures twelve views with consistent lighting and fog. These views are for terrain inspection. They do not exercise campaign weather or mission triggers.
+Run the following on Linux with a display. The script prints its isolated output directory and captures nineteen views with consistent lighting and fog. These views are for terrain inspection. They do not exercise campaign weather or mission triggers.
 
 ```sh
 XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --rendering-method gl_compatibility --resolution 960x540 --path . --script res://tests/landscape_views.gd
 ```
 
 Use the heights walking test to check the lift route immediately when the map signals readiness. The western region can finish registering before the larger mountain region. Run the clothing stores test to cover the walk from the park to the clan, Gate House and back.
+
+Run `tests/park_habitats.gd` in isolated storage with the same command as the heights test. It checks for textured plant and stone batches, samples continuous water across Mirror Lake at 25 cm intervals and walks the player capsule across the meadow and two dry creek sections. It also walks from the west bank onto the jetty and back. The lake width check measures the longest continuous span deeper than 4 cm along a single transect. It does not imply that the entire surface is deep water.

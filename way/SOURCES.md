@@ -6,7 +6,7 @@
 - [Pine Forest](https://polyhaven.com/), Poly Haven, CC0. The existing project import supplies park terrain, river, stone and plants. The close pine, fir and shrub are simplified copies of the original models. See the Poly Haven manifest under assets/env/polyhaven.
 - [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01), Poly Haven, CC0. Used for supplies and dropped gear.
 
-- [Tropical Environment Pack v2.0](https://opengameart.org/content/3td-tropical-environment-pack-v20), Ron Kapaun / 3TD, CC0. Converted the original Collada assets to glTF, relinked original textures and selected one detail level per asset. Cecropia, bamboo, banana, elephant ear and fern are in the forest. Hut, jetty and overhang are staged for placement.
+- [Tropical Environment Pack v2.0](https://opengameart.org/content/3td-tropical-environment-pack-v20), Ron Kapaun / 3TD, CC0. Converted the original Collada assets to glTF, relinked original textures and selected one detail level per asset. Cecropia, bamboo, banana, elephant ear and fern are in the forest. The covered jetty is on the west shore of Mirror Lake. Hut and overhang are staged for placement.
 
 ## PDF candidates
 
@@ -113,3 +113,9 @@ The project’s Poly Haven Pine Forest import supplies the fallen trunk and rock
 ## Harim and western valley
 
 Harim keeps ambientCG Terrain 002 and the project's Poly Haven Pine Forest surfaces. The mountain uses the supplied rocky trail, mossy rock and forest ground textures with the original pine, fir, rock, fern and grass models. The lower faces of Loafbrr's platform are fitted to the slopes. The valley reuses Pine Forest roots, shrubs and the existing CC0 fern_02 and nettle_plant imports. No new artwork is required.
+
+## Livadi, dry creek and Mirror Lake
+
+[Poly Haven Grass Ground](https://polyhaven.com/a/grass_ground) and [Cracked Dry Riverbed](https://polyhaven.com/a/mud_cracked_dry_riverbed_002) supply the 1K diffuse and OpenGL normal maps in `way/soil`. The downloads match the checksums in Poly Haven's asset API. [CC0 license](https://polyhaven.com/license).
+
+The existing [3TD Starter Pack 1](https://opengameart.org/content/3td-starter-pack-1) by Ron Kapaun supplies the prairie flowers, field grass and stones, as credited in the project. Poly Haven's imported trunk, tree stump, roots, forest grass and ferns supply the rest. Mirror Lake uses the project's Pine Forest river mesh and terrain, widened together at the bend. Its reflections sample the same imported sky panorama as Harim.

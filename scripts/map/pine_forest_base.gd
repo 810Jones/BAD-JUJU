@@ -6,6 +6,7 @@ const CLEARING := Vector3(50,1.13,25)
 const RIVER := 1 << 27
 const GROUND := 1 << 26
 const PLATEAU := 1 << 25
+const Habitats := preload("res://way/park_habitats.gd")
 const Sites := preload("res://way/park_sites.gd")
 const Plants := preload("res://scripts/menu/menu_shrubs.gd")
 
@@ -45,7 +46,10 @@ static func area_name(at:Vector3) -> String:
 	if at.x-MAP_OFFSET.x<BOUNDS.position.x and WestValley.contains(at): return WestValley.area_name(at)
 	if p.z < -100: return "Harim" if p.y > 40 else "Mountain foothills"
 	if p.x < -38 and p.z < -59 and p.y < -5: return "Swamp fringe"
+	if Habitats.meadow_radius(Vector2(p.x,p.z))<18: return "Flower meadow"
+	if Vector2(p.x,p.z).distance_to(Habitats.LAKE)<24: return "Mirror Lake"
 	if thicket(p)>0.35: return "Overgrown banks"
+	if Habitats.bed(p)>.55: return "Dry creek"
 	if Vector2(p.x-67,p.z+62).length()<35: return "Barren ridge"
 	if Vector2(p.x-3,p.z+2).length()<38: return "Dense pines"
 	return "Pine Forest"
@@ -59,10 +63,16 @@ func _ready() -> void:
 	soil.shader = preload("res://scripts/map/pine_ground.gdshader")
 	for key in ["forest_ground_04","rocky_trail","mossy_rock","forest_leaves_04"]:
 		soil.set_shader_parameter(key,load(EnvPolyhaven.TEX+"terrain_"+key+"_diff.jpg"))
-	_surface("Terrain",WestValley.paint_lane(_levelled_terrain()),soil,true)
+	for key in ["grass_ground","mud_cracked_dry_riverbed_002"]:
+		for channel in ["diff","nor_gl"]:
+			var id:String=key+"_"+channel
+			soil.set_shader_parameter(id,load("res://way/soil/"+id+".jpg"))
+	var ground:=WestValley.paint_lane(_levelled_terrain())
+	_surface("Terrain",ground,soil,true)
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://scripts/map/pine_river.gdshader")
-	_surface("River",load(DIR+"river_water.obj"),water,false)
+	water.set_shader_parameter("panorama",EnvPolyhaven.sky_texture())
+	_surface("River",Habitats.lake_surface(load(DIR+"river_water.obj")),water,false)
 	var river := get_node("River") as MeshInstance3D
 	river.create_trimesh_collision()
 	river.get_child(0).collision_layer = RIVER
@@ -87,8 +97,12 @@ func _ready() -> void:
 		var key := row[0]
 		var pos := Vector3(float(row[1]),float(row[2]),float(row[3]))
 		var size := float(row[4])
+		pos=Habitats.widen(pos)
+		pos.y-=Habitats.bed(pos)*.68
 		if Vector2(pos.x-CLEARING.x,pos.z-CLEARING.z).length()<6.5: continue
 		if absf(pos.z+32)<2.7 and pos.x>16 and pos.x<41: continue
+		if Habitats.landing(pos):continue
+		if Habitats.opens_glade(pos) and key in ["pine","fir","dead","fern"]: continue
 		if Sites.cleared(pos+ORIGIN) or WestValley.on_lane(pos+ORIGIN): continue
 		var dry := Vector2(pos.x-67,pos.z+62).length()
 		if dry<35 and key!="rock":
@@ -104,6 +118,10 @@ func _ready() -> void:
 				size = clampf(size/14,.65,1.25)
 		groups[key].append(Transform3D(Basis(Vector3.UP,float(row[5])).scaled(Vector3.ONE*size),pos))
 	_understory(groups,trunks)
+	var terrain_arrays:=ground.surface_get_arrays(0)
+	Habitats.dress(self,terrain_arrays)
+	Habitats.perimeter(self,terrain_arrays,groups)
+	Habitats.dock(self)
 	for species in ["CecropiaTree01","Bamboo01","Banana01","ElephantEar","TropicFern01"]:
 		for part in Plants._meshes("res://way/"+species+".glb"):
 			var mesh:Mesh = part.mesh
@@ -132,8 +150,14 @@ func _ready() -> void:
 func _levelled_terrain() -> Mesh:
 	var arrays := TERRAIN.surface_get_arrays(0)
 	var points:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var mask:=PackedVector2Array()
+	mask.resize(points.size())
 	for i in points.size():
-		points[i].y = Sites.levelled(points[i]+ORIGIN)-ORIGIN.y
+		points[i]=Habitats.widen(points[i])
+		var bed:=Habitats.bed(points[i])
+		points[i].y = Sites.levelled(points[i]+ORIGIN)-ORIGIN.y-bed*.68
+		mask[i]=Vector2(bed,0)
+	arrays[Mesh.ARRAY_TEX_UV2]=mask
 	arrays[Mesh.ARRAY_VERTEX] = points
 	var ground := ArrayMesh.new()
 	ground.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
@@ -183,7 +207,8 @@ func _understory(groups:Dictionary,trunks:StaticBody3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 812
 	for i in points.size():
-		var p := points[i]
+		var p := Habitats.widen(points[i])
+		p.y-=Habitats.bed(p)*.68
 		if masks[i].x>0.12 or masks[i].y>0.24 or Sites.cleared(p+ORIGIN): continue
 		var jungle := thicket(p)
 		var dense := 1.0-smoothstep(14,43,Vector2(p.x-3,p.z+2).length())
