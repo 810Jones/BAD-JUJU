@@ -1,0 +1,24 @@
+# Putting 2.2 on demo.nsgnetwork.org
+
+Nothing in this repository publishes to that site. Pushing or merging does not change it. Someone (or
+an agent) with access to the web server has to copy the files. The game is served from the folder
+behind https://demo.nsgnetwork.org/badjuju/. Change only that folder and the Bad Juju entry in
+`games.json`. Do not touch badjuju.nsgnetwork.org or the rest of nsgnetwork.org.
+
+1. Get the files. Either unpack `bad-juju-2.2-demo-site.zip` from the project's Library, or build them
+   from this branch:
+
+       tools/web/build.sh /tmp/raw
+       python3 -I tools/web/pack.py /tmp/raw /tmp/site 2.2.0
+
+2. On the server, copy the current `badjuju/` folder somewhere outside the web folder, so it can be put back.
+3. Copy the new `data-*` folder into `badjuju/` first, then `index.js` and the two `index.audio*.js`
+   files, then `index.html` last. Leave `park4.pck`, `index.wasm`, `account.html` and the rest alone.
+4. In `games.json`, set the Bad Juju entry's version to 2.2.0 and its dates to today.
+5. Check: `curl -s https://demo.nsgnetwork.org/badjuju/ | grep 'Version 2.2'` prints a line, and the
+   page reaches the menu after pressing Play.
+
+To go back, copy the saved `badjuju/` folder over the new one.
+
+The build has no threads, so it needs no special server settings. The page has no "Player account" link
+yet; the page it replaces has one.
