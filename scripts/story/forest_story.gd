@@ -176,7 +176,11 @@ static func self_check() -> bool:
 	if objective_from(st, lines) != "Radio parts 5/5":
 		return false
 	var old: = {"day": 3, "look_chosen": true}
-	if str(ensure(old).step) != "campaign":
+	# A save from before the watch handoff meets Jones first. One with the watch carries on.
+	if str(ensure(old).step) != "pending":
+		return false
+	var met: = {"day": 3, "story": {"watch": true}}
+	if str(ensure(met).step) != "campaign":
 		return false
 	return true
 
@@ -260,7 +264,7 @@ func _process(delta:float) -> void:
 		_open_dialogue("jones_intro")
 	_tutorial_tick(st)
 	if generator_model:
-		generator_model.visible = bool(st.get("generator_unlocked", false))
+		generator_model.visible = _generator_shown(st)
 	if jones:
 		jones.visible = not bool(st.get("jones_departed", false)) and st.chapter <= 3 and st.step != "complete"
 	if _dialogue_kind != "" or st.step != "campaign":
@@ -430,6 +434,32 @@ func _inspect_school() -> void:
 	_save()
 	_show_dialogue_root()
 
+func _generator_shown(st:Dictionary) -> bool:
+	return int(st.chapter) >= 5 and not Ravine.active(game.run)
+
+func _can_wait(st:Dictionary) -> bool:
+	if st.step != "campaign" or st.chapter != 6 or not st.get("radio_heard",false): return false
+	if game.cycle.phase != "day" or game.player.position.distance_to(game.world.on_terrain(CAMP)) > 6: return false
+	for z in game.zombies:
+		if not z.dead and z.position.distance_to(game.player.position) < 16: return false
+	return true
+
+func _wait_for_night() -> void:
+	game.set_meta("forest_lock",true)
+	fade.visible=true
+	fade.color=Color.TRANSPARENT
+	var dim:=create_tween()
+	dim.tween_property(fade,"color:a",1.0,.6)
+	await dim.finished
+	game.cycle.t=game.cycle.length()-1.0
+	await get_tree().create_timer(1.2).timeout
+	var lift:=create_tween()
+	lift.tween_property(fade,"color:a",0.0,.8)
+	await lift.finished
+	fade.visible=false
+	game.remove_meta("forest_lock")
+	_save()
+
 func _jones_site() -> Vector3:
 	if not Ravine.active(game.run): return CAMP
 	var st := ensure(game.run)
@@ -459,6 +489,7 @@ func _prompt() -> String:
 	if bool(st.get("food_truck_known", false)) and game.player.position.distance_to(FOOD_TRUCK) < 5.0:
 		return "Enter food truck gun shop"
 	if st.step == "campaign" and _near(st.chapter,st.count):
+		if _can_wait(st): return "Wait for nightfall"
 		return _action(st.chapter,st.count)
 	return ""
 
@@ -498,6 +529,9 @@ func _interact() -> bool:
 		return true
 	if _prompt() == "Speak to Agent Jones":
 		_open_dialogue("jones_departure")
+		return true
+	if _prompt() == "Wait for nightfall":
+		_wait_for_night()
 		return true
 	if _prompt() == "Talk to Lusth":
 		_open_dialogue("lusth_social")
@@ -644,14 +678,21 @@ func _place_world() -> void :
 	root.add_child(route_label)
 	game.add_child(root)
 	generator_model = _mesh(root, "factory/machine", "StoryGenerator", CAMP + Vector3(6.2, 0, -3.4), 0.4, 0.75)
-	generator_model.visible = bool(ensure(game.run).get("generator_unlocked", false))
+	generator_model.visible = _generator_shown(ensure(game.run))
+	if generator_model.mesh:
+		var casing := Cc0Surfaces.copy("rusty_metal")
+		casing.albedo_color = Color("6d7462")
+		generator_model.material_override = casing
 	beacon = OmniLight3D.new()
 	beacon.position = GEN + Vector3.UP * 2
 	beacon.light_color = Color("ffb45e")
 	beacon.omni_range = 9
 	root.add_child(beacon)
 	beacon.visible = false
-	actor = _mesh(root,"pirate/crate","Evidence",PACK,0,1)
+	actor = preload("res://assets/cc0/models/wooden_crate_01/wooden_crate_01_1k.gltf").instantiate()
+	actor.name = "Evidence"
+	actor.position = PACK
+	root.add_child(actor)
 	actor.visible = false
 	lusth = Player.new()
 	lusth.name = "Lusth"
@@ -695,7 +736,6 @@ func _place_world() -> void :
 	lamp.omni_range=7
 	food_truck.add_child(lamp)
 	food_truck.visible = false
-	_mesh(root,"pirate/boat-row-small","GroundedSkiff",REPAIR_AT+Vector3(5,0,7),0.65,1.6)
 	_mesh(root,"survival/signpost","Quarantine",NEST+Vector3(4,0,-3),0.3,1.4)
 	var warning := Label3D.new()
 	warning.text = "ARMY SURVEY  /  06\nWATER UNSAFE"
@@ -705,8 +745,6 @@ func _place_world() -> void :
 	warning.modulate = Color("e9bd75")
 	warning.visibility_range_end = 9
 	root.add_child(warning)
-	_mesh(root,"car/truck","SupplyTruck",TRUCK,0.4,1.0)
-	_mesh(root,"car/truck","MedicalTruck",TRUCK2,-0.6,1.0)
 	for prop in root.get_children():
 		if prop != route_label:
 			var offset:float = prop.position.y

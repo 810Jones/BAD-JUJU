@@ -5,6 +5,7 @@ const ORIGIN := Vector3(-245,0,-52.5)
 const CLEARING := Vector3(50,1.13,25)
 const RIVER := 1 << 27
 const GROUND := 1 << 26
+const Sites := preload("res://way/park_sites.gd")
 const Plants := preload("res://scripts/menu/menu_shrubs.gd")
 
 const MAP_OFFSET := ORIGIN - Vector3(270,14,315)
@@ -86,6 +87,7 @@ func _ready() -> void:
 		var size := float(row[4])
 		if Vector2(pos.x-CLEARING.x,pos.z-CLEARING.z).length()<6.5: continue
 		if absf(pos.z+32)<2.7 and pos.x>16 and pos.x<41: continue
+		if Sites.cleared(pos+ORIGIN): continue
 		var dry := Vector2(pos.x-67,pos.z+62).length()
 		if dry<35 and key!="rock":
 			if key!="dead" or dry<9: continue
@@ -170,7 +172,7 @@ func _understory(groups:Dictionary,trunks:StaticBody3D) -> void:
 	rng.seed = 812
 	for i in points.size():
 		var p := points[i]
-		if masks[i].x>0.12 or masks[i].y>0.24: continue
+		if masks[i].x>0.12 or masks[i].y>0.24 or Sites.cleared(p+ORIGIN): continue
 		var jungle := thicket(p)
 		var dense := 1.0-smoothstep(14,43,Vector2(p.x-3,p.z+2).length())
 		var dry := Vector2(p.x-67,p.z+62).length()

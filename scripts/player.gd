@@ -17,6 +17,8 @@ var motion: = Locomotion.new()
 const GRAVITY: = 20.0
 const MAX_FALL: = 30.0
 const FLOOR_SNAP: = 0.6
+# Rocks and roots up to this height are stepped over instead of stopping the player.
+const STEP_UP: = 0.45
 var fall_speed: = 0.0
 
 
@@ -86,6 +88,11 @@ func _step(flat: Vector3, delta: float) -> void :
 	velocity = flat + Vector3.DOWN * fall_speed
 	if is_inside_tree():
 		move_and_slide()
+		var travelled := Vector2(position.x-start.x,position.z-start.z).length()
+		# Wedged between two steep rocks there is contact but no floor.
+		var held := is_on_floor() or (get_slide_collision_count()>0 and absf(position.y-start.y)<.01)
+		if held and travelled<flat.length()*dt*.35:
+			_step_up(flat,dt)
 	else:
 		position += velocity * dt
 	if is_on_floor():
@@ -96,6 +103,25 @@ func _step(flat: Vector3, delta: float) -> void :
 		fall_speed = 0.0
 	velocity = ((position-start)/dt).slide(Vector3.UP).limit_length(flat.length())
 
+
+
+func _step_up(flat: Vector3, dt: float) -> void :
+	if flat.length() < 0.5:
+		return
+	var up: = Vector3.UP * STEP_UP
+	var from: = global_transform
+	if test_move(from, up):
+		return
+	from.origin += up
+	for reach in [0.15, 0.3, 0.45, 0.7]:
+		var ahead: Vector3 = flat.normalized() * maxf(flat.length() * dt, reach)
+		if test_move(from, ahead):
+			return
+		var landing: = from.translated(ahead)
+		var hit: = KinematicCollision3D.new()
+		if test_move(landing, - up * 2.0, hit) and hit.get_normal().angle_to(Vector3.UP) <= floor_max_angle:
+			global_position = landing.origin + hit.get_travel()
+			return
 
 
 func under_open_ground() -> bool:
