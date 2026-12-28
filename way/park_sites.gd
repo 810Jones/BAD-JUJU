@@ -14,6 +14,16 @@ const SCHOOL_SCALE := .55
 # Trees, rocks and brush stay out of these circles: x, z, radius.
 const CLEARED: Array[Vector3] = [Vector3(-318.85,15.4,15),Vector3(-329,-24,7),Vector3(-318,-16,6.5),Vector3(-299,-104,3.5),Vector3(-316,-40,3.5)]
 
+# The paving sits at the park's zero height. The ground under and around the
+# building is levelled just below it, then blends back over GROUND_BLEND metres.
+const SCHOOL_GROUND := Rect2(-331.0,9.3,24.3,14.5)
+const GROUND_BLEND := 3.0
+const GROUND_LEVEL := -.08
+
+static func levelled(at:Vector3) -> float:
+	var out:=Vector2(maxf(SCHOOL_GROUND.position.x-at.x,at.x-SCHOOL_GROUND.end.x),maxf(SCHOOL_GROUND.position.y-at.z,at.z-SCHOOL_GROUND.end.y)).max(Vector2.ZERO)
+	return lerpf(GROUND_LEVEL,at.y,smoothstep(0.0,GROUND_BLEND,out.length()))
+
 var flames:Array[Sprite3D]=[]
 var fire_time:=0.0
 
