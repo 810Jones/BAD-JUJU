@@ -57,7 +57,7 @@ func _ready() -> void:
 	soil.shader = preload("res://scripts/map/pine_ground.gdshader")
 	for key in ["forest_ground_04","rocky_trail","mossy_rock","forest_leaves_04"]:
 		soil.set_shader_parameter(key,load(EnvPolyhaven.TEX+"terrain_"+key+"_diff.jpg"))
-	_surface("Terrain",TERRAIN,soil,true)
+	_surface("Terrain",_levelled_terrain(),soil,true)
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://scripts/map/pine_river.gdshader")
 	_surface("River",load(DIR+"river_water.obj"),water,false)
@@ -126,6 +126,16 @@ func _ready() -> void:
 				for i in xforms.size():
 					xforms[i].basis = xforms[i].basis.scaled(Vector3.ONE/mesh.get_aabb().size.y)
 			EnvPolyhaven.cells(self,mesh,xforms,"PH_"+key+str(lod),[0,6,15,34][lod] if tree else 0,[6,15,34,140][lod] if tree else (15 if key in ["grass","fern"] else 22),8,tree and lod==0)
+
+func _levelled_terrain() -> Mesh:
+	var arrays := TERRAIN.surface_get_arrays(0)
+	var points:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		points[i].y = Sites.levelled(points[i]+ORIGIN)-ORIGIN.y
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var ground := ArrayMesh.new()
+	ground.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	return ground
 
 func depth_at(pos:Vector3) -> float:
 	var query := PhysicsRayQueryParameters3D.create(Vector3(pos.x,30,pos.z), Vector3(pos.x,-20,pos.z),RIVER)

@@ -409,14 +409,45 @@ func _school_room(level: int) -> void:
 	lamp.light_energy = 1.1
 	lamp.light_color = Color("c3d6ed") if level == 3 else Color("ffd69a")
 	basement.add_child(lamp)
+	if level == 3: _flood_valve()
 	game.ui.visible = false
-	var eye: Vector3 = origin + [Vector3(-2.6, 2.5, 3.4), Vector3(3.1, 2.6, 2.8), Vector3(3.9, 2.5, 3.3)][level - 1]
-	var focus: Vector3 = origin + [Vector3(-1.5, 0.3, -2.6), Vector3(-2.4, 0.2, -1.4), Vector3(-2.5, 0.2, 0)][level - 1]
+	var eye: Vector3 = origin + [Vector3(-2.6, 2.5, 3.4), Vector3(3.1, 2.6, 2.8), Vector3(-1.0, 2.3, 2.7)][level - 1]
+	var focus: Vector3 = origin + [Vector3(-1.5, 0.3, -2.6), Vector3(-2.4, 0.2, -1.4), Vector3(2.7, 0.0, -1.0)][level - 1]
 	game.set_meta("forest_cam", [eye, focus])
 	game.camera.position = eye
 	game.cam_look = focus
 	game.camera.look_at(focus)
 	_open_dialogue("school")
+
+const VALVE := Vector3(1.6,0.59,-1.7)
+
+func _flood_valve() -> void:
+	# Seven painted rings and a lamp single out the valve.
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("b3261c")
+	paint.roughness = .8
+	var wheel := basement.find_child("valve_wheel_4_mesh",true,false) as MeshInstance3D
+	if wheel: wheel.material_override = paint
+	for i in 7:
+		var ring := MeshInstance3D.new()
+		var shape := TorusMesh.new()
+		shape.inner_radius = .2+i*.11
+		shape.outer_radius = shape.inner_radius+.035
+		shape.rings = 40
+		shape.ring_segments = 4
+		ring.mesh = shape
+		ring.material_override = paint
+		ring.scale.y = .2
+		ring.position = Vector3(VALVE.x,.015,VALVE.z)
+		basement.add_child(ring)
+	var lamp := SpotLight3D.new()
+	lamp.position = VALVE+Vector3(-.5,2.6,.9)
+	lamp.light_color = Color("ffd2a0")
+	lamp.light_energy = 7
+	lamp.spot_range = 5
+	lamp.spot_angle = 26
+	basement.add_child(lamp)
+	lamp.look_at(basement.global_position+VALVE)
 
 func _leave_school() -> void:
 	if basement:

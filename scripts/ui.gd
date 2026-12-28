@@ -3071,7 +3071,7 @@ func _size_shop_prompt(h: float) -> void :
 	for c in root.get_children():
 		if c.has_method("set_prompt") and c.get("prompt") is Button:
 			var b: Button = c.get("prompt")
-			b.custom_minimum_size = Vector2(162.0, minf(40.0,h))
+			b.custom_minimum_size = Vector2(maxf(162.0, b.custom_minimum_size.x), minf(40.0,h))
 
 
 func _layout_trackers(sz: Vector2, safe: Rect2, below: float) -> void :
