@@ -208,6 +208,7 @@ const MALE_CLIPS: = {
 	"strafe_run_l": "left_strafe",
 	"strafe_run_r": "right_strafe",
 	"jump_pistol_run": "pistol_jump_2",
+	"melee_blade": "sword_and_shield_attack_4",
 	"death": "sword_and_shield_death",
 	"death_b": "sword_and_shield_death",
 	"death_c": "sword_and_shield_death",
@@ -225,6 +226,8 @@ const FEMALE_CLIPS: = {
 }
 # Playback rate baked into a role. A negative rate plays the clip backward.
 const CLIP_RATES: = {"sprint": 1.25, "walk_back": -1.0}
+# Part of the clip to keep. The slash connects 0.27 s in, matching CombatPose.HIT_AT.
+const CLIP_TRIMS: = {"melee_blade": Vector2(0.2, 0.9)}
 # Seconds in the source clip when the feet leave the ground and touch down.
 const JUMP_WINDOWS: = {
 	"jump_up": Vector2(0.72, 1.32),

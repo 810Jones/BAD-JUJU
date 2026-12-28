@@ -375,8 +375,13 @@ func muzzle_position() -> Vector3:
 
 func swing(heavy: bool, max_len: = 10.0) -> float:
 	_event("swing_heavy" if heavy else "swing")
-	# CombatPose drives both hands, leaving gait and leg phase intact.
-	return pose.swing(heavy, max_len)
+	# CombatPose keeps the hit timing. It also drives both hands, unless the
+	# weapon is a one-handed blade with a real slash clip for the upper body.
+	var hit: = pose.swing(heavy, max_len)
+	pose.clip_swing = not heavy and _held_id in AnimRoles.MELEE_BLADE and anim_ctl != null and anim_ctl.is_real("melee_blade")
+	if pose.clip_swing:
+		anim_ctl.upper("melee_blade", pose.action_speed)
+	return hit
 
 
 func fire() -> void :

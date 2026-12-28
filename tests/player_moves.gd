@@ -28,6 +28,8 @@ func _run() -> void :
 	for who in WHO:
 		await _jump(who, 4.0)
 	for who in WHO:
+		await _slash(who)
+	for who in WHO:
 		await _death(who)
 	print("PASS every move" if failed == 0 else "FAILED %d checks" % failed)
 	quit(0 if failed == 0 else 1)
@@ -136,6 +138,31 @@ func _jump(who: String, speed: float) -> void :
 	if speed == 0.0:
 		ok = ok and absf(end - floors[who]) < 0.03
 	_report("jump" if speed == 0.0 else "running jump", who, ok, "toes reach %.2f m, land after %.2f s at %.3f" % [peak, landed / 60.0, land_low])
+	g.free()
+
+
+func _slash(who: String) -> void :
+	var g: = _make(who)
+	var m: = Locomotion.new()
+	g.hold("melee", "machete", false)
+	for i in 60:
+		await _step(g, m, Vector2.ZERO)
+	var hit: = g.swing(false)
+	var fastest: = 0.0
+	var at: = 0.0
+	var reach: = 0.0
+	var last: = _bone(g, "RightHand")
+	for i in 60:
+		await _step(g, m, Vector2.ZERO)
+		var hand: = _bone(g, "RightHand")
+		# Lifting the blade off the hip also moves forward, so time the strike
+		# only once the hand is above the neck.
+		if hand.y > _bone(g, "Neck").y and hand.z - last.z > fastest:
+			fastest = hand.z - last.z
+			at = i / 60.0
+		reach = maxf(reach, hand.z)
+		last = hand
+	_report("blade slash", who, absf(at - hit) < 0.08 and reach > 0.45, "hand swings forward fastest at %.2f s, hit counted at %.2f s, reach %.2f m" % [at, hit, reach])
 	g.free()
 
 

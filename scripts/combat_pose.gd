@@ -40,6 +40,8 @@ var support: Variant = null
 var relax_w: = 0.0
 # True while the playing clip has its own arm motion, so empty hands follow it.
 var clip_arms: = false
+# True while a swing is played by an animation clip instead of posed here.
+var clip_swing: = false
 var talk_mode: = ""
 var talk_w: = 0.0
 var move_speed: = 0.0
@@ -162,7 +164,7 @@ func _process_modification_with_delta(delta: float) -> void :
 		rpole = R * 1.0 - U * 0.5
 		w = aim_w
 
-	if action in ["light", "heavy"]:
+	if action in ["light", "heavy"] and not clip_swing:
 		var k: = _sample(SWING[action], action_t)
 		var g: Vector3 = chest + (R * k[0] + U * k[1] + F * k[2]) * L
 		rh = g
@@ -185,6 +187,8 @@ func _process_modification_with_delta(delta: float) -> void :
 
 
 	var bw: = maxf(relax_w, talk_w)
+	if clip_swing and action == "light":
+		bw *= 1.0 - _env(action_t, action_len)
 	if bw > 0.001 and not (stance in ["pistol", "rifle"] and aim_w > 0.0):
 		var rel: = _relaxed(chest, F, U, R, L)
 		var rb: Vector3 = rel[0]

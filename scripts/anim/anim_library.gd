@@ -53,6 +53,8 @@ static func build(model_key: String, sk: Skeleton3D) -> Dictionary:
 			if bool(spec.get("loop", false)):
 				a = _in_place(a, role)
 			if kind == "player":
+				if AnimRoles.CLIP_TRIMS.has(role):
+					a = _trim(a, AnimRoles.CLIP_TRIMS[role].x, AnimRoles.CLIP_TRIMS[role].y)
 				if AnimRoles.CLIP_RATES.has(role):
 					a = _rated(a, AnimRoles.CLIP_RATES[role])
 				if AnimRoles.JUMP_WINDOWS.has(clip_name):
