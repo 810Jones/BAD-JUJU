@@ -25,7 +25,7 @@ Checked publisher pages from Bad-Juju-Asset-Links.pdf. Selection does not imply 
 
 ## Opening terrain
 
-[Loafbrr, Canyon Terrain Asset](https://opengameart.org/content/canyon-terrain-asset), CC0, Godot archive, asset_demo_2. Farangi uses the existing Terrain3D CanyonStorage.res height samples from x −89 through 40 and z −151 through −48. Converted to Wavefront OBJ at native sample spacing, scaled and oriented for the wreck and lair coordinates. CanyonGround diffuse and normal textures are from the same pack. No terrain add-on or scatter add-on is required at runtime.
+[Loafbrr, Canyon Terrain Asset](https://opengameart.org/content/canyon-terrain-asset), CC0, Godot archive, asset_demo_2. Farangi uses the existing Terrain3D CanyonStorage.res height samples from x −89 through 40 and z −151 through −48. Converted to Wavefront OBJ at native sample spacing, scaled and oriented for the wreck and lair coordinates. The imported floor is locally leveled at the vehicle, camp and lair footprints. The rock cut material uses rock wall, trail and moss textures in place of the original CanyonGround maps. The Tevy cave entrance frames the blast door. No terrain add-on or scatter add-on is required at runtime.
 
 ## Farangi and Burned Heights
 

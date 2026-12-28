@@ -37,7 +37,7 @@ The helicopter wreck, radio tower, school, truck wrecks and camp fire are placed
 - Walk the approach to the bunker and upper catwalk without test positioning. Verify overhead clearance and touch controls.
 - The three levels use the supplied reactor hall. The lookout and refuge are currently linked through a deck selection interaction. The lower two decks have a continuous walking route. The Army file is an optional clue rather than a required mission.
 - The plate uses a sourced cliff mesh. Test diagonal movement along the rim, close-up views of the pass and sightlines from the summit. The ravine is isolated, so the view down into the starting area is still missing. The western path from the lift to the shop and pass is outside the eastern radiation zone.
-- The control room and cave mouth are candidate assets. The blast door, reactor room, cage and wreck models are in use. The opening uses a fire ring, light and sound. The flames and drifting ash use Kenney sprites.
+- The control room remains a candidate asset. The cave mouth, blast door, reactor room, cage and wreck models are in use. The opening uses a fire ring, light and sound. The flames and drifting ash use Kenney sprites.
 - Check phone performance, web export and browser play before promoting this branch.
 
 ## Version 2.2 demo
@@ -57,3 +57,5 @@ XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --rendering-method gl_com
 Use the heights walking test to check the lift route immediately when the map signals readiness. The western region can finish registering before the larger mountain region. Run the clothing stores test to cover the walk from the park to the clan, Gate House and back.
 
 Run `tests/park_habitats.gd` in isolated storage with the same command as the heights test. It checks for textured plant and stone batches, samples continuous water across Mirror Lake at 25 cm intervals and walks the player capsule across the meadow and two dry creek sections. It also walks from the west bank onto the jetty and back. The lake width check measures the longest continuous span deeper than 4 cm along a single transect. It does not imply that the entire surface is deep water.
+
+Run `tests/ravine_views.gd` in place of the landscape views script to capture seven canyon views. Check ground contact at the wreck and evacuation tent, clearance around the blast door and the reverse sightline down the corridor. Use `tests/story_playthrough.gd` to exercise the actual chapter 4 route from Burned Heights to the salvage boards. The heights test uses explicit waypoints and cannot detect a shortcut through the mountain.

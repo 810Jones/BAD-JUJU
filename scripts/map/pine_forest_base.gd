@@ -23,6 +23,25 @@ static func contains(p:Vector3) -> bool:
 	return BOUNDS.has_point(Vector2(local.x,local.z)) or WestValley.contains(p)
 
 static func route(nav:RID, start:Vector3, goal:Vector3) -> PackedVector3Array:
+	# A direct bake can thread between overlapping faces under the west
+	# lip. Send both the trail marker and navigation through the ridge.
+	var a:=start-MAP_OFFSET
+	var b:=goal-MAP_OFFSET
+	var leaving:=_east_lip(a) and b.y<60 and b.x<400
+	var returning:=_east_lip(b) and a.y<60 and a.x<400
+	if leaving or returning:
+		var summit:=MAP_OFFSET+Vector3(284,100,40)
+		var ascent:=_path(nav,start,summit)
+		var descent:=_path(nav,summit,goal)
+		if not ascent.is_empty() and ascent[-1].distance_to(summit)<2. and descent.size()>1:
+			ascent.append_array(descent.slice(1))
+			return ascent
+	return _path(nav,start,goal)
+
+static func _east_lip(p:Vector3) -> bool:
+	return p.y>63 and p.x>275 and p.x<390 and p.z>75 and p.z<220
+
+static func _path(nav:RID,start:Vector3,goal:Vector3) -> PackedVector3Array:
 	# The mountain and park together exceed the default polygon search limit.
 	# Keep short combat queries at the engine default.
 	if start.distance_squared_to(goal) < 10000:

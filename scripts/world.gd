@@ -248,10 +248,13 @@ func _build_pine_forest(on_step: Callable) -> void:
 	# does not mean the map has registered the main region yet.
 	var nav_map:=get_world_3d().navigation_map
 	var lift:=terrain.position+Vector3(296,70,196)
-	for tick in 300:
+	var deadline:=Time.get_ticks_msec()+5000
+	while true:
 		if NavigationServer3D.map_get_closest_point_owner(nav_map,lift)==nav_region.get_rid():
 			break
-		if tick==299:push_warning("Main terrain navigation is still synchronizing")
+		if Time.get_ticks_msec()>=deadline:
+			push_warning("Main terrain navigation is still synchronizing")
+			break
 		await get_tree().physics_frame
 	bake_ms = Time.get_ticks_msec() - start
 	on_step.call("Ready", 1.0)

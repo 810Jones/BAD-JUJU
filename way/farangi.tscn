@@ -1,16 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=3 format=3]
 [ext_resource type="Script" path="res://way/farangi.gd" id="logic"]
 
 [ext_resource type="Mesh" path="res://way/farangi/CanyonStorage.obj" id="ground"]
-[ext_resource type="Texture2D" path="res://way/farangi/Diffuse.png" id="color"]
-[ext_resource type="Texture2D" path="res://way/farangi/Normal.png" id="normal"]
-
-[sub_resource type="StandardMaterial3D" id="sandstone"]
-albedo_texture = ExtResource("color")
-albedo_color = Color(0.59, 0.64, 0.68, 1)
-normal_enabled = true
-normal_texture = ExtResource("normal")
-texture_filter = 5
 
 [node name="Farangi" type="Node3D"]
 script = ExtResource("logic")
@@ -18,4 +9,3 @@ script = ExtResource("logic")
 [node name="CanyonFloor" type="MeshInstance3D" parent="."]
 position = Vector3(364, 30, 116)
 mesh = ExtResource("ground")
-material_override = SubResource("sandstone")

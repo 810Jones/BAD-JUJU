@@ -94,6 +94,18 @@ func test():
 			if PineForestBase.fallout(scar)<.99:quit(24);return
 			var trail=PineForestBase.route(game.get_world_3d().navigation_map,game.player.position,game.world.get_spawn_point())
 			if trail.is_empty() or trail[-1].distance_to(game.world.get_spawn_point())>2:quit(19);return
+			# A route can reach the park on paper but cross under the plateau.
+			var summit:=PineForestBase.MAP_OFFSET+Vector3(284,100,40)
+			var boards=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(199,13,328))
+			for pair in [[game.player.position,boards],[boards,game.player.position]]:
+				var path=PineForestBase.route(game.get_world_3d().navigation_map,pair[0],pair[1])
+				var via_summit:=false
+				for point in path:
+					if point.distance_to(summit)<2.:via_summit=true
+				if not via_summit or path[-1].distance_to(pair[1])>2.:
+					push_error("Blocked crossing between lift and salvage boards")
+					quit(25)
+					return
 		print("CHECK lift ",game.run.below," ",game.player.position," ",game.has_meta("forest_lock"))
 	if not game.has_meta("jones_lab"):quit(14);return
 	story._change_deck(0)
