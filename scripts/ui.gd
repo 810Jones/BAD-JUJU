@@ -786,7 +786,7 @@ func render_menu(saved_day: int, best_day: int, best_nightmare: int = 0) -> void
 	var files=preload("res://scripts/story/case_file.gd")
 	menu_blurb.text = "DEEP FOREST" + ("    /    DAY %02d" % saved_day if _has_save else "")
 	menu_blurb.add_theme_color_override("font_color",Color("e2c997"))
-	best_label.text = ("Mission %02d    %s" % [chapter_progress + 1, files.TITLES[chapter_progress]] if chapter_progress < 10 else "Free roam    /    Swamp signal received")
+	best_label.text = ("Mission %02d    %s" % [chapter_progress + 1, files.TITLES[chapter_progress]] if chapter_progress < 10 else "Free roam    /    Deep Forest secured")
 	best_label.visible = _has_save and menu_screen == "menu"
 	_style_menu_filled(play_btn, not _has_save)
 	(play_btn.get_meta("title") as Label).text = "New Game"

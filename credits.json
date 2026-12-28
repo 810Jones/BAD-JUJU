@@ -24,6 +24,18 @@
     "link": "https://static.makehumancommunity.org/assets/assetpacks.html"
   },
   {
+    "asset": "Old Medieval House (the tree people's thatched store)",
+    "author": "Spiral",
+    "license": "CC0",
+    "link": "https://opengameart.org/content/old-medieval-house"
+  },
+  {
+    "asset": "Amazon Inspired Tree (the Mother Tree)",
+    "author": "FabinhoSC",
+    "license": "CC0",
+    "link": "https://opengameart.org/content/amazon-inspired-tree"
+  },
+  {
     "asset": "Poly Haven models and textures (firs, roots, shrubs, ferns, mud)",
     "author": "Poly Haven",
     "license": "CC0",
@@ -64,5 +76,17 @@
     "author": "Quaternius",
     "license": "CC0 1.0",
     "link": "https://poly.pizza/m/OgrROxABGT"
+  },
+  {
+    "asset": "Universal Animation Library 1 and 2, Standard (crouch, swim, hit, knockdown, reload and more), converted to our skeleton",
+    "author": "Quaternius",
+    "license": "CC0 1.0",
+    "link": "https://opengameart.org/content/universal-animation-library"
+  },
+  {
+    "asset": "Basic Shooter, Pro Melee Axe and Male Injured animation packs, converted to our skeleton",
+    "author": "Mixamo (Adobe)",
+    "license": "Mixamo terms: free to use in games, the raw files may not be redistributed",
+    "link": "https://www.mixamo.com"
   }
 ]

@@ -44,7 +44,7 @@ static func drive_local(main: Node, moving: bool, delta: float) -> void :
 		main.run.hp -= dmg
 		if main.run.hp <= 0:
 			main._die("drowned")
-	if moving and main.aim_target != null and _armed(main) and p.avatar.pose.action=="":
+	if moving and main.aim_target != null and _armed(main) and not p.avatar.pose.is_acting():
 		p.strafe_face(main.aim_target.position)
 	p.avatar.drive(p.motion, p.local_velocity())
 	if p.avatar.anim_ctl and _helping(main, p):

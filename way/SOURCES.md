@@ -96,3 +96,12 @@ Finished CC0 assets from the [MakeHuman community asset packs](https://static.ma
 | Gloves | toigo_gloves_short | MRT (toigo) | [gloves01](https://static.makehumancommunity.org/assets/assetpacks/gloves01.html) |
 | Long gloves | toigo_gloves_medium | MRT (toigo) | [gloves01](https://static.makehumancommunity.org/assets/assetpacks/gloves01.html) |
 | Medical mask | joepal_medical_mouth_protection | Joel Palmius | [masks01](https://static.makehumancommunity.org/assets/assetpacks/masks01.html) |
+
+## Clothing stores (the west valley)
+
+| In the game | Source | Author | License |
+| --- | --- | --- | --- |
+| `clan/thatched_shack.glb`, the tree people's store | [Old Medieval House](https://opengameart.org/content/old-medieval-house) | Spiral | CC0 |
+| `clan/clan_tree.glb`, the Mother Tree and the trees around the clan | [Amazon Inspired Tree](https://opengameart.org/content/amazon-inspired-tree), the "BigTree" file | FabinhoSC | CC0 |
+
+Both are the finished models, exported to GLB with textures at 1024 pixels. The Gate House is the game's own cottage. The ground is the existing mountain mesh. `way/west_valley.gd` levels two spots on it and paints the trail.

@@ -31,6 +31,8 @@ var _hidden_weapon: = false
 
 
 var _act_t: = 0.0
+var _jump_role: = "jump_up"
+var _recovering: = 0.0
 var motion_carrying: = false
 
 const ACTS: = {"eat": ["eat", "upper"], "drink": ["drink", "upper"], "med": ["use_med", "upper"], "gasp": ["gasp", "upper"], 
@@ -66,6 +68,7 @@ func _build(key: String) -> void :
 		anim_ctl = PlayerAnim.new()
 		body.add_child(anim_ctl)
 		anim_ctl.setup(body, body.sources)
+		pose.clip_arms = _has_clip_arms()
 
 	weapon_mode = "bone" if AnimLibrary.has_real("player", "idle_aim") and AnimLibrary.has_real("player", "fire") else "ik"
 	pose.mode = weapon_mode
@@ -79,6 +82,17 @@ func _build(key: String) -> void :
 		_play_death()
 	else:
 		play("idle")
+
+
+func _has_clip_arms() -> bool:
+	if anim_ctl == null:
+		return false
+	match anim_ctl.state():
+		"stand":
+			return anim_ctl.is_real("idle") and anim_ctl.is_real("walk")
+		"crouch":
+			return anim_ctl.is_real("crouch_idle") and anim_ctl.is_real("crouch_walk")
+	return false
 
 
 func play(anim_name: String, speed: = 1.0) -> void :
@@ -106,7 +120,11 @@ func pickup_anim() -> void :
 	if anim_ctl == null or dead or now - _pickup_t < 1.2 or not anim_ctl.is_real("pickup"):
 		return
 	_pickup_t = now
-	anim_ctl.full("pickup", 1.6)
+	# On the move only the upper body reaches, so the legs keep walking.
+	if anim_ctl.speed > 0.1:
+		anim_ctl.upper("pickup", 1.6)
+	else:
+		anim_ctl.full("pickup", 1.6)
 
 
 
@@ -197,7 +215,15 @@ func hold(kind: String, id: String, aiming: bool, gear_sig: String = "") -> void
 		weapon.visible = not dead and not _hidden_weapon
 		_event("draw")
 		if anim_ctl and anim_ctl.is_real("draw"):
-			anim_ctl.upper("draw")
+			anim_ctl.upper("draw", 1.6)
+			pose.follow_clip(anim_ctl.length_of("draw") / 1.6 - 0.15)
+
+
+# The hand-bone grip is made for aiming and reloading. A lowered long gun follows
+# the arm instead, otherwise its barrel points behind the player.
+func _pick_grip() -> void :
+	if pose.stance == "rifle":
+		pose.mode = weapon_mode if pose.aiming or pose.clip_t > 0.0 else "ik"
 
 
 func _place_weapon() -> void :
@@ -251,11 +277,9 @@ func play_event(name: String, arg: = 0) -> void :
 		"hurt":
 			hurt()
 		"jump":
-			if anim_ctl:
-				anim_ctl.full("jump_up")
+			_jump(0.0)
 		"land":
-			if anim_ctl:
-				anim_ctl.full("land")
+			_land()
 		"die":
 			die(arg)
 		"revive":
@@ -269,27 +293,50 @@ func play_event(name: String, arg: = 0) -> void :
 
 
 
+func _jump(speed: float) -> void :
+	if anim_ctl == null:
+		return
+	_recovering = 0.0
+	var pistol_run: = speed > 2.0 and _held_kind == "gun" and pose.stance == "pistol" and anim_ctl.is_real("jump_pistol_run")
+	_jump_role = "jump_pistol_run" if pistol_run else "jump_up"
+	anim_ctl.full(_jump_role)
+
+
+# A fitted jump clip already contains its landing. Moving off cuts it short.
+func _land() -> void :
+	if anim_ctl == null:
+		return
+	if anim_ctl.is_real(_jump_role):
+		_recovering = anim_ctl.length_of(_jump_role) - Locomotion.AIR_TIME
+	else:
+		anim_ctl.full("land")
+
+
 func drive(motion: Locomotion, local_v: Vector2) -> void :
 	position.y = motion.body_offset()
 	motion_carrying = motion.carrying
 	for e in motion.events:
 		if e == "jump":
 			_event("jump")
-			if anim_ctl:
-				anim_ctl.full("jump_up")
+			_jump(local_v.length())
 		elif e == "land":
 			_event("land")
-			if anim_ctl:
-				anim_ctl.full("land")
+			_land()
 		elif e == "climb_out":
 			_play_act(e)
 		elif e == "gasp":
 			act(e)
 	motion.events.clear()
+	if _recovering > 0.0:
+		_recovering -= get_process_delta_time()
+		if local_v.length() > 0.1:
+			_recovering = 0.0
+			anim_ctl.end_full()
 	_act_t = maxf(0.0, _act_t - get_process_delta_time())
 	var st: = motion.state()
 	var busy: = st in [Locomotion.State.SWIM, Locomotion.State.TREAD, Locomotion.State.DROWN, Locomotion.State.DOWNED, 
-		Locomotion.State.EMOTE, Locomotion.State.DEAD] or _act_t > 0.0 or motion.dragging or motion.carrying
+		Locomotion.State.EMOTE, Locomotion.State.DEAD] or _act_t > 0.0 or motion.dragging or motion.carrying \
+		or (anim_ctl != null and anim_ctl.is_on_floor_clip())
 	_hidden_weapon = busy
 	if weapon:
 		weapon.visible = not dead and not busy
@@ -298,7 +345,9 @@ func drive(motion: Locomotion, local_v: Vector2) -> void :
 	if anim_ctl == null or dead:
 		return
 	pose.move_speed = local_v.length()
+	_pick_grip()
 	anim_ctl.set_state(anim_ctl.from_locomotion(st, local_v.length() > 0.1, motion.emote, motion.injured, motion.dragging))
+	pose.clip_arms = _has_clip_arms()
 	anim_ctl.set_move(local_v)
 	_drive_hold(busy)
 
@@ -312,7 +361,7 @@ func _drive_hold(busy: bool) -> void :
 		role = "carry"
 	elif not busy and _held_kind == "melee" and _held_id.contains("bat") and anim_ctl.speed < 0.5 and anim_ctl.is_real("bat_idle"):
 		role = "bat_idle"
-	elif not busy and _held_kind == "gun" and str(_held_id) == "pistol":
+	elif not busy and _held_kind == "gun" and pose.stance == "pistol":
 		var v: Vector2 = anim_ctl.local_dir
 		if anim_ctl.speed > 2.0 and anim_ctl.is_real("pistol_run"):
 			role = "pistol_run"
@@ -347,8 +396,15 @@ func muzzle_position() -> Vector3:
 
 func swing(heavy: bool, max_len: = 10.0) -> float:
 	_event("swing_heavy" if heavy else "swing")
-	# CombatPose drives both hands, leaving gait and leg phase intact.
-	return pose.swing(heavy, max_len)
+	# CombatPose keeps the hit timing. A weapon also gets a real clip for the
+	# upper body; on long weapons CombatPose keeps the left hand on the handle.
+	var hit: = pose.swing(heavy, max_len)
+	var role: = "melee_2h" if heavy else ("melee_blade" if _held_id in AnimRoles.MELEE_BLADE else "melee_swing")
+	if _held_kind == "melee" and anim_ctl != null and anim_ctl.is_real(role):
+		pose.follow_clip((pose.action_len - 0.1) / pose.action_speed)
+		pose.off_hand = heavy or _held_id in AnimRoles.MELEE_2H
+		anim_ctl.upper(role, pose.action_speed)
+	return hit
 
 
 func fire() -> void :
@@ -363,8 +419,10 @@ func fire() -> void :
 func throw_item() -> void :
 	_event("throw")
 	if anim_ctl and anim_ctl.is_real("throw"):
-		anim_ctl.upper("throw")
-	pose.throw_item()
+		anim_ctl.upper("throw", 1.4)
+		pose.follow_clip(anim_ctl.length_of("throw") / 1.4 - 0.15)
+	else:
+		pose.throw_item()
 
 
 func reload(dur: float) -> void :
@@ -375,6 +433,8 @@ func reload(dur: float) -> void :
 
 			var ln: = anim_ctl.length_of(role)
 			anim_ctl.upper(role, clampf(ln / dur, 0.5, 2.0) if dur > 0.05 and ln > 0.0 else 1.0)
+			pose.follow_clip(maxf(dur - 0.15, 0.0))
+			return
 	pose.reload(dur)
 
 

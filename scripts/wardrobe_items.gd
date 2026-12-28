@@ -15,7 +15,7 @@ const BONES := preload("res://scripts/bones.gd")
 const SLOTS := ["top", "bottom", "shoes", "hair", "beard", "hat", "glasses", "gloves", "mask"]
 const CLOTHING := ["top", "bottom", "shoes", "hat", "glasses", "gloves", "mask"]
 const DYES := [Color("e8e4da"), Color("2a2a2c"), Color("7d8083"), Color("9c2f2a"), Color("c8772e"), Color("c9a227"),
-	Color("4d6b3a"), Color("2f5f93"), Color("5b3d78"), Color("6b4a32")]
+	Color("6c8c52"), Color("4179b5"), Color("77539c"), Color("88623f")]
 const DYE_NAMES := ["Bone", "Black", "Grey", "Red", "Rust", "Gold", "Moss", "Blue", "Violet", "Brown"]
 # "" is what the survivor model comes with. Only slots that are optional or replaceable by nothing list "none".
 const ORIGINAL_NAMES := {

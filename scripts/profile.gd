@@ -46,6 +46,9 @@ var tampered: = false
 
 
 func _init() -> void :
+	# A phone starts on low graphics. The player can raise it in settings.
+	if Platform.is_mobile_os():
+		settings.quality = "low"
 	var args: = OS.get_cmdline_args()
 	for i in args.size():
 		if args[i] in ["-s", "--script"] and i + 1 < args.size():

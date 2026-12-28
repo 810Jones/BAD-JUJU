@@ -13,6 +13,8 @@ const TRAIL_REACH := 22.0
 # Level ground for each store: centre x, centre y, radius, height
 const PADS := [Vector4(94,218,17,-5),Vector4(58,72,12,2.5)]
 const ROUTE := [Vector2(182,227),Vector2(160,230),Vector2(140,231),Vector2(122,227),Vector2(106,223),Vector2(94,217),Vector2(83,204),Vector2(71,190),Vector2(61,168),Vector2(59,150),Vector2(60,118),Vector2(61,92),Vector2(59,78)]
+# Joins the trail to the park's own, across the head of the stream.
+const LANE := [Vector2(236,233),Vector2(222,237),Vector2(206,235),Vector2(192,231),Vector2(180,227)]
 # The mountain mesh stops here. Past it is scenery.
 const SOUTH := 244.5
 const EAST := 176.0
@@ -25,10 +27,10 @@ const MOTHER_TREE := Vector2(84.5,225)
 const FIRE := Vector2(98,221)
 const HOUSE := Vector2(58,66)
 const STORES := {
-	"clan": {"title": "Tree People", "sign": "TREE PEOPLE   /   CLOTHES", "prompt": "Browse the tree people's clothes", "at": Vector2(96.5,212.2), "stand": Vector2(95.2,214.2), "face": Vector2(98,221),
+	"clan": {"title": "Tree People", "sign": "TREE PEOPLE   /   CLOTHES", "prompt": "Browse clothes", "at": Vector2(96.5,212.2), "stand": Vector2(95.2,214.2), "face": Vector2(98,221),
 		"look": {"body": 1, "tone": 3, "hair_color": 1, "wear": {"hair": "long", "top": "mail", "bottom": "canvas", "shoes": "boots"}, "dye": {"top": 7}}},
 	# Brandonn will name whose house this is. Put the name in "title" and "sign".
-	"gate": {"title": "Gate House", "sign": "GATE HOUSE   /   CLOTHES", "prompt": "Browse the clothes at the Gate House", "at": Vector2(59.2,73.6), "stand": Vector2(57.8,75.6), "face": Vector2(60,84),
+	"gate": {"title": "Gate House", "sign": "GATE HOUSE   /   CLOTHES", "prompt": "Browse clothes", "at": Vector2(59.2,73.6), "stand": Vector2(57.8,75.6), "face": Vector2(60,84),
 		"look": {"body": 0, "tone": 1, "hair_color": 5, "wear": {"hair": "slick", "beard": "beard", "top": "blazer", "bottom": "jeans", "shoes": "black_shoes"}}},
 }
 const Plants := preload("res://scripts/menu/menu_shrubs.gd")
@@ -44,15 +46,39 @@ static func plan(at:Vector3) -> Vector2:
 static func spot(at:Vector2, height:=0.0) -> Vector3:
 	return PineForestBase.MAP_OFFSET+Vector3(at.x,height,at.y)
 
-static func trail(p:Vector2) -> float:
+static func _along(line:Array, p:Vector2) -> float:
 	var best := INF
-	for i in ROUTE.size()-1:
-		best=minf(best,p.distance_to(Geometry2D.get_closest_point_to_segment(p,ROUTE[i],ROUTE[i+1])))
+	for i in line.size()-1:
+		best=minf(best,p.distance_to(Geometry2D.get_closest_point_to_segment(p,line[i],line[i+1])))
 	return best
 
-static func _inside(p:Vector2) -> bool:
-	if p.y>SOUTH or p.x>EAST: return false
-	return p.distance_to(CLAN)<CLAN_REACH or p.distance_to(GATE)<GATE_REACH or trail(p)<TRAIL_REACH
+static func trail(p:Vector2) -> float:
+	return _along(ROUTE,p)
+
+# True where the park's trees and brush give way to the lane.
+static func on_lane(at:Vector3) -> bool:
+	var p := plan(at)
+	return p.x>174 and p.x<238 and p.y>220 and p.y<244 and _along(LANE,p)<2.8
+
+# Paint the lane on the park's ground. Plants already keep off painted trail.
+static func paint_lane(park:Mesh) -> ArrayMesh:
+	var arrays := park.surface_get_arrays(0)
+	var points:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var masks:PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for i in points.size():
+		var at := points[i]+PineForestBase.ORIGIN
+		if not on_lane(at): continue
+		masks[i].x=maxf(masks[i].x,1.0-smoothstep(.9,2.8,_along(LANE,plan(at))))
+	arrays[Mesh.ARRAY_TEX_UV]=masks
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	return out
+
+static func _inside(p:Vector2, margin:=0.0) -> bool:
+	# Room to cut the corner on the park's own ground, just west of its old limit.
+	if p.x>167.5 and p.x<=EAST and p.y>204 and p.y<256: return true
+	if p.y>SOUTH-margin or p.x>EAST: return false
+	return p.distance_to(CLAN)<CLAN_REACH-margin or p.distance_to(GATE)<GATE_REACH-margin or trail(p)<TRAIL_REACH-margin
 
 static func contains(at:Vector3) -> bool:
 	return _inside(plan(at))
@@ -86,9 +112,36 @@ static func _height(p:Vector2, y:float) -> float:
 		y=lerpf(pad.w,y,smoothstep(pad.z,pad.z+9.0,p.distance_to(Vector2(pad.x,pad.y))))
 	return y
 
+# The park's ground stands about two metres above the mountain's where they overlap.
+# Raise the approach to meet it, then drop out of sight underneath.
+const PARK_EDGE := 169.0
+var _park := {}
+func _read_park() -> void:
+	for v:Vector3 in PineForestBase.TERRAIN.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var p := v+PineForestBase.ORIGIN-PineForestBase.MAP_OFFSET
+		if p.x<EAST+4 and p.z<262: _park[Vector2i(roundi(p.x),roundi(p.z))]=p.y
+
+func _approach(p:Vector3) -> float:
+	if p.x<153 or p.z<196: return p.y
+	var x := maxf(p.x,PARK_EDGE)
+	var a := Vector2i(floori(x),floori(p.z))
+	var top := 0.0
+	var weight := 0.0
+	for dx in 2:
+		for dz in [-1,0,1,2]:
+			var key := a+Vector2i(dx,dz)
+			if not _park.has(key): continue
+			var w := maxf(.01,1.6-Vector2(key).distance_to(Vector2(x,p.z)))
+			top+=_park[key]*w
+			weight+=w
+	if weight==0: return p.y
+	var y:float = top/weight-.04-1.6*smoothstep(PARK_EDGE+.3,PARK_EDGE+2.0,p.x)
+	return lerpf(p.y,y,smoothstep(153,PARK_EDGE-1.5,p.x)*smoothstep(196,204,p.z))
+
 func build(host:World, mountain:MeshInstance3D) -> void:
 	world=host
 	name="WestValley"
+	_read_park()
 	_ground(mountain)
 	_clan()
 	_gate_house()
@@ -119,26 +172,38 @@ func _ground(mountain:MeshInstance3D) -> void:
 			solid_from.append(1 if walk else 0)
 		else:
 			stays.append_array(index.slice(i,i+3))
-		if not walk: _kept.append_array([a,b,c])
+			_kept.append_array([a,b,c])
 	source[Mesh.ARRAY_INDEX]=stays
 	var rest := ArrayMesh.new()
 	rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,source)
 	mountain.mesh=rest
 	var faces := PackedVector3Array()
 	var solid := PackedVector3Array()
+	# Ground past the edge still stops bullets and cameras, but no path leads onto it.
+	var beyond := PackedVector3Array()
+	var approach := PackedVector3Array()
 	for i in range(0,mine.size(),3):
 		var mid := (mine[i]+mine[i+1]+mine[i+2])/3
 		var p := Vector2(mid.x,mid.z)
 		var away := minf(trail(p),minf(p.distance_to(CLAN)-17,p.distance_to(GATE)-12))
 		# Finer ground where the trail is painted and the stores are levelled.
 		var fine := _split(mine.slice(i,i+3),2) if away<34 else mine.slice(i,i+3)
-		for k in fine.size(): fine[k].y=_height(Vector2(fine[k].x,fine[k].z),fine[k].y)
+		for k in fine.size():
+			fine[k].y=_height(Vector2(fine[k].x,fine[k].z),fine[k].y)
+			fine[k].y=_approach(fine[k])
 		faces.append_array(fine)
-		if solid_from[i/3] and away<34: solid.append_array(fine)
+		if away<34 or not solid_from[i/3]:
+			var walk := solid if solid_from[i/3] else approach
+			for k in range(0,fine.size(),3):
+				var c := (fine[k]+fine[k+1]+fine[k+2])/3
+				(walk if _inside(Vector2(c.x,c.z),1.5) else beyond).append_array(fine.slice(k,k+3))
 		for k in range(0,fine.size(),3): _bin(fine,k)
 	var soil:Material = world.pine_soil
 	add_child(_surface("WestGround",faces,soil))
 	_body(solid)
+	_body(beyond,false)
+	# This part is east of the seam, so the park's walking mesh covers it.
+	_body(approach,false).add_to_group(World.NAV_GROUP)
 	# Scenery past the south edge: the same ground, mirrored.
 	var edge := -INF
 	for p in points: edge=maxf(edge,p.z)
@@ -212,21 +277,22 @@ static func _surface(label:String, faces:PackedVector3Array, mat:Material) -> Me
 	node.material_override=mat
 	return node
 
-func _body(faces:PackedVector3Array) -> void:
+func _body(faces:PackedVector3Array, walkable:=true) -> StaticBody3D:
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
-	_shape(shape,Transform3D.IDENTITY,true)
+	return _shape(shape,Transform3D.IDENTITY,true,walkable)
 
-func _shape(shape:Shape3D, at:Transform3D, land:=false) -> void:
+func _shape(shape:Shape3D, at:Transform3D, land:=false, walkable:=true) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer=1|(PineForestBase.GROUND if land else 0)
 	body.collision_mask=0
-	body.add_to_group(GROUP)
+	if walkable: body.add_to_group(GROUP)
 	var col := CollisionShape3D.new()
 	col.shape=shape
 	col.transform=at
 	body.add_child(col)
 	add_child(body)
+	return body
 
 func _model(path:String, at:Vector2, yaw:float, size:float, solid:=true, sink:=0.0) -> Node3D:
 	var node:Node3D = (load(path) as PackedScene).instantiate()
@@ -276,7 +342,11 @@ func _clan() -> void:
 	_model("res://way/frontier/campfire-ring.glb",FIRE,0,1,false)
 	_lamp(FIRE,1.0,11,1.6)
 	_lamp(STORES.clan.at+Vector2(.8,-1),2.5,8,1.3)
-	_model("res://assets/env/models/survival/signpost.glb",Vector2(176,229.6),-PI/2,2.2,false)
+	_model("res://assets/env/models/survival/signpost.glb",Vector2(174,230),-PI/2,2.2,false)
+	# One more signpost where the lane leaves the park trail.
+	var post:Node3D = (load("res://assets/env/models/survival/signpost.glb") as PackedScene).instantiate()
+	post.transform=Transform3D(Basis(Vector3.UP,-PI/2).scaled(Vector3.ONE*2.2),Vector3(233,7.3,230))
+	add_child(post)
 	_keeper("clan")
 
 const HUT_YAW := 0.0
@@ -390,7 +460,7 @@ func navigation() -> NavigationRegion3D:
 	nav.geometry_source_group_name=GROUP
 	nav.cell_size=.4
 	nav.cell_height=.25
-	nav.agent_radius=.5
+	nav.agent_radius=.4
 	nav.agent_height=1.75
 	nav.agent_max_climb=.5
 	nav.agent_max_slope=50

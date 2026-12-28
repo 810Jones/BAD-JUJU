@@ -176,7 +176,11 @@ static func self_check() -> bool:
 	if objective_from(st, lines) != "Radio parts 5/5":
 		return false
 	var old: = {"day": 3, "look_chosen": true}
-	if str(ensure(old).step) != "campaign":
+	# A save from before the watch handoff meets Jones first. One with the watch carries on.
+	if str(ensure(old).step) != "pending":
+		return false
+	var met: = {"day": 3, "story": {"watch": true}}
+	if str(ensure(met).step) != "campaign":
 		return false
 	return true
 
@@ -260,7 +264,7 @@ func _process(delta:float) -> void:
 		_open_dialogue("jones_intro")
 	_tutorial_tick(st)
 	if generator_model:
-		generator_model.visible = bool(st.get("generator_unlocked", false))
+		generator_model.visible = _generator_shown(st)
 	if jones:
 		jones.visible = not bool(st.get("jones_departed", false)) and st.chapter <= 3 and st.step != "complete"
 	if _dialogue_kind != "" or st.step != "campaign":
@@ -291,6 +295,8 @@ func _process(delta:float) -> void:
 		if needs_school:
 			_mark_route(SCHOOL, "Abandoned school")
 			final_tracker.text = "Deep Forest secured\nFind the school • Inspect the flood valve" + trail_hint
+		elif DEMO_ENDS_AT_SCHOOL and not st.get("demo_end_seen",false) and not basement and not game.has_meta("forest_lock"):
+			_open_demo_end()
 	if st.step == "campaign" and not game.run.get("downed",false):
 		_campaign(delta,st)
 	elif st.step == "cutscene":
@@ -377,6 +383,8 @@ func _show_step(step: String) -> void :
 
 
 const SCHOOL := Vector3(-322, 0, 22)
+# The story stops at the flood valve until the swamp is ready. Set this to false when it is.
+const DEMO_ENDS_AT_SCHOOL := true
 var basement: Node3D
 var school_floor := 0
 
@@ -421,6 +429,30 @@ func _leave_school() -> void:
 	game.cam_look = game.cam_target
 	_close_dialogue()
 
+func _open_demo_end() -> void:
+	ensure(game.run).demo_end_seen = true
+	_save()
+	var title := Label.new()
+	title.name = "DemoTitle"
+	title.text = "BAD JUJU"
+	title.add_theme_font_override("font",speaker_label.get_theme_font("font"))
+	title.add_theme_font_size_override("font_size",56 if get_viewport().get_visible_rect().size.x < 500 else 96)
+	title.add_theme_color_override("font_color",OmjIntro.C_GLOW)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title.anchor_bottom = .6
+	fade.add_child(title)
+	fade.color = Color(0,0,0,.88)
+	fade.visible = true
+	_open_dialogue("demo_end")
+
+func _close_demo_end(to_menu:bool) -> void:
+	fade.visible = false
+	fade.get_node("DemoTitle").queue_free()
+	_close_dialogue()
+	if to_menu: game._quit_to_menu()
+
 func _inspect_school() -> void:
 	var st := ensure(game.run)
 	st.school_searched = maxi(int(st.get("school_searched",0)), school_floor)
@@ -429,6 +461,32 @@ func _inspect_school() -> void:
 		game._update_markers()
 	_save()
 	_show_dialogue_root()
+
+func _generator_shown(st:Dictionary) -> bool:
+	return int(st.chapter) >= 5 and not Ravine.active(game.run)
+
+func _can_wait(st:Dictionary) -> bool:
+	if st.step != "campaign" or st.chapter != 6 or not st.get("radio_heard",false): return false
+	if game.cycle.phase != "day" or game.player.position.distance_to(game.world.on_terrain(CAMP)) > 6: return false
+	for z in game.zombies:
+		if not z.dead and z.position.distance_to(game.player.position) < 16: return false
+	return true
+
+func _wait_for_night() -> void:
+	game.set_meta("forest_lock",true)
+	fade.visible=true
+	fade.color=Color.TRANSPARENT
+	var dim:=create_tween()
+	dim.tween_property(fade,"color:a",1.0,.6)
+	await dim.finished
+	game.cycle.t=game.cycle.length()-1.0
+	await get_tree().create_timer(1.2).timeout
+	var lift:=create_tween()
+	lift.tween_property(fade,"color:a",0.0,.8)
+	await lift.finished
+	fade.visible=false
+	game.remove_meta("forest_lock")
+	_save()
 
 func _jones_site() -> Vector3:
 	if not Ravine.active(game.run): return CAMP
@@ -459,6 +517,7 @@ func _prompt() -> String:
 	if bool(st.get("food_truck_known", false)) and game.player.position.distance_to(FOOD_TRUCK) < 5.0:
 		return "Enter food truck gun shop"
 	if st.step == "campaign" and _near(st.chapter,st.count):
+		if _can_wait(st): return "Wait for nightfall"
 		return _action(st.chapter,st.count)
 	return ""
 
@@ -498,6 +557,9 @@ func _interact() -> bool:
 		return true
 	if _prompt() == "Speak to Agent Jones":
 		_open_dialogue("jones_departure")
+		return true
+	if _prompt() == "Wait for nightfall":
+		_wait_for_night()
 		return true
 	if _prompt() == "Talk to Lusth":
 		_open_dialogue("lusth_social")
@@ -644,14 +706,21 @@ func _place_world() -> void :
 	root.add_child(route_label)
 	game.add_child(root)
 	generator_model = _mesh(root, "factory/machine", "StoryGenerator", CAMP + Vector3(6.2, 0, -3.4), 0.4, 0.75)
-	generator_model.visible = bool(ensure(game.run).get("generator_unlocked", false))
+	generator_model.visible = _generator_shown(ensure(game.run))
+	if generator_model.mesh:
+		var casing := Cc0Surfaces.copy("rusty_metal")
+		casing.albedo_color = Color("6d7462")
+		generator_model.material_override = casing
 	beacon = OmniLight3D.new()
 	beacon.position = GEN + Vector3.UP * 2
 	beacon.light_color = Color("ffb45e")
 	beacon.omni_range = 9
 	root.add_child(beacon)
 	beacon.visible = false
-	actor = _mesh(root,"pirate/crate","Evidence",PACK,0,1)
+	actor = preload("res://assets/cc0/models/wooden_crate_01/wooden_crate_01_1k.gltf").instantiate()
+	actor.name = "Evidence"
+	actor.position = PACK
+	root.add_child(actor)
 	actor.visible = false
 	lusth = Player.new()
 	lusth.name = "Lusth"
@@ -695,7 +764,6 @@ func _place_world() -> void :
 	lamp.omni_range=7
 	food_truck.add_child(lamp)
 	food_truck.visible = false
-	_mesh(root,"pirate/boat-row-small","GroundedSkiff",REPAIR_AT+Vector3(5,0,7),0.65,1.6)
 	_mesh(root,"survival/signpost","Quarantine",NEST+Vector3(4,0,-3),0.3,1.4)
 	var warning := Label3D.new()
 	warning.text = "ARMY SURVEY  /  06\nWATER UNSAFE"
@@ -705,8 +773,6 @@ func _place_world() -> void :
 	warning.modulate = Color("e9bd75")
 	warning.visibility_range_end = 9
 	root.add_child(warning)
-	_mesh(root,"car/truck","SupplyTruck",TRUCK,0.4,1.0)
-	_mesh(root,"car/truck","MedicalTruck",TRUCK2,-0.6,1.0)
 	for prop in root.get_children():
 		if prop != route_label:
 			var offset:float = prop.position.y
@@ -1205,7 +1271,7 @@ func _show_dialogue_root() -> void:
 			var searched := int(st.get("school_searched",0)) >= school_floor
 			speaker_label.text = "ABANDONED SCHOOL • B%d" % school_floor
 			var descriptions := ["A class roster lies on the teacher’s desk.", "A ledger sits among the classroom records.", "Black water seeps through the boiler room drain."]
-			var clues := ["The last class was sent downstairs. Someone circled the basement archive.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "Seven rings mark the valve. The flooded passage leads to the swamp."]
+			var clues := ["The last class was sent downstairs. Someone circled the basement archive.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "Seven rings mark the valve. It turns. Far below, the water starts to drain."]
 			line_label.text = clues[school_floor-1] if searched else descriptions[school_floor-1]
 			if not searched:
 				_dialogue_choice(["Read roster", "Read ledger", "Inspect flood valve"][school_floor-1], _inspect_school)
@@ -1214,6 +1280,11 @@ func _show_dialogue_root() -> void:
 			if school_floor > 1:
 				_dialogue_choice("Go up one floor", _school_room.bind(school_floor-1))
 			_dialogue_choice("Return outside", _leave_school)
+		"demo_end":
+			speaker_label.text = "END OF THE DEMO"
+			line_label.text = "The water under the school is going down. Whatever it was hiding can wait until next time. Thanks for playing."
+			_dialogue_choice("Keep exploring", _close_demo_end.bind(false))
+			_dialogue_choice("Main menu", _close_demo_end.bind(true))
 		"lusth":
 			speaker_label.text = "LUSTH"
 			line_label.text = "Jones sent you? I thought the infected had me. Thanks for coming."

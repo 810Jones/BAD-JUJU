@@ -62,10 +62,16 @@ func start(body: int) -> void:
 func at_store(id: String) -> void:
 	game._clear_zombies()
 	# Jones introduces himself on a new run. That is not what is tested here.
-	game.get_node("ForestStory")._close_dialogue()
+	game.get_node("ForestStory")._take_watch()
 	game.player.position = game.world.on_terrain(WestValley.spot(WestValley.STORES[id].stand))
 	await physics_frame
 	await physics_frame
+
+func safe(id: String) -> void:
+	var hp: float = game.run.hp
+	for i in 90:
+		await process_frame
+	expect(not game.player.in_dead_zone and game.run.hp >= hp and not game.ui.rad_rect.visible, "no radiation at the %s" % id)
 
 func stores(body: int) -> void:
 	var who: String = ["man", "woman"][body]
@@ -73,6 +79,7 @@ func stores(body: int) -> void:
 	var shop = game.ui.clothing_store
 	expect(Clothing.dressed(game.profile.look, game.run).wear.top == "", who + " starts in plain clothes")
 	await at_store("clan")
+	await safe("clan")
 	expect(game._interact_text() == WestValley.STORES.clan.prompt, who + " is offered the clan's clothes: " + game._interact_text())
 	game.profile.coins = 50
 	game._interact()
@@ -99,6 +106,7 @@ func stores(body: int) -> void:
 	var look := Clothing.dressed(game.profile.look, game.run)
 	expect(look.wear.top == "polo" and look.dye.top == 7, "outfit survives saving")
 	await at_store("gate")
+	await safe("gate")
 	expect(game._interact_text() == WestValley.STORES.gate.prompt, who + " is offered the Gate House clothes")
 	game.profile.coins = 60
 	game._interact()
@@ -129,7 +137,7 @@ func loot() -> void:
 	rng.seed = 4
 	for i in 4000:
 		for find in LootTable.roll(LootTable.TIERS.keys()[i % LootTable.TIERS.size()], rng, {"pistol": false, "melee": []}, "forest"):
-			seen[find.id] = int(seen.get(find.id, 0)) + 1
+			seen[find.item] = int(seen.get(find.item, 0)) + 1
 	print("loot rolls: ", seen)
 	for group in LootTable.GROUPS:
 		for id in LootTable.GROUPS[group]:
@@ -155,6 +163,18 @@ func walk() -> void:
 	body.position = game.world.on_terrain(game.world.get_spawn_point())
 	for i in 30:
 		await physics_frame
+	# Every way off the edge is held.
+	for at in [WestValley.CLAN, Vector2(140, 231), Vector2(60, 120), WestValley.GATE]:
+		for turn in 16:
+			var from := WestValley.spot(at)
+			var step := Vector3(cos(turn * TAU / 16), 0, sin(turn * TAU / 16)) * .5
+			for i in 160:
+				var to := from + step
+				from = to if PineForestBase.contains(to) else WestValley.hold(from, to)
+				if WestValley.plan(from).x > 173:
+					break
+			if not PineForestBase.contains(from):
+				expect(false, "the edge near %s does not hold" % str(at))
 	for id in ["clan", "gate", "park"]:
 		var to: Vector3 = game.world.get_spawn_point() if id == "park" else WestValley.spot(WestValley.STORES[id].stand)
 		to = game.world.on_terrain(to)
@@ -171,13 +191,17 @@ func walk() -> void:
 				var heading := d.normalized()
 				if i > 75 and i % 90 < 35:
 					heading = heading.rotated(1.35)
+				var before := body.position
 				body.move(heading, 1. / 60)
 				if not PineForestBase.contains(body.position):
-					expect(false, "left the map at %s" % str(body.position - PineForestBase.MAP_OFFSET))
-					return
+					# The game holds the player at the edge in the same way.
+					if WestValley.contains(before):
+						body.position = WestValley.hold(before, body.position)
+					else:
+						body.position.x = maxf(body.position.x, PineForestBase.MAP_OFFSET.x + PineForestBase.BOUNDS.position.x)
 				if i % 20 == 0:
 					await physics_frame
 				if i == 899:
 					expect(false, "blocked at %s on the way to the %s" % [str(body.position - PineForestBase.MAP_OFFSET), id])
 					return
-		expect(id == "park" or WestValley.store_near(body.position) == id, "walked to the %s" % id)
+		expect(body.position.distance_to(to) < 2, "walked to the %s" % id)
