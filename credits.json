@@ -18,6 +18,12 @@
     "link": "https://opengameart.org/"
   },
   {
+    "asset": "Survivor clothing, hair and accessories (43 items, listed in way/SOURCES.md)",
+    "author": "MakeHuman team, MRT (toigo), Elvaerwyn, Rehman Polanski, Cortu Johnstone, MrGreaterThan, culturalibre, AEthelraed Unraed, Joel Palmius, spamrakuen",
+    "license": "CC0",
+    "link": "https://static.makehumancommunity.org/assets/assetpacks.html"
+  },
+  {
     "asset": "Poly Haven models and textures (firs, roots, shrubs, ferns, mud)",
     "author": "Poly Haven",
     "license": "CC0",
@@ -58,11 +64,5 @@
     "author": "Quaternius",
     "license": "CC0 1.0",
     "link": "https://poly.pizza/m/OgrROxABGT"
-  },
-  {
-    "asset": "Survivor clothing, hair and accessories (43 items, listed in way/SOURCES.md)",
-    "author": "MakeHuman team, MRT (toigo), Elvaerwyn, Rehman Polanski, Cortu Johnstone, MrGreaterThan, culturalibre, AEthelraed Unraed, Joel Palmius, spamrakuen",
-    "license": "CC0",
-    "link": "https://static.makehumancommunity.org/assets/assetpacks.html"
   }
 ]
