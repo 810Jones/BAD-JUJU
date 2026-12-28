@@ -107,6 +107,9 @@ const PLAYER: = {
 	"injured_walk": {"files": ["injured walk", "pl_injured_walk"], "ph": "limp", "loop": true, "speed": 1.0}, 
 	"injured_run": {"files": ["injured run", "pl_injured_run"], "alias": {"role": "injured_walk", "rate": 1.5}, "ph": "limp", "ph_speed": 1.5, "loop": true, "speed": 1.6}, 
 
+	"injured_back": {"files": ["injured walk backwards"], "ph": "limp", "ph_speed": -1.0, "loop": true, "speed": 0.9}, 
+	"injured_run_back": {"files": ["injured run backwards"], "ph": "limp", "ph_speed": -1.5, "loop": true, "speed": 1.7}, 
+
 	"carry": {"files": ["box idle", "carrying", "pl_carry"], "ph": "carry", "loop": true}, 
 	"carry_move": {"files": ["box walk arc", "pl_carry_walk"], "alias": {"role": "carry"}, "ph": "carry", "loop": true}, 
 	"drag": {"files": ["pull heavy object", "pulling", "drag body", "pl_drag"], "ph": "drag", "loop": true, "speed": 1.0}, 
@@ -194,6 +197,9 @@ const BOSS: = {
 
 const EMOTES: = ["wave", "cheer", "point", "salute", "dance", "taunt", "clap", "victory"]
 const LIBS: = {"player": "res://assets/anim/player.res", "zombie": "res://assets/anim/zombie.res", "boss": "res://assets/anim/boss.res"}
+# Converted by tools/import_universal_anims.gd and tools/import_mixamo_packs.gd;
+# their clips join the player library.
+const EXTRA_PLAYER_LIBS: = ["res://assets/anim/universal.res", "res://assets/anim/mixamo_packs.res"]
 const REF_HEIGHT: = 1.8
 
 # Every male character plays MALE_CLIPS and every female character plays the
@@ -204,14 +210,53 @@ const MALE_CLIPS: = {
 	"run": "running",
 	"sprint": "standard_run",
 	"walk_back": "walk",
-	"run_back": "pistol_run_backward",
+	"run_back": "unarmed_run_back",
 	"strafe_run_l": "left_strafe",
 	"strafe_run_r": "right_strafe",
 	"jump_pistol_run": "pistol_jump_2",
 	"melee_blade": "sword_and_shield_attack_4",
 	"death": "sword_and_shield_death",
-	"death_b": "sword_and_shield_death",
+	"death_b": "ual_death01",
 	"death_c": "sword_and_shield_death",
+	"crouch_idle": "ual_crouch_idle_loop",
+	"crouch_walk": "ual_crouch_fwd_loop",
+	"crouch_back": "ual_crouch_fwd_loop",
+	"swim": "ual_swim_fwd_loop",
+	"tread": "ual_swim_idle_loop",
+	"drown": "ual_swim_idle_loop",
+	"hit_front": "ual_hit_chest",
+	"hit_back": "ual_hit_head",
+	"downed_fall": "ual_hit_knockback",
+	"downed": "ual_laytoidle",
+	"revive_getup": "ual_laytoidle",
+	"revive_helper": "ual_fixing_kneeling",
+	"build": "ual_fixing_kneeling",
+	"terminal": "ual_interact",
+	"pickup": "ual_pickup_table",
+	"fire_pistol": "ual_pistol_shoot",
+	"reload_pistol": "ual_pistol_reload",
+	"throw": "ual_overhandthrow",
+	"carry": "ual_walk_carry_loop",
+	"machine_refuel": "ual_farm_watering",
+	"emote_dance": "ual_dance_loop",
+	"emote_taunt": "standing_taunt_chest_thump",
+	"emote_victory": "standing_taunt_battlecry",
+	"gasp": "injured_hurting_idle",
+	"idle_aim": "rifle_aiming_idle",
+	"aim_rifle": "rifle_aiming_idle",
+	"aim_smg": "rifle_aiming_idle",
+	"aim_shotgun": "rifle_aiming_idle",
+	"fire": "firing_rifle",
+	"fire_smg": "firing_rifle",
+	"fire_shotgun": "firing_rifle",
+	"reload": "reloading",
+	"reload_smg": "reloading",
+	"reload_shotgun": "reloading",
+	"melee_swing": "standing_melee_attack_horizontal",
+	"melee_2h": "standing_melee_attack_downward",
+	"draw": "unarmed_equip_over_shoulder",
+	"injured_back": "injured_walk_backwards",
+	"injured_run_back": "injured_run_backwards",
 }
 const FEMALE_CLIPS: = {
 	"idle": "idle_f",
@@ -225,9 +270,20 @@ const FEMALE_CLIPS: = {
 	"jump_up": "jump_up_f",
 }
 # Playback rate baked into a role. A negative rate plays the clip backward.
-const CLIP_RATES: = {"sprint": 1.25, "walk_back": -1.0}
+const CLIP_RATES: = {"sprint": 1.25, "walk_back": -1.0, "crouch_walk": 1.8, "crouch_back": -1.8, "drown": 1.6,
+	"run_back": 1.5, "injured_run": 1.3, "injured_back": 1.4, "injured_run_back": 1.7,
+	"melee_swing": 1.5, "melee_2h": 1.5, "fire_smg": 1.6, "fire_shotgun": 0.7}
 # Part of the clip to keep. The slash connects 0.27 s in, matching CombatPose.HIT_AT.
-const CLIP_TRIMS: = {"melee_blade": Vector2(0.2, 0.9)}
+# Downed holds the lying pose that getting up starts from.
+const CLIP_TRIMS: = {
+	"melee_blade": Vector2(0.2, 0.9),
+	"downed": Vector2(0.0, 0.05),
+	"melee_swing": Vector2(0.5, 1.5),
+	"melee_2h": Vector2(0.3, 1.6),
+	"draw": Vector2(0.3, 1.3),
+	"gasp": Vector2(0.4, 3.2),
+	"revive_helper": Vector2(0.7, 4.4),
+}
 # Seconds in the source clip when the feet leave the ground and touch down.
 const JUMP_WINDOWS: = {
 	"jump_up": Vector2(0.72, 1.32),

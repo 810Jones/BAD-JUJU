@@ -7,7 +7,25 @@ const GAITS: = {
 	"walk": Vector2(0, 1.6), "walk back": Vector2(0, -1.6), "walk left": Vector2(-1.6, 0), "walk right": Vector2(1.6, 0),
 	"run": Vector2(0, 4.0), "run back": Vector2(0, -4.0), "run left": Vector2(-4.0, 0), "run right": Vector2(4.0, 0),
 	"sprint": Vector2(0, 6.2),
+	"crouch walk": Vector2(0, 2.0), "crouch back": Vector2(0, -2.0),
+	"hurt walk": Vector2(0, 1.6), "hurt back": Vector2(0, -1.6), "hurt run": Vector2(0, 4.0), "hurt run back": Vector2(0, -4.0),
+	"pistol walk": Vector2(0, 1.6), "pistol run": Vector2(0, 4.0), "pistol back": Vector2(0, -1.6), "pistol left": Vector2(-1.6, 0), "pistol right": Vector2(1.6, 0),
+	"rifle walk": Vector2(0, 1.6), "rifle run": Vector2(0, 4.0),
 }
+# Moves played once from standing: what is held, then the longest it may take.
+const ACTIONS: = {
+	"hit": ["", 1.0], "reload pistol": ["pistol", 2.0], "fire pistol": ["pistol", 1.0], "reload rifle": ["rifle", 2.6], "reload shotgun": ["shotgun", 2.6], "fire rifle": ["rifle", 1.0], "fire smg": ["smg", 1.0], "fire shotgun": ["shotgun", 1.0],
+	"throw": ["", 1.6], "out of breath": ["", 3.2],
+	"pick up": ["", 1.2], "use panel": ["", 2.4], "refuel": ["", 4.2], "knocked down, up": ["", 4.0],
+}
+const HOLDS: = {"swim": "swim", "tread": "tread", "downed": "downed", "helper": "revive_helper", "emote_4": "emote_dance", "emote_5": "emote_taunt", "emote_7": "emote_victory", "hurt": "injured_idle"}
+# weapon: swung as a heavy attack, as main.gd does
+const SWINGS: = {"machete": false, "bat": false, "crowbar": false, "axe": true, "sledgehammer": true}
+const JOINTS: = ["Hips", "Chest", "Head", "LeftHand", "RightHand", "LeftLowerLeg", "RightLowerLeg", "LeftToes", "RightToes"]
+# Share of the speed a planted toe may slip. Mixamo's own backward clips scuff:
+# up to 36% in the run and 41% in the limp, measured on the untouched clips.
+const SLIDE: = 0.25
+const SCUFFS: = {"run back": 0.3, "hurt back": 0.4, "hurt run back": 0.35}
 const FEET: = ["LeftToes", "RightToes"]
 var failed: = 0
 var floors: = {}
@@ -27,8 +45,15 @@ func _run() -> void :
 		await _jump(who, 0.0)
 	for who in WHO:
 		await _jump(who, 4.0)
-	for who in WHO:
-		await _slash(who)
+	for weapon in SWINGS:
+		for who in WHO:
+			await _swing(who, weapon, SWINGS[weapon])
+	for move in ACTIONS:
+		for who in WHO:
+			await _action(who, move, ACTIONS[move][0], ACTIONS[move][1])
+	for state in HOLDS:
+		for who in WHO:
+			await _hold(who, state, HOLDS[state])
 	for who in WHO:
 		await _death(who)
 	print("PASS every move" if failed == 0 else "FAILED %d checks" % failed)
@@ -84,6 +109,10 @@ func _stand(who: String) -> void :
 func _gait(who: String, move: String, v: Vector2) -> void :
 	var g: = _make(who)
 	var m: = Locomotion.new()
+	m.crouch = move.begins_with("crouch")
+	m.injured = move.begins_with("hurt")
+	if move.get_slice(" ", 0) in ["pistol", "rifle"]:
+		g.hold("gun", move.get_slice(" ", 0), true)
 	for i in 90:
 		await _step(g, m, v)
 	var low: = 9.0
@@ -110,7 +139,7 @@ func _gait(who: String, move: String, v: Vector2) -> void :
 				slide.append(((Vector2(b.x - a.x, b.z - a.z) * 60.0) + ground).length())
 	slide.sort()
 	var skate: float = slide[slide.size() / 2] / v.length() if not slide.is_empty() else 1.0
-	_report(move, who, absf(low - floors[who]) < 0.05 and drift < 0.25 and skate < 0.25, "toe height %.3f, drift %.2f m, foot slide %d%%" % [low, drift, roundi(skate * 100.0)])
+	_report(move, who, absf(low - floors[who]) < 0.05 and drift < 0.25 and skate < SCUFFS.get(move, SLIDE), "toe height %.3f, drift %.2f m, foot slide %d%%" % [low, drift, roundi(skate * 100.0)])
 	g.free()
 
 
@@ -141,28 +170,96 @@ func _jump(who: String, speed: float) -> void :
 	g.free()
 
 
-func _slash(who: String) -> void :
+# The weapon has to be out in front when the game counts the hit: the hand may
+# not reach its furthest point long before or after that.
+func _swing(who: String, weapon: String, heavy: bool) -> void :
 	var g: = _make(who)
 	var m: = Locomotion.new()
-	g.hold("melee", "machete", false)
-	for i in 60:
+	g.hold("melee", weapon, false)
+	for i in 120:
 		await _step(g, m, Vector2.ZERO)
-	var hit: = g.swing(false)
-	var fastest: = 0.0
+	var hit: = g.swing(heavy)
 	var at: = 0.0
 	var reach: = 0.0
-	var last: = _bone(g, "RightHand")
 	for i in 60:
 		await _step(g, m, Vector2.ZERO)
 		var hand: = _bone(g, "RightHand")
-		# Lifting the blade off the hip also moves forward, so time the strike
-		# only once the hand is above the neck.
-		if hand.y > _bone(g, "Neck").y and hand.z - last.z > fastest:
-			fastest = hand.z - last.z
+		if hand.z > reach:
+			reach = hand.z
 			at = i / 60.0
-		reach = maxf(reach, hand.z)
-		last = hand
-	_report("blade slash", who, absf(at - hit) < 0.08 and reach > 0.45, "hand swings forward fastest at %.2f s, hit counted at %.2f s, reach %.2f m" % [at, hit, reach])
+	_report("swing " + weapon, who, absf(at - hit) < 0.08 and reach > 0.45, "hand furthest forward at %.2f s, hit counted at %.2f s, reach %.2f m" % [at, hit, reach])
+	g.free()
+
+
+func _pose_of(g: GameCharacter) -> Array:
+	return JOINTS.map(func(b): return _bone(g, b))
+
+
+func _gap(a: Array, b: Array) -> float:
+	var most: = 0.0
+	for i in a.size():
+		most = maxf(most, (a[i] as Vector3).distance_to(b[i]))
+	return most
+
+
+func _lowest(pose: Array) -> float:
+	return pose.map(func(p): return p.y).min()
+
+
+# The body has to visibly move, stay out of the floor and settle back.
+func _action(who: String, move: String, gun: String, longest: float) -> void :
+	var g: = _make(who)
+	var m: = Locomotion.new()
+	if gun != "":
+		g.hold("gun", gun, false)
+	for i in 60:
+		await _step(g, m, Vector2.ZERO)
+	var before: = _pose_of(g)
+	match move:
+		"hit": g.hurt()
+		"reload pistol": g.reload(1.5)
+		"reload rifle", "reload shotgun": g.reload(2.0)
+		"fire pistol", "fire rifle", "fire smg", "fire shotgun": g.fire()
+		"out of breath": g.act("gasp")
+		"throw": g.throw_item()
+		"pick up": g.pickup_anim()
+		"use panel": g.act("panel")
+		"refuel": g.act("refuel")
+		"knocked down, up":
+			g.anim_ctl.full("downed_fall")
+			m.downed = true
+	var moved: = 0.0
+	var low: = 9.0
+	var settled: = 0.0
+	for i in int((longest + 1.0) * 60.0):
+		if move == "knocked down, up" and i == 90:
+			m.downed = false
+			g.anim_ctl.set_state("stand")
+			g.anim_ctl.full("revive_getup")
+		await _step(g, m, Vector2.ZERO)
+		var now: = _pose_of(g)
+		moved = maxf(moved, _gap(now, before))
+		low = minf(low, _lowest(now))
+		if _gap(now, before) > 0.12:
+			settled = i / 60.0
+	_report(move, who, moved > 0.04 and low > -0.04 and settled < longest, "moves %.2f m, lowest %.3f, settled after %.2f s" % [moved, low, settled])
+	g.free()
+
+
+func _hold(who: String, state: String, role: String) -> void :
+	var g: = _make(who)
+	for i in 30:
+		await process_frame
+	var before: = _pose_of(g)
+	g.pose.enabled_w = 0.0
+	g.anim_ctl.set_state(state)
+	var low: = 9.0
+	for i in 90:
+		await process_frame
+		if i > 20:
+			low = minf(low, _lowest(_pose_of(g)))
+	var ok: = g.anim_ctl.is_real(role) and _gap(_pose_of(g), before) > 0.15 and low > -0.09
+	_report(state, who, ok, "lowest %.3f" % low)
 	g.free()
 
 

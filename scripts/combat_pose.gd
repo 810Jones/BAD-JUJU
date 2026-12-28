@@ -40,8 +40,11 @@ var support: Variant = null
 var relax_w: = 0.0
 # True while the playing clip has its own arm motion, so empty hands follow it.
 var clip_arms: = false
-# True while a swing is played by an animation clip instead of posed here.
-var clip_swing: = false
+# Counts down while an animation clip drives the hands instead of this pose.
+var clip_t: = 0.0
+var clip_w: = 0.0
+# While a clip swings a long weapon, the left hand holds the handle.
+var off_hand: = false
 var talk_mode: = ""
 var talk_w: = 0.0
 var move_speed: = 0.0
@@ -115,11 +118,22 @@ func _start(a: String, dur: = 0.0) -> void :
 			action_len = dur
 
 
+func is_acting() -> bool:
+	return action != "" or clip_t > 0.0
+
+
+func follow_clip(dur: float) -> void :
+	clip_t = dur
+	off_hand = false
+
+
 func tick(delta: float) -> void :
+	clip_t = maxf(0.0, clip_t - delta)
+	clip_w = move_toward(clip_w, 1.0 if clip_t > 0.0 else 0.0, delta * (12.0 if clip_t > 0.0 else 6.0))
 	var want_aim: = aiming and stance in ["pistol", "rifle"]
 	aim_w = move_toward(aim_w, 1.0 if want_aim else 0.0, delta * (6.0 if want_aim else 3.0))
 	recoil = maxf(0.0, recoil - delta * 7.0)
-	relax_w = move_toward(relax_w, 1.0 if stance == "melee" or (stance == "none" and not clip_arms) else 0.0, delta * 5.0)
+	relax_w = move_toward(relax_w, 1.0 if stance == "melee" or (stance == "none" and not clip_arms and enabled_w > 0.0) else 0.0, delta * 5.0)
 	talk_w = move_toward(talk_w, 1.0 if talk_mode != "" else 0.0, delta * 5.0)
 	if talk_mode != "":
 		_talk_last = talk_mode
@@ -164,7 +178,7 @@ func _process_modification_with_delta(delta: float) -> void :
 		rpole = R * 1.0 - U * 0.5
 		w = aim_w
 
-	if action in ["light", "heavy"] and not clip_swing:
+	if action in ["light", "heavy"]:
 		var k: = _sample(SWING[action], action_t)
 		var g: Vector3 = chest + (R * k[0] + U * k[1] + F * k[2]) * L
 		rh = g
@@ -187,8 +201,6 @@ func _process_modification_with_delta(delta: float) -> void :
 
 
 	var bw: = maxf(relax_w, talk_w)
-	if clip_swing and action == "light":
-		bw *= 1.0 - _env(action_t, action_len)
 	if bw > 0.001 and not (stance in ["pistol", "rifle"] and aim_w > 0.0):
 		var rel: = _relaxed(chest, F, U, R, L)
 		var rb: Vector3 = rel[0]
@@ -214,7 +226,7 @@ func _process_modification_with_delta(delta: float) -> void :
 		lh = support if action == "" and stance in ["pistol", "rifle"] else null
 		w = 1.0 if lh != null else 0.0
 		yaw = 0.0
-	w *= enabled_w
+	w *= enabled_w * (1.0 - clip_w)
 	if yaw != 0.0 or pitch != 0.0:
 		var sp: Transform3D = sk.get_bone_global_pose(_b.Spine2)
 		var rot: = Basis(U, yaw * w) * Basis(R, pitch)
@@ -226,12 +238,19 @@ func _process_modification_with_delta(delta: float) -> void :
 			lh = chest + rot * (lh - chest)
 	if w <= 0.001:
 		_update_grip(sk, F)
+		_hold_handle(sk, lpole)
 		return
 	if rh != null:
 		_two_bone(sk, _b.RightArm, _b.RightForeArm, _b.RightHand, rh, rpole, w)
 	if lh != null:
 		_two_bone(sk, _b.LeftArm, _b.LeftForeArm, _b.LeftHand, lh, lpole, w)
 	_update_grip(sk, F)
+	_hold_handle(sk, lpole)
+
+
+func _hold_handle(sk: Skeleton3D, pole: Vector3) -> void :
+	if off_hand and clip_w > 0.001:
+		_two_bone(sk, _b.LeftArm, _b.LeftForeArm, _b.LeftHand, grip - grip_dir * 0.18 * _len, pole, clip_w)
 
 
 

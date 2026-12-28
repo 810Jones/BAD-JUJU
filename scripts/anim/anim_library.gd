@@ -16,6 +16,12 @@ static func real_library(kind: String) -> AnimationLibrary:
 		var lib: AnimationLibrary = null
 		if path != "" and ResourceLoader.exists(path):
 			lib = load(path) as AnimationLibrary
+		if kind == "player" and lib != null:
+			for extra_path in AnimRoles.EXTRA_PLAYER_LIBS:
+				var extra: AnimationLibrary = load(extra_path)
+				for clip in extra.get_animation_list():
+					if not lib.has_animation(clip):
+						lib.add_animation(clip, extra.get_animation(clip))
 		_real[kind] = lib
 	return _real[kind]
 
@@ -55,6 +61,9 @@ static func build(model_key: String, sk: Skeleton3D) -> Dictionary:
 			if kind == "player":
 				if AnimRoles.CLIP_TRIMS.has(role):
 					a = _trim(a, AnimRoles.CLIP_TRIMS[role].x, AnimRoles.CLIP_TRIMS[role].y)
+				if (a.loop_mode != Animation.LOOP_NONE) != bool(spec.get("loop", false)):
+					a = a.duplicate()
+					a.loop_mode = Animation.LOOP_LINEAR if bool(spec.get("loop", false)) else Animation.LOOP_NONE
 				if AnimRoles.CLIP_RATES.has(role):
 					a = _rated(a, AnimRoles.CLIP_RATES[role])
 				if AnimRoles.JUMP_WINDOWS.has(clip_name):
@@ -244,7 +253,7 @@ static func has_real(kind: String, role: String) -> bool:
 	var real: = real_library(kind)
 	if real == null:
 		return false
-	if real.has_animation(role):
+	if real.has_animation(AnimRoles.player_clip("", role) if kind == "player" else role):
 		return true
 	var spec: Dictionary = AnimRoles.roles(kind).get(role, {})
 	return spec.has("alias") and real.has_animation(str(spec.alias.role))
