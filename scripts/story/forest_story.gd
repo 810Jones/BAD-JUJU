@@ -232,6 +232,7 @@ func _process(delta:float) -> void:
 	if game.mode=="menu" and game.has_meta("jones_lab"):
 		game.remove_meta("jones_lab")
 		lab.visible=false
+		game.player.floor_constant_speed=false
 		game.ui.minimap.visible=true
 	if game.mode != "play" or game.run.is_empty() or game.ui.loading_hold:
 		if basement and game.mode == "menu":
@@ -471,6 +472,9 @@ func _interact() -> bool:
 				_spawn_jones()
 				if ensure(game.run).get("jones_departed",false): jones.visible=false
 				_save()
+			"Inspect specimens":_open_dialogue("specimens")
+			"Examine clock":_open_dialogue("clock")
+			"Army archive":_open_dialogue("archive")
 			"Talk to Jones":_open_dialogue("jones_social")
 			"Rest • Save • Craft":_open_dialogue("workbench")
 			"Use catwalk access","Lift controls":_open_dialogue("decks")
@@ -633,7 +637,7 @@ func _place_world() -> void :
 	route_label = Label3D.new()
 	route_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	route_label.font_size = 42
-	route_label.pixel_size = 0.008
+	route_label.pixel_size = 0.0045
 	route_label.modulate = Color("ffcf83")
 	route_label.no_depth_test = true
 	route_label.visible = false
@@ -1112,6 +1116,7 @@ var dialogue_light:OmniLight3D
 func _open_dialogue(kind: String) -> void:
 	game.ui.visible = false
 	_dialogue_kind = kind
+	if game.has_meta("jones_lab"):lab.inspect(kind)
 	game.set_meta("forest_lock", true)
 	var subject: Node3D = null
 	if kind in ["lusth", "lusth_social"]:
@@ -1147,6 +1152,26 @@ func _show_dialogue_root() -> void:
 	_clear_choices()
 	card.visible = true
 	match _dialogue_kind:
+		"clock":
+			speaker_label.text="MIKLAT   /   WALL CLOCK"
+			line_label.text="The second hand ticks backwards. Scratched into the rim are four words. “Read the samples backwards.”"
+			_dialogue_choice("Remember the instruction",_remember.bind("clock_seen"))
+		"specimens":
+			speaker_label.text="LAB NOTES   /   SWAMP WATER"
+			line_label.text="Three jars from the Army convoy. Someone underlined the last digit of each tag.  07   12   14"
+			_dialogue_choice("Record the tags",_remember.bind("samples_seen"))
+		"archive":
+			speaker_label.text="ARMY ARCHIVE   /   SEALED"
+			if game.run.get("army_file",false):
+				speaker_label.text="FIELD REPORT   /   DAY ZERO"
+				line_label.text="Evacuation denied. Recover the seventh drum from the marsh. The men outside still answer to their names. Do not open the gate."
+			elif game.run.get("clock_seen",false) and game.run.get("samples_seen",false):
+				line_label.text="Three tumblers. The tag digits were 7, 2 and 4. Which combination?"
+				_dialogue_choice("7 • 2 • 4",_dialogue_reply.bind("The latch holds. Think about the direction of the clock."))
+				_dialogue_choice("4 • 2 • 7",_open_archive)
+			else:
+				line_label.text="A note covers the dial. “Check the specimen labels across the gallery. The clock by the exit tells you what to do.”"
+			_dialogue_choice("Step away",_close_dialogue)
 		"jones_social":
 			speaker_label.text="AGENT JONES"
 			line_label.text="Listen. Every time the coil hums, the water in those sample jars ripples. Even with the power off."
@@ -1224,6 +1249,9 @@ func _dialogue_reply(reply: String) -> void:
 
 
 func _close_dialogue() -> void:
+	if game.has_meta("jones_lab"):
+		game.player.visible=true
+		game.remove_meta("forest_cam")
 	if dialogue_light: dialogue_light.visible=false
 	game.ui.visible = true
 	if _dialogue_kind in ["lusth", "lusth_social", "jones_departure", "jones_intro", "jones_evac", "jones_social"]:
@@ -1264,6 +1292,17 @@ func _finish_radio() -> void:
 func _accept_evac() -> void:
 	_close_dialogue()
 	_advance(ensure(game.run))
+
+func _remember(key:String) -> void:
+	game.run[key]=true
+	_save()
+	_close_dialogue()
+
+func _open_archive() -> void:
+	game.run.army_file=true
+	game.audio.play("store_door",game.player.position,-7.)
+	_save()
+	_show_dialogue_root()
 
 func _rest() -> void:
 	game.run.hp=game._max_hp()
@@ -1421,7 +1460,7 @@ func _mark_route(at: Vector3, title: String) -> void:
 	var start: Vector3 = game.player.position
 	var distance := start.distance_to(at)
 	var show := bool(game.profile.settings.get("show_objective",true))
-	route_label.visible = distance > 4 and show
+	route_label.visible = distance > 7 and show
 	if route_goal != at:
 		route_goal = at
 		route_refresh = 0

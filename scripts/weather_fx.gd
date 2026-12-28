@@ -260,6 +260,7 @@ func update(delta: float) -> void :
 		_update_cold(delta)
 		_update_lightning(delta)
 	_update_precip(delta)
+	_update_ash()
 	if precip.storm and randf() < delta * 0.15 * precip.level:
 		_strike_flash(randf_range(250.0, 3000.0))
 	elif game.mode == "menu" and randf() < delta * 0.06:
@@ -278,6 +279,7 @@ func update(delta: float) -> void :
 			game.audio.play("thunder", null, _thunder[i].db, 0.1)
 			_thunder.remove_at(i)
 
+	sun.visible=not game.has_meta("jones_lab")
 	var flash: = flash_level(_flash_t, game.ui.reduced_flash)
 	_sun_base += (L.sun - _sun_base) * k
 	sun.light_energy = _sun_base + 5.0 * flash
@@ -731,3 +733,29 @@ static func seasonal_leaves(src: Image, season: String) -> Image:
 				c.a = alpha
 			img.set_pixel(x, y, c)
 	return img
+
+var cinders:Array[Sprite3D]=[]
+func _update_ash() -> void:
+	var outdoors:bool=game.mode=="play" and not game.has_meta("jones_lab") and not game.has_meta("riding_lift")
+	var active:bool=outdoors and (PineForestBase.on_heights(game.player.position) or preload("res://way/farangi.gd").active(game.run))
+	if active and cinders.is_empty():
+		for i in 46:
+			var flake:=Sprite3D.new()
+			flake.texture=preload("res://way/particles/dirt_01.png")
+			flake.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+			flake.pixel_size=.00036+.00013*(i%4)
+			flake.modulate=Color("d4c6b9aa") if i%3 else Color("4c423dcc")
+			preload("res://way/farangi.gd").particle_material(flake)
+			add_child(flake)
+			cinders.append(flake)
+	for i in cinders.size():
+		var flake:=cinders[i]
+		flake.visible=active
+		if not active:continue
+		# Wrap a world-space volume so particles remain independent of camera movement.
+		var p:Vector3=game.player.position
+		var wind:=_time*(.32+.05*(i%4))
+		flake.global_position=p+Vector3(
+			fposmod(i*3.711+wind-p.x,13.)-6.5,
+			fposmod(i*1.616-_time*(.46+.04*(i%7))-p.y,7.)-.4,
+			fposmod(i*7.12+sin(wind+i)*.42-p.z,13.)-6.5)

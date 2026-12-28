@@ -43,6 +43,16 @@ func test():
 	game._interact()
 	story._rest()
 	if game.run.hp!=game._max_hp() or game.cycle.running:quit(17);return
+	for site in [Vector3(-1.15,.12,7.52),story.lab.SPECIMENS,story.lab.ARCHIVE]:
+		story.lab.arrive(site)
+		game._interact()
+		if story._dialogue_kind.is_empty():quit(20);return
+		story.choice_box.get_child(0).pressed.emit()
+	if game.run.get("army_file",false):quit(21);return
+	story.choice_box.get_child(0).pressed.emit()
+	story.choice_box.get_child(1).pressed.emit()
+	if not game.run.get("army_file",false):quit(22);return
+	story._close_dialogue()
 	story.lab.arrive(story.lab.ENTRY)
 	game._interact()
 	if game.has_meta("jones_lab"):quit(11);return
@@ -77,6 +87,11 @@ func test():
 		if i==0:
 			var map_pos=game.player.position-PineForestBase.MAP_OFFSET
 			if absf(map_pos.y-70)>1:quit(18);return
+			for z in range(90,198,2):
+				var path_sample=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(296,70,z))
+				if PineForestBase.fallout(path_sample)>0:quit(23);return
+			var scar=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(348,70,158))
+			if PineForestBase.fallout(scar)<.99:quit(24);return
 			var trail=PineForestBase.route(game.get_world_3d().navigation_map,game.player.position,game.world.get_spawn_point())
 			if trail.is_empty() or trail[-1].distance_to(game.world.get_spawn_point())>2:quit(19);return
 		print("CHECK lift ",game.run.below," ",game.player.position," ",game.has_meta("forest_lock"))
@@ -86,6 +101,6 @@ func test():
 	game._interact()
 	game._save_run()
 	if not game._load_run() or not game.run.get("lift_open",false) or not game.run.below:quit(8);return
-	if game.player.position.distance_to(R.LAIR)>2:quit(9);return
+	if not game.run.get("army_file",false) or game.player.position.distance_to(R.LAIR)>2:quit(9);return
 	print("PASS Farangi missions, return trip and saved unlock")
 	quit()

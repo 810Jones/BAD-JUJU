@@ -198,3 +198,10 @@ func _understory(groups:Dictionary,trunks:StaticBody3D) -> void:
 			var xs := []
 			for t:Transform3D in plants[k]: xs.append(t*part.xf)
 			EnvPolyhaven.cells(self,part.mesh,xs,"Brush"+k,0,14,8)
+
+# The eastern burn scar is hazardous. The western shop-to-pass route stays clear.
+static func fallout(at:Vector3) -> float:
+	if not on_heights(at): return 0.
+	var p:=at-MAP_OFFSET
+	var radius:=Vector2((p.x-348.)*.95,(p.z-158.)*.77).length()
+	return 1.-smoothstep(8.,36.,radius)

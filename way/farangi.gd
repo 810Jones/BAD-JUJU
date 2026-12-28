@@ -57,6 +57,7 @@ func stock(world:Node3D) -> void:
 	_place(world,CAMP,"Evac",EVAC+Vector3(6,0,2),-1.1)
 	_place(world,DOOR,"LairEntry",LAIR+Vector3(-2.9,0,4.1),2.55)
 	var fire := _place(world,EMBERS,"Embers",WRECK+Vector3(-4.6,0,-1.6),.2)
+	_light_ring(fire)
 	var glow := OmniLight3D.new()
 	glow.position.y=.44
 	glow.light_color=Color("ff7d32")
@@ -118,3 +119,45 @@ static func move_cage(frame:Node3D, progress:float) -> void:
 	var rope:Node3D = frame.find_child("*hoist_rope",true,false)
 	car.position.y=progress
 	rope.scale.y=1.0-progress/1.7
+
+const FLAMES := [preload("res://way/particles/flame_01.png"),preload("res://way/particles/flame_02.png"),preload("res://way/particles/flame_03.png"),preload("res://way/particles/fire_01.png"),preload("res://way/particles/fire_02.png")]
+var flames:Array[Sprite3D]=[]
+var fire_time:=0.
+func _light_ring(ring:Node3D) -> void:
+	for i in 3:
+		var flame:=Sprite3D.new()
+		flame.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		flame.texture=FLAMES[i]
+		flame.pixel_size=.00165
+		flame.modulate=Color("ff8b28df") if i!=1 else Color("ffe5a1eb")
+		flame.position=Vector3((i-1)*.11,.37,.06*i)
+		particle_material(flame)
+		ring.add_child(flame)
+		flames.append(flame)
+	var smoke:=Sprite3D.new()
+	smoke.texture=preload("res://way/particles/smoke_04.png")
+	smoke.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	smoke.modulate=Color("60595177")
+	smoke.pixel_size=.0022
+	smoke.position.y=1.23
+	particle_material(smoke)
+	ring.add_child(smoke)
+
+func _process(delta:float) -> void:
+	if not visible or flames.is_empty():return
+	fire_time+=delta
+	for i in flames.size():
+		var phase:=fire_time*5.+float(i)*1.7
+		var texture:Texture2D=FLAMES[(int(phase)+i)%FLAMES.size()]
+		if texture!=flames[i].texture:
+			flames[i].texture=texture
+			flames[i].material_override.set_shader_parameter("sprite",texture)
+		flames[i].scale.y=.95+.15*sin(phase*1.35)
+		flames[i].position.x=(i-1)*.11+.04*sin(phase)
+
+static func particle_material(sprite:Sprite3D) -> void:
+	var mat:=ShaderMaterial.new()
+	mat.shader=preload("res://way/particles/kenney.gdshader")
+	mat.set_shader_parameter("sprite",sprite.texture)
+	mat.set_shader_parameter("tint",sprite.modulate)
+	sprite.material_override=mat

@@ -1835,12 +1835,19 @@ func _update_survival(delta: float) -> void :
 		depth = minf(depth, 0.25 if burn > 0 else 0.0)
 	var near: = clampf((depth * 45.0 + 30.0) / 30.0, 0.0, 1.0) if depth > 0 else (0.0 if sheltered else _edge_proximity())
 
+	var fallout:=PineForestBase.fallout(player.position) if world.forest_only else 0.
+	if fallout>0:
+		near=fallout
+		depth=smoothstep(.37,1.,fallout)
+		burn=depth*4.
+		player.in_dead_zone=burn>0
 	var smoke: = 0.7 if machine and machine.in_smoke else 0.0
 	audio.set_geiger(maxf(maxf(near, depth), smoke), delta)
 	ui.set_radiation_tint(maxf(near * 0.35 + depth * 0.5, smoke * 0.45))
 	if depth > 0 and not warned_edge:
 		warned_edge = true
-		ui.flash_banner("Store road: the radiation burns slowly. Keep moving" if burn < World.DEAD_ZONE_DAMAGE else "Lethal radiation. Turn back")
+		if fallout>0: ui.toast("Radiation • Head west toward the gun trailer")
+		else: ui.flash_banner("Store road: the radiation burns slowly. Keep moving" if burn < World.DEAD_ZONE_DAMAGE else "Lethal radiation. Turn back")
 	elif depth == 0 and near < 0.2:
 		warned_edge = false
 

@@ -33,3 +33,16 @@ Checked publisher pages from Bad-Juju-Asset-Links.pdf. Selection does not imply 
 - [Mine elevator cage](https://grab3d.com/models/buildings/mine-elevator-cage/), Grab3D, CC0 1.0. Original GLB. The game animates the supplied car and rope pivots.
 - Tevy, CC0 1.0. Original LOD0 GLBs converted for Godot by decoding meshopt geometry and Basis textures with glTF Transform and Basis Universal. Textures limited to 1024 pixels. [Burnt cab](https://tevy.dev/models/burnt-truck-cab), [pickup wreck](https://tevy.dev/models/wrecked-pickup), [campfire ring](https://tevy.dev/models/campfire-ring), [radio mast camp](https://tevy.dev/models/radio-mast-camp), [blast door](https://tevy.dev/models/cold-war-bunker-blast-door), [control room](https://tevy.dev/models/cold-war-bunker-control-room), [cave entrance](https://tevy.dev/models/cave-entrance).
 - [Sci-Fi Reactor Room](https://tevy.dev/models/scifi-reactor-room), Tevy, CC0 1.0. Same glTF conversion as the other Tevy assets. Its two original raised catwalks, reactor, console, walls, stairs and ladder supply the three-level lab.
+
+## Miklat furnishings
+
+Tevy, CC0 1.0. Same LOD0 conversion as the other Tevy props. The supplied clock hands and safe hinges run in game. No separate texture pack required.
+
+- [Salvage workbench](https://tevy.dev/models/salvage-workbench), [rumpled single bed](https://tevy.dev/models/rumpled-single-bed), [armchair](https://tevy.dev/models/armchair) and [wall clock](https://tevy.dev/models/wall-clock)
+- [Specimen jars](https://tevy.dev/models/specimen-jar-shelf), [lab island](https://tevy.dev/models/lab-island-bench) and [double door safe](https://tevy.dev/models/double-door-office-safe)
+
+Reactor hall changes for traversal include moving the supplied front wall outward, removing 118 triangles of railing across the east laboratory entrance, and using a collision hull fitted to the stair treads.
+
+## Fire and ash
+
+[Particle Pack](https://kenney.nl/assets/particle-pack), Kenney, CC0 1.0, downloaded from the [publisher’s OpenGameArt listing](https://opengameart.org/content/particle-pack-80-sprites). The fire, flame, smoke and dirt textures are unchanged. Sprite placement, tints, animation and drift are applied in Godot. Original license accompanies the textures.
