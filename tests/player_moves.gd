@@ -10,11 +10,12 @@ const GAITS: = {
 	"crouch walk": Vector2(0, 2.0), "crouch back": Vector2(0, -2.0),
 	"hurt walk": Vector2(0, 1.6), "hurt back": Vector2(0, -1.6), "hurt run": Vector2(0, 4.0), "hurt run back": Vector2(0, -4.0),
 	"pistol walk": Vector2(0, 1.6), "pistol run": Vector2(0, 4.0), "pistol back": Vector2(0, -1.6), "pistol left": Vector2(-1.6, 0), "pistol right": Vector2(1.6, 0),
+	"revolver walk": Vector2(0, 1.6), "revolver run": Vector2(0, 4.0), "carry walk": Vector2(0, 1.6),
 	"rifle walk": Vector2(0, 1.6), "rifle run": Vector2(0, 4.0),
 }
 # Moves played once from standing: what is held, then the longest it may take.
 const ACTIONS: = {
-	"hit": ["", 1.0], "reload pistol": ["pistol", 2.0], "fire pistol": ["pistol", 1.0], "reload rifle": ["rifle", 2.6], "reload shotgun": ["shotgun", 2.6], "fire rifle": ["rifle", 1.0], "fire smg": ["smg", 1.0], "fire shotgun": ["shotgun", 1.0],
+	"hit": ["", 1.0], "reload pistol": ["pistol", 2.0], "fire pistol": ["pistol", 1.0], "reload revolver": ["revolver", 2.0], "fire revolver": ["revolver", 1.0], "reload rifle": ["rifle", 2.6], "reload shotgun": ["shotgun", 2.6], "fire rifle": ["rifle", 1.0], "fire smg": ["smg", 1.0], "fire shotgun": ["shotgun", 1.0],
 	"throw": ["", 1.6], "out of breath": ["", 3.2],
 	"pick up": ["", 1.2], "use panel": ["", 2.4], "refuel": ["", 4.2], "knocked down, up": ["", 4.0],
 }
@@ -111,7 +112,8 @@ func _gait(who: String, move: String, v: Vector2) -> void :
 	var m: = Locomotion.new()
 	m.crouch = move.begins_with("crouch")
 	m.injured = move.begins_with("hurt")
-	if move.get_slice(" ", 0) in ["pistol", "rifle"]:
+	m.carrying = move.begins_with("carry")
+	if move.get_slice(" ", 0) in ["pistol", "revolver", "rifle"]:
 		g.hold("gun", move.get_slice(" ", 0), true)
 	for i in 90:
 		await _step(g, m, v)
@@ -217,9 +219,9 @@ func _action(who: String, move: String, gun: String, longest: float) -> void :
 	var before: = _pose_of(g)
 	match move:
 		"hit": g.hurt()
-		"reload pistol": g.reload(1.5)
+		"reload pistol", "reload revolver": g.reload(1.5)
 		"reload rifle", "reload shotgun": g.reload(2.0)
-		"fire pistol", "fire rifle", "fire smg", "fire shotgun": g.fire()
+		"fire pistol", "fire revolver", "fire rifle", "fire smg", "fire shotgun": g.fire()
 		"out of breath": g.act("gasp")
 		"throw": g.throw_item()
 		"pick up": g.pickup_anim()

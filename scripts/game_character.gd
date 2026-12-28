@@ -361,7 +361,7 @@ func _drive_hold(busy: bool) -> void :
 		role = "carry"
 	elif not busy and _held_kind == "melee" and _held_id.contains("bat") and anim_ctl.speed < 0.5 and anim_ctl.is_real("bat_idle"):
 		role = "bat_idle"
-	elif not busy and _held_kind == "gun" and str(_held_id) == "pistol":
+	elif not busy and _held_kind == "gun" and pose.stance == "pistol":
 		var v: Vector2 = anim_ctl.local_dir
 		if anim_ctl.speed > 2.0 and anim_ctl.is_real("pistol_run"):
 			role = "pistol_run"
