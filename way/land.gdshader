@@ -87,14 +87,18 @@ void fragment(){
 	color=mix(color,mix(moss,soil,.37)*vec3(.38,.45,.39),smoothstep(.03,.6,soak)*(1.-zone.a));
 	color=mix(color,moss*vec3(.52,.5,.42),soak*(1.-zone.a)*.8);
 	// Cliffs take the rock from the side, so it does not smear down the face.
-	float steep=1.-smoothstep(.62,.80,n.y);
+	// Extend side projection over the rounded lip using interpolated slopes.
+	// Keep the transition continuous across adjacent terrain triangles.
+	float steep=1.-smoothstep(.58,.91,n.y+.09*(patch-.32));
 	vec3 relief=vec3(0.);
 	if(steep>.001){
 		vec3 w=pow(abs(n),vec3(4.));
 		w/=w.x+w.z+.0001;
 		vec3 rock=texture(cliff,spot.zy/6.).rgb*w.x+texture(cliff,spot.xy/6.).rgb*w.z;
 		vec3 strata=texture(cliff,spot.zy/18.).rgb*w.x+texture(cliff,spot.xy/18.).rgb*w.z;
-		rock=mix(rock,strata,.52);
+		rock=mix(rock,strata,.36);
+		vec3 ledge=texture(mossy_rock,spot.zy/2.4).rgb*w.x+texture(mossy_rock,spot.xy/2.4).rgb*w.z;
+		rock=mix(rock,ledge,.52*(1.-zone.b));
 		vec2 side=texture(cliff_normal,spot.zy/6.).rg*2.-1.;
 		vec2 front=texture(cliff_normal,spot.xy/6.).rg*2.-1.;
 		relief=vec3(front.x*w.z,-side.y*w.x-front.y*w.z,side.x*w.x);
