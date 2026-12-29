@@ -1,7 +1,7 @@
 extends RefCounted
 const TITLES = ["Wake the Dead","No Safe Place","Dead Supply","Board It Up","Someone’s Still Out There","Lights Out","Blood Moon","Black Box","The Feeding Ground","Last Transmission"]
 const BRIEF = [
-	"Jones • I found you under the evac truck. Grab that bat. Two behind you!",
+	"Jones • Two infected by the wreck. Swing when they’re within reach.",
 	"Jones • Clear the camp. Those uniforms belong to our evacuation team.",
 	"Jones • Check both trucks. Listen for movement underneath.",
 	"Field sketch • Salvage boards from the second truck. Seal the north approach.",

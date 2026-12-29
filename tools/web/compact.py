@@ -3,10 +3,14 @@ import hashlib
 import json
 import subprocess
 import os
-from pathlib import Path
 import struct
 import sys
 import tempfile
+from pathlib import Path
+
+# Build tools also run under python -I, which excludes the script directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from block_groups import group
 
 
 def read_at(file, offset, size):
@@ -57,7 +61,7 @@ class Pack:
             result = Path(work) / self.path.name
             with self.path.open("rb") as src, result.open("wb") as out:
                 out.write(header)
-                for name in sorted(self.entries, key=lambda n: (n not in common, n)):
+                for name in sorted(self.entries, key=lambda n: (n not in common, group(n), n)):
                     start, size, key, index = self.entries[name]
                     if key not in locations:
                         locations[key] = out.tell() - self.base

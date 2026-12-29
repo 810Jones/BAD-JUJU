@@ -4,10 +4,17 @@ import gzip
 import hashlib
 import json
 from itertools import islice
+import os
 import pathlib
 import shutil
 import struct
 import sys
+import tempfile
+import zlib
+
+# Build tools also run under python -I, which excludes the script directory.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from block_groups import group
 
 src, out, version = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
 (out / "data-blocks").mkdir(parents=True, exist_ok=True)
@@ -32,30 +39,59 @@ def pack_chunks(src, path):
     data = src.read()
     count, = struct.unpack_from("<I", data)
     cursor = 4
-    boundaries = set()
+    boundaries = {}
     for _ in range(count):
         length, = struct.unpack_from("<I", data, cursor)
+        name = data[cursor + 4:cursor + 4 + length]
         cursor += 4 + length
         offset, = struct.unpack_from("<Q", data, cursor)
         cursor += 36
         if not base <= base + offset <= directory:
             raise ValueError("Invalid file offset")
-        boundaries.add(base + offset)
+        boundaries.setdefault(base + offset, group(name))
     src.seek(0)
     yield src.read(base)
     start = base
-    for end in sorted(boundaries | {directory}):
+    current = boundaries.get(base)
+    for end in sorted(boundaries.keys() | {directory}):
+        # End a block when the next resource belongs to a different group.
+        # No padding is introduced, so the original PCK is reconstructed exactly.
+        next_group = boundaries.get(end)
         while end - start > 16_000_000:
             yield src.read(8_000_000)
             start += 8_000_000
-        if end - start >= 6_000_000 or end == directory:
+        if end > start and (end - start >= 6_000_000 or end == directory or next_group != current):
             yield src.read(end - start)
             start = end
+        current = next_group
     yield data
 
 
+cache = pathlib.Path(os.environ["SCRATCH"]) / "gzip-v1" if os.environ.get("SCRATCH") else None
+if cache:
+    cache.mkdir(parents=True, exist_ok=True)
+
+
 def squash(block):
-    return gzip.compress(block, compresslevel=6, mtime=0)
+    if not cache:
+        return gzip.compress(block, compresslevel=6, mtime=0)
+    path = cache / hashlib.sha256(block).hexdigest()
+    # Check the exact bytes before reusing any result. Bound the output of a
+    # corrupt cache entry, and reject trailing or incomplete gzip members.
+    try:
+        with path.open("rb") as saved:
+            packed = saved.read(24_000_001)
+        decoder = zlib.decompressobj(31)
+        if (len(packed) <= 24_000_000 and decoder.decompress(packed, len(block) + 1) == block
+                and decoder.eof and not decoder.unused_data):
+            return packed
+    except (FileNotFoundError, zlib.error):
+        pass
+    packed = gzip.compress(block, compresslevel=6, mtime=0)
+    with tempfile.NamedTemporaryFile(dir=cache, delete=False) as temp:
+        temp.write(packed)
+    os.replace(temp.name, path)
+    return packed
 
 
 def compressed(pool, path):

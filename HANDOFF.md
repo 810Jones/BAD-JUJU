@@ -75,7 +75,7 @@ Sell all valuables leaves gear and supplies in the pack. The run saves after eac
 successful outdoor transaction. Workbenches and indoor shops do not offer orders.
 
 Run tools/check.sh for the trading regression. It uses an isolated save and sets
-the post-rescue chapter directly. For release testing, also play through the rescue,
+the rescue encounter directly, then chooses the shop directions. For release testing, also play through the rescue,
 trade, reload, and return the next day on a physical phone.
 
 ## Backpack progression
@@ -86,8 +86,10 @@ Reopening another crate at the same location or waiting for a refill cannot
 earn a second upgrade. Loading a previous save credits its searched locations.
 
 Chapter three adds six capacity at the supply truck and four at the medical
-truck. This covers the required supplies even with a full pack. The maximum
-with both trucks and all exploration milestones is 70.
+truck. This covers the required supplies even with a full pack. Both trucks and all exploration milestones bring capacity to 70. Automatic
+level rewards add one for medicine, three for fuel and one for ammunition
+once per reward band. The swamp truck and Mara’s note add six and two more.
+The maximum with all rewards is 83. These bonuses follow saved progress.
 
 Use tests/park_loot.gd for milestones and tests/farangi.gd for full-pack
 truck searches. Append `-- --scavenge` to the isolated story playthrough
@@ -104,3 +106,21 @@ The supply journal shows the amount stored. Storage is host-only in co-op.
 
 The campaign test checks the final wallet against starting funds plus net earnings.
 The swamp test also verifies the final $400 payout and guards against duplicate claims.
+
+
+## Browser updates and exploration checks
+
+The current branch includes nine supply leads. A crate note can reveal another
+location in Bag → Supplies. Pinning a lead does not count as visiting that site.
+The pickup screen forecasts the resulting pack weight and cash. It warns when
+taking everything would slow movement. See tests/park_loot.gd and tests/watch_handoff.gd.
+
+The first radio conversation offers an extra question if the Army archive was
+opened. During Lusth’s rescue, asking for directions allows an optional watch pin.
+The ordinary rescue choice keeps the player’s existing pin. See tests/trading.gd.
+
+Follow tools/web/PUBLISH.md for incremental builds. Run
+`python3 -IB tools/web/cache_test.py` to check block reuse and damaged cache
+recovery. Verify both browser packs before publishing. A Git push alone does
+not update the demo. Keep the existing demo and rollback files until deployment
+space and the replacement build have been verified.

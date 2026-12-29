@@ -18,6 +18,7 @@ class Driver extends DebugBot:
 	var story:Node
 	var reached_5000:=false
 	var scavenge:=false
+	var overloaded_at:=""
 	var caches_opened:={}
 	var full_stops:=0
 	var previous_search:={}
@@ -52,6 +53,9 @@ class Driver extends DebugBot:
 		if story==null: story=g.get_node_or_null("ForestStory")
 		if story==null or g.mode!="play": return
 		var st:Dictionary=ForestStory.ensure(g.run)
+		if scavenge and overloaded_at.is_empty() and Carry.weight(g.run)>Carry.capacity(g.run):
+			overloaded_at="chapter %d, swamp step %d, %d/%d at %.1fs"%[st.chapter+1,g.run.get("marsh",{}).get("step",-1)+1,Carry.weight(g.run),Carry.capacity(g.run),simulated]
+			note("Unexpected overload in "+overloaded_at)
 		if not reached_5000 and g.profile.coins>=5000:
 			reached_5000=true
 			note("Reached $5000 in chapter %d with $%d. Earnings %s"%[st.chapter+1,g.profile.coins,accounting.summary()])
@@ -331,6 +335,10 @@ func play() -> void:
 		return
 	if driver.scavenge:
 		print("Scavenging: %d distinct caches, %d partial or full-pack stops, $%d loot cash"%[driver.caches_opened.size(),driver.full_stops,driver.accounting.income.get("loot",0)])
+		if not driver.overloaded_at.is_empty():
+			printerr("FAIL campaign overloaded safe pickup player in "+driver.overloaded_at)
+			quit(1)
+			return
 		if driver.caches_opened.is_empty() or driver.accounting.income.get("loot",0)<=0:
 			printerr("FAIL no cache or no cash collected")
 			quit(1)
