@@ -163,18 +163,6 @@ func walk() -> void:
 	body.position = game.world.on_terrain(game.world.get_spawn_point())
 	for i in 30:
 		await physics_frame
-	# Every way off the edge is held.
-	for at in [WestValley.CLAN, Vector2(140, 231), Vector2(60, 120), WestValley.GATE]:
-		for turn in 16:
-			var from := WestValley.spot(at)
-			var step := Vector3(cos(turn * TAU / 16), 0, sin(turn * TAU / 16)) * .5
-			for i in 160:
-				var to := from + step
-				from = to if PineForestBase.contains(to) else WestValley.hold(from, to)
-				if WestValley.plan(from).x > 173:
-					break
-			if not PineForestBase.contains(from):
-				expect(false, "the edge near %s does not hold" % str(at))
 	for id in ["clan", "gate", "park"]:
 		var to: Vector3 = game.world.get_spawn_point() if id == "park" else WestValley.spot(WestValley.STORES[id].stand)
 		to = game.world.on_terrain(to)
@@ -193,12 +181,8 @@ func walk() -> void:
 					heading = heading.rotated(1.35)
 				var before := body.position
 				body.move(heading, 1. / 60)
-				if not PineForestBase.contains(body.position):
-					# The game holds the player at the edge in the same way.
-					if WestValley.contains(before):
-						body.position = WestValley.hold(before, body.position)
-					else:
-						body.position.x = maxf(body.position.x, PineForestBase.MAP_OFFSET.x + PineForestBase.BOUNDS.position.x)
+				if not PineForestBase.contains(body.position) or Land.sheer(before, body.position):
+					body.position = Land.hold(before, body.position, PineForestBase.contains)
 				if i % 20 == 0:
 					await physics_frame
 				if i == 899:

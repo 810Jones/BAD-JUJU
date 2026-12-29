@@ -154,71 +154,38 @@ func build_async(on_step: Callable) -> void :
 
 
 func on_terrain(p:Vector3, lift:float=0.08) -> Vector3:
-	var query := PhysicsRayQueryParameters3D.create(Vector3(p.x,110,p.z),Vector3(p.x,-30,p.z),PineForestBase.GROUND)
+	var query := PhysicsRayQueryParameters3D.create(Vector3(p.x,220,p.z),Vector3(p.x,-40,p.z),PineForestBase.GROUND)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty(): p.y = hit.position.y + lift
 	return p
 
-# The mountain overlaps the plateau. A generic ground ray can hit the
-# hillside below the lip, letting a player slide onto the park trail.
-func _plateau_top(at:Vector3) -> float:
-	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x,110,at.z),Vector3(at.x,48,at.z),PineForestBase.PLATEAU)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return hit.position.y if hit and hit.normal.y > .6 else -INF
-
 func leaves_cliff(previous:Vector3, target:Vector3) -> bool:
-	var p := previous - PineForestBase.MAP_OFFSET
-	if p.y < 63 or p.x < 255 or p.z < 55 or p.z > 230: return false
-	var next := target - PineForestBase.MAP_OFFSET
-	# Foggy Pass joins the mountain above the north-west lip.
-	if Rect2(272,74,39,24).has_point(Vector2(next.x,next.z)):
-		return on_terrain(target).y < previous.y - .72
-	var top := _plateau_top(previous)
-	if top < previous.y - .85 or top > previous.y + .4: return false
-	if not PineForestBase.contains(target): return true
-	var floor_y := _plateau_top(target)
-	if floor_y < maxf(previous.y - .72, PineForestBase.MAP_OFFSET.y + 66): return true
-	return on_terrain(target).y > floor_y + .65
+	return Land.sheer(previous,target)
 
 func _build_pine_forest(on_step: Callable) -> void:
-	on_step.call("Opening Pine Forest", 0.1)
+	on_step.call("Opening the map", 0.1)
 	await _build_nav_region()
-	var terrain: Node3D = preload("res://way/forest.tscn").instantiate()
-	var forest: Node3D = terrain.get_node("Yaar")
-	# Keep legacy player and save coordinates relative to the park during migration.
-	terrain.position = PineForestBase.ORIGIN - forest.position
+	var start := Time.get_ticks_msec()
+	var terrain := Node3D.new()
+	terrain.name = "WayThrough"
+	terrain.position = PineForestBase.MAP_OFFSET
 	add_child(terrain)
-	# Apply the imported terrain transform to physics vertices once. A scaled
-	# physics body cannot represent the slope alignment reliably.
-	pine_soil = forest.get_node("Terrain").material_override
+	var land := Land.new()
+	terrain.add_child(land)
+	land.build()
+	pine_soil = land.soil
+	on_step.call("Growing the forest", 0.3)
+	await get_tree().process_frame
+	land.grow()
 	west = WestValley.new()
 	terrain.add_child(west)
-	await west.build(self, terrain.get_node("Harim/Terrain002"))
-	preload("res://way/mapal.gd").install(terrain)
-	preload("res://way/harim.gd").seat_cliff(terrain.get_node("BurnedHeights"))
-	for path in ["Harim/Terrain002","BurnedHeights"]:
-		var land:MeshInstance3D = terrain.get_node(path)
-		var surface := ConcavePolygonShape3D.new()
-		surface.set_faces(west.mountain_faces() if path.begins_with("Harim") else land.transform * land.mesh.get_faces())
-		var ground := StaticBody3D.new()
-		ground.collision_layer = 1 | PineForestBase.GROUND
-		if path == "BurnedHeights": ground.collision_layer |= PineForestBase.PLATEAU
-		else: ground.set_meta("harim",true)
-		ground.add_to_group(NAV_GROUP)
-		var shape := CollisionShape3D.new()
-		shape.shape = surface
-		ground.add_child(shape)
-		land.get_parent().add_child(ground)
-	nav_region.navigation_mesh.agent_max_slope = 52.0
-	nav_region.navigation_mesh.cell_height = .25
-	nav_region.navigation_mesh.filter_baking_aabb = AABB(terrain.position + Vector3(150,-12,5),Vector3(240,125,415))
+	await west.build(self)
 	var ravine := preload("res://way/farangi.tscn").instantiate()
 	ravine.position = ravine.OFFSET
-	ravine.visible = false
 	add_child(ravine)
 	var spawn := Marker3D.new()
 	spawn.name = "SpawnMarker"
-	spawn.position = PineForestBase.ORIGIN + PineForestBase.CLEARING
+	spawn.position = ForestStory.CAMP
 	add_child(spawn)
 	var shop := Marker3D.new()
 	shop.name = "ShopMarker"
@@ -228,39 +195,44 @@ func _build_pine_forest(on_step: Callable) -> void:
 	warehouse.name = "WarehouseMarker"
 	warehouse.position = Omj.MENU_CAMP + Vector3(-40, 0, 20)
 	add_child(warehouse)
-	on_step.call("Mapping Pine Forest", 0.7)
-	var start := Time.get_ticks_msec()
-	await get_tree().physics_frame
+	on_step.call("Mapping the trails", 0.7)
+	for i in 2: await get_tree().physics_frame
+	spawn.position = on_terrain(spawn.position,0)
 	ravine.stock(self)
-	_stock_heights(terrain)
-	preload("res://way/harim.gd").plant(terrain)
-	preload("res://way/mapal.gd").banks(terrain)
-	var west_nav := west.navigation()
 	var sites := preload("res://way/park_sites.gd").new()
 	sites.name = "ParkSites"
 	terrain.add_child(sites)
 	sites.global_transform = Transform3D.IDENTITY
 	sites.stock(self)
 	await get_tree().physics_frame
-	nav_region.bake_navigation_mesh(true)
-	await nav_region.bake_finished
-	while west_nav.is_baking():
-		await get_tree().process_frame
-	# The smaller west region can become queryable first. Baking finished
-	# does not mean the map has registered the main region yet.
-	var nav_map:=get_world_3d().navigation_map
-	var lift:=terrain.position+Vector3(296,70,196)
-	var deadline:=Time.get_ticks_msec()+5000
-	while true:
-		if NavigationServer3D.map_get_closest_point_owner(nav_map,lift)==nav_region.get_rid():
-			break
+	# The walking mesh is baked ahead of time. After changing the ground, trees or solid
+	# props, make it again: see tools/map/README.md.
+	if ResourceLoader.exists(MAP_PATHS) and not OS.get_cmdline_user_args().has("--bake-map"):
+		nav_region.navigation_mesh = load(MAP_PATHS)
+	else:
+		var nav := nav_region.navigation_mesh
+		nav.cell_size = .5
+		nav.cell_height = .25
+		nav.agent_radius = .5
+		nav.agent_max_climb = .5
+		nav.agent_max_slope = 50.0
+		nav.filter_baking_aabb = AABB(terrain.position+Vector3(-126,-6,4),Vector3(530,140,464))
+		nav_region.bake_navigation_mesh(true)
+		await nav_region.bake_finished
+	# Loading or baking finished does not mean the map has registered the region yet.
+	var nav_map := get_world_3d().navigation_map
+	var lift := terrain.position+Vector3(296,70,196)
+	var deadline := Time.get_ticks_msec()+5000
+	while NavigationServer3D.map_get_closest_point_owner(nav_map,lift)!=nav_region.get_rid():
 		if Time.get_ticks_msec()>=deadline:
-			push_warning("Main terrain navigation is still synchronizing")
+			push_warning("Map navigation is still synchronizing")
 			break
 		await get_tree().physics_frame
 	bake_ms = Time.get_ticks_msec() - start
+	print("load: map ready in %d ms" % bake_ms)
 	on_step.call("Ready", 1.0)
 
+const MAP_PATHS := "res://way/map/paths.res"
 
 func _breathe() -> void :
 	if Time.get_ticks_usec() - _slice_start > FRAME_BUDGET_USEC:
@@ -477,14 +449,14 @@ func _forest_slots() -> Array[Dictionary]:
 	rng.seed = 210
 	# Stable positions keep searched containers consistent across saves.
 	var sites:Array[Vector3] = [get_spawn_point()+Vector3(1,0,-5)]
-	for x in range(-85,90,24):
-		for z in range(-85,90,24):
-			sites.append(PineForestBase.ORIGIN + Vector3(x+rng.randf_range(-6,6),0,z+rng.randf_range(-6,6)))
+	for x in range(0,390,34):
+		for z in range(110,450,34):
+			sites.append(PineForestBase.MAP_OFFSET + Vector3(x+rng.randf_range(-9,9),0,z+rng.randf_range(-9,9)))
 	const Canyon = preload("res://way/farangi.gd")
 	sites.append_array([Canyon.WRECK+Vector3(0,0,5), Canyon.SUPPLY+Vector3(-3,0,-1), Canyon.EVAC+Vector3(1,0,-4), Canyon.MEDICAL+Vector3(-3,0,0), Canyon.LAIR+Vector3(3,0,-1)])
-	sites.append_array(WestValley.loot_sites())
 	for site in sites:
 		var ground := on_terrain(site,0)
+		if Land.levels.is_empty() or WaterQuery.depth_at(get_tree(),ground)>.05: continue
 		var walkable := NavigationServer3D.map_get_closest_point(nav,ground)
 		if walkable.distance_to(ground)>3: continue
 		var point := on_terrain(walkable,0)
@@ -1618,65 +1590,3 @@ func _build_debris(c: Vector3, n: int) -> void :
 		if name == "cars/cone" and randf() < 0.5:
 			o.rotation.z = PI / 2
 		await _breathe()
-
-func _stock_heights(terrain:Node3D) -> void:
-	var model := EnvPolyhaven.mesh("dead_tree",1)
-	var ash := StandardMaterial3D.new()
-	var source := model.surface_get_material(0) as StandardMaterial3D
-	if source: ash = source.duplicate()
-	ash.albedo_color = Color(.28,.25,.23)
-	for point in [Vector2(288,184),Vector2(307,190),Vector2(320,178),Vector2(338,188),Vector2(352,191),Vector2(353,187),Vector2(315,152),Vector2(288,154),Vector2(317,129),Vector2(328,122),Vector2(342,125),Vector2(356,134),Vector2(302,105),Vector2(342,165)]:
-		var tree := MeshInstance3D.new()
-		tree.mesh=model
-		tree.material_override=ash
-		var pos:=on_terrain(terrain.position+Vector3(point.x,0,point.y),-.12)
-		tree.position=pos-terrain.position
-		tree.rotation.y=point.x*.7
-		tree.visibility_range_end=110
-		terrain.add_child(tree)
-		tree.create_trimesh_collision()
-		tree.get_child(0).add_to_group(NAV_GROUP)
-	_stock_scar(terrain,model,ash)
-
-func _stock_scar(terrain:Node3D, wood:Mesh, ash:Material) -> void:
-	# The Poly Haven dead tree is a horizontal log. Stand a subset on end
-	# and seat the cut ends in the slope. Keep the lift and west trail clear.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77291
-	var solids := StaticBody3D.new()
-	solids.name = "BurnScar"
-	solids.add_to_group(NAV_GROUP)
-	terrain.add_child(solids)
-	var logs := wood.duplicate() as Mesh
-	logs.surface_set_material(0,ash)
-	var stones := EnvPolyhaven.mesh("rock_b",1).duplicate() as Mesh
-	var slate := stones.surface_get_material(0).duplicate() as StandardMaterial3D
-	slate.albedo_color = Color(.44,.40,.37)
-	stones.surface_set_material(0,slate)
-	var snags := []
-	var blocks := []
-	var chips := []
-	for anchor in [Vector2(283,193),Vector2(310,199),Vector2(319,171),Vector2(283,164),Vector2(281,130),Vector2(321,113),Vector2(362,121),Vector2(352,152),Vector2(334,159),Vector2(360,184),Vector2(380,145)]:
-		for i in 24:
-			var at:Vector2 = anchor + Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(.0,8.)
-			if at.x>289 and at.x<312: continue
-			var pos := Vector3(at.x,0,at.y)
-			pos.y = _plateau_top(terrain.position+pos)-terrain.position.y
-			if pos.y<66 or absf(on_terrain(terrain.position+pos,0).y-terrain.position.y-pos.y)>.35:continue
-			var rot := Basis(Vector3.UP,rng.randf()*TAU)
-			if i<4:
-				var scale_factor := rng.randf_range(.78,2.1)
-				var lean := Basis(Vector3.BACK,PI*.5+rng.randf_range(-.22,.22))
-				var basis := (rot*lean).scaled(Vector3.ONE*scale_factor)
-				snags.append(Transform3D(basis,pos-basis*Vector3(-1.36,.15,0)))
-			elif i<7:
-				var size := rng.randf_range(1.1,3.3)
-				blocks.append(Transform3D(rot.scaled(Vector3.ONE*size),pos-Vector3.UP*.21*size))
-			else:
-				var size := rng.randf_range(.08,.27)
-				chips.append(Transform3D(rot.scaled(Vector3.ONE*size),pos-Vector3.UP*.25*size))
-	PineForestBase._solid_props(solids,logs,snags,"dead")
-	PineForestBase._solid_props(solids,stones,blocks,"rock")
-	EnvPolyhaven.cells(terrain,logs,snags,"Snags",0,116,32,true)
-	EnvPolyhaven.cells(terrain,stones,blocks,"Basalt",0,74,28,true)
-	EnvPolyhaven.cells(terrain,stones,chips,"Scree",0,21,16)

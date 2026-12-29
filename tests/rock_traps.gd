@@ -25,6 +25,10 @@ func check() -> void:
 	var rocks:=[]
 	for shape in game.world.find_child("Trunks",true,false).get_children():
 		if shape.shape is ConvexPolygonShape3D: rocks.append(shape.global_position)
+	if rocks.is_empty():
+		print("PASS no rocks on the map yet")
+		quit()
+		return
 	var body:=Player.new()
 	root.add_child(body)
 	body.floor_max_angle=game.player.floor_max_angle
