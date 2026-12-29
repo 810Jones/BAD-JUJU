@@ -420,15 +420,19 @@ func _outcrops(meshes:Dictionary,groups:Dictionary,boxes:Dictionary)->void:
 		var basis:=align.scaled_local(Vector3(1.,.59,.87)*scale_by/box.size.y)
 		var at:=_at(p,y)-normal*scale_by*.18
 		batches[id].append(Transform3D(basis,at-basis*box.get_center()))
+	_draw_stone(meshes,batches,"Ledge_",82)
+
+func _draw_stone(meshes:Dictionary,batches:Dictionary,label:String,reach:float)->void:
 	var mat:=ShaderMaterial.new()
 	mat.shader=preload("res://way/ledge.gdshader")
+	mat.set_shader_parameter("snow",preload("res://way/soil/snow_02_diff.jpg"))
 	mat.set_shader_parameter("cliff",preload("res://assets/cc0/materials/rock_wall/diff.jpg"))
 	mat.set_shader_parameter("detail",preload("res://assets/cc0/materials/rock_wall/nor_gl.jpg"))
 	mat.set_shader_parameter("origin",PineForestBase.MAP_OFFSET)
 	for id in batches:
 		var ledge:Mesh=meshes[id].duplicate()
 		for i in ledge.get_surface_count():ledge.surface_set_material(i,mat)
-		EnvPolyhaven.cells(self,ledge,batches[id],"Ledge_"+id,0,82,22,true)
+		EnvPolyhaven.cells(self,ledge,batches[id],label+id,0,reach,22,true)
 
 # Group the existing low plants around trunks. Keep gaps along trails and
 # leave the meadow, dry heights, shops and quest clearings open.
@@ -585,6 +589,17 @@ func _grow() -> void:
 	_understory(groups,boxes)
 	_banks(groups,boxes)
 	_verges(groups,boxes)
+	# Partition after scattering so no RNG draws or collision transforms change.
+	var alpine:={}
+	for id in ["rock_a","rock_b","small_rock","roots","dead_tree","field_grass"]:
+		var low:=[]
+		var high_rocks:=[]
+		for xf:Transform3D in groups[id]:
+			if xf.origin.y<78.:low.append(xf)
+			elif id in ["rock_a","rock_b","small_rock"]:high_rocks.append(xf)
+		groups[id]=low
+		if not high_rocks.is_empty():alpine[id]=high_rocks
+	_draw_stone(meshes,alpine,"Alpine_",42)
 	var seen := {"prairie_flower":34,"field_grass":24,"small_rock":18,"moss_rock":22,"fern":20,"grass":12,"roots":12,"rock_a":42,"rock_b":42,"dead_tree":34}
 	for id in groups: EnvPolyhaven.cells(self,meshes[id],groups[id],"Low_"+id,0,seen[id],24)
 	for species in leaves:

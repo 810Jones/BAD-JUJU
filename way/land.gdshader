@@ -3,6 +3,9 @@ shader_type spatial;
 uniform sampler2D ground : filter_nearest,repeat_disable;
 uniform sampler2D level : filter_nearest,repeat_disable;
 uniform sampler2D paint : filter_linear,repeat_disable;
+uniform sampler2D canopy : filter_nearest,repeat_disable,hint_default_black;
+varying float cover;
+varying float shelter;
 uniform vec2 corner;
 uniform vec3 origin;
 uniform sampler2D forest_ground_04 : source_color,repeat_enable,filter_linear_mipmap;
@@ -30,6 +33,10 @@ void vertex(){
 	float h=lift(c);
 	up=normalize(vec3(lift(c-ivec2(1,0))-lift(c+ivec2(1,0)),2.,lift(c-ivec2(0,1))-lift(c+ivec2(0,1))));
 	VERTEX.y=h-UV.x*8.;
+	// Average opposing uphill slopes. A uniform incline cancels out.
+	vec2 bowls=vec2(lift(c+ivec2(6,0))+lift(c-ivec2(6,0)),lift(c+ivec2(0,6))+lift(c-ivec2(0,6)))-2.*h;
+	shelter=dot(clamp(bowls/9.,vec2(0.),vec2(1.)),vec2(.5));
+	cover=texelFetch(canopy,clamp(c,ivec2(0),textureSize(canopy,0)-1),0).r;
 	NORMAL=up;
 	spot=vec3(world.x,h-UV.x*8.,world.z);
 	float w=texelFetch(level,clamp(c,ivec2(0),textureSize(level,0)-1),0).r;
@@ -95,9 +102,15 @@ void fragment(){
 		rock*=mix(vec3(.80,.77,.72),vec3(.65,.61,.55),zone.b);
 		color=mix(color,rock,steep);
 	}
-	ALBEDO=color*(1.-.35*soak)*(1.-.12*wetness);
+	// Let the original leaf and trail scans break up the canopy edge.
+	float shade=cover*(1.-steep)*(.86+.14*smoothstep(.04,.36,patch));
+	color=mix(color,soil*vec3(.49,.43,.32),shade*.42*(1.-path)*(1.-snow)*(1.-zone.a));
+	color*=mix(vec3(1.),vec3(.57,.64,.69),shade);
+	color*=mix(vec3(1.),vec3(.68,.72,.76),shelter);
+	float damp=smoothstep(.04,.88,soak+(patch-.18)*soak*.55);
+	ALBEDO=color*(1.-.39*damp)*(1.-.12*wetness);
 
 	NORMAL=normalize((VIEW_MATRIX*vec4(normalize(n+mix(vec3(bump.x,0.,-bump.y),relief*.57,steep)),0.)).xyz);
-	ROUGHNESS=mix(.94,.6,max(soak*.7,wetness*.3));
+	ROUGHNESS=mix(.94,.48,max(damp,wetness*.55));
 	SPECULAR=.2;
 }

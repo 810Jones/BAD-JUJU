@@ -160,6 +160,7 @@ func build() -> void:
 	soil.set_shader_parameter("cliff",preload("res://assets/cc0/materials/rock_wall/diff.jpg"))
 	water.shader=preload("res://way/land_water.gdshader")
 	water.set_shader_parameter("panorama",EnvPolyhaven.sky_texture())
+	water.set_shader_parameter("surface_detail",preload("res://way/soil/snow_02_nor_gl.jpg"))
 	water.set_shader_parameter("spray",preload("res://way/particles/smoke_04.png"))
 	for mat:ShaderMaterial in [soil,water]:
 		mat.set_shader_parameter("ground",ground)
@@ -333,10 +334,26 @@ func _young_firs(rows:PackedFloat32Array,trunks:StaticBody3D)->void:
 			young.append(Transform3D(turn.scaled(Vector3.ONE*scale_by),base-Vector3.UP*box.position.y*scale_by))
 			distant.append(Transform3D(turn.scaled(Vector3.ONE*h),base))
 			PineForestBase._trunk(trunks,base,h)
+			_shade_tree(p,2.35)
 	EnvPolyhaven.cells(self,mesh,young,"YoungFir",0,21,14,true)
 	EnvPolyhaven.cells(self,EnvPBR.impostor("fir_b",.64,1.,Color(.67,.76,.63)),distant,"YoungFirFar",21,96,14)
 
+# Cache ambient cover at the terrain grid resolution. Use only the trees
+# accepted by the placement rules, including young firs outside the trails.
+var _cover:=PackedByteArray()
+
+func _shade_tree(p:Vector2,radius:float)->void:
+	var c:=p-corner
+	var inv:=1.0/(radius*radius)
+	for z in range(maxi(0,ceili(c.y-radius)),mini(depth,floori(c.y+radius)+1)):
+		for x in range(maxi(0,ceili(c.x-radius)),mini(width,floori(c.x+radius)+1)):
+			var weight:=1.0-c.distance_squared_to(Vector2(x,z))*inv
+			if weight<=0.:continue
+			var i:=z*width+x
+			_cover[i]+=int((255-_cover[i])*weight*weight*.86)
+
 func grow() -> void:
+	_cover.resize(width*depth)
 	var rows := FileAccess.get_file_as_bytes(DIR+"trees.bin").to_float32_array()
 	var groups := {}
 	for key in TREES: groups[key]=[]
@@ -350,10 +367,14 @@ func grow() -> void:
 		var p := Vector2(rows[i+1],rows[i+2])
 		if Marsh.cleared(p) or Places.cleared(p): continue
 		var size := rows[i+3]
+		_shade_tree(p,1.35 if key=="dead" else (clampf(size*.29,2.6,5.2) if key in ["pine","fir"] else 2.6))
 		var at := Vector3(p.x,height(p)-.1,p.y)
 		groups[key].append(Transform3D(Basis(Vector3.UP,rows[i+4]).scaled(Vector3.ONE*size),at))
 		if not key in ["Banana01","Bamboo01"]: PineForestBase._trunk(trunks,at,size if key in ["pine","fir"] else 12.0)
 	_young_firs(rows,trunks)
+	var cover:=Image.create_from_data(width,depth,false,Image.FORMAT_R8,_cover)
+	soil.set_shader_parameter("canopy",ImageTexture.create_from_image(cover))
+	_cover.clear()
 	for key in ["pine","fir"]:
 		for lod in [1,2,3]:
 			var mesh := _canopy(key,lod)

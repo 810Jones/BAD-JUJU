@@ -7,6 +7,7 @@ uniform sampler2D paint : filter_linear,repeat_disable;
 uniform vec2 corner;
 uniform vec3 origin;
 uniform sampler2D panorama : filter_linear_mipmap,repeat_enable;
+uniform sampler2D surface_detail : hint_normal,repeat_enable,filter_linear_mipmap;
 uniform sampler2D spray : repeat_enable,filter_linear_mipmap;
 varying vec3 spot;
 varying float here;
@@ -32,6 +33,11 @@ void fragment(){
 	if(here<.999||under<-.35) discard;
 	float marsh=texture(paint,(spot.xz-corner+.5)/vec2(textureSize(paint,0))).a;
 	vec2 rip=vec2(sin(spot.x*1.7+TIME*.9)+sin(spot.z*2.3-TIME*.7),cos(spot.z*1.9+TIME*.8)+sin(spot.x*2.9+TIME))*.012*(1.-marsh*.7);
+	// Reuse the fine wind-scoured relief from the ridge at two scales.
+	vec2 flow=vec2(.096,.037)*TIME*(1.-.77*marsh);
+	vec2 detail=texture(surface_detail,(spot.xz+flow)/5.4).rg*2.-1.;
+	vec2 crosswind=texture(surface_detail,(spot.zx-flow)/2.7).gr*2.-1.;
+	rip+=(detail+.48*crosswind)*mix(.21,.065,marsh)*smoothstep(.0,.42,under);
 	vec3 n=normalize(NORMAL+(VIEW_MATRIX*vec4(rip.x,0.,rip.y,0.)).xyz);
 	NORMAL=n;
 	float deep=smoothstep(0.,1.1,under);
@@ -39,9 +45,9 @@ void fragment(){
 	vec3 r=normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,n));
 	vec3 sky=textureLod(panorama,vec2(atan(r.x,-r.z)/TAU+.5,acos(clamp(r.y,-1.,1.))/PI),2.).rgb;
 	float grazing=pow(1.-clamp(dot(VIEW,n),0.,1.),3.);
-	color=mix(color,sky/(vec3(1.)+sky),(.09+.32*grazing)*(1.-marsh*.6));
+	color=mix(color,sky/(vec3(1.)+sky),(.065+.45*grazing)*(1.-marsh*.6));
 	ALPHA=clamp(mix(.45,.86,deep)+marsh*.12+grazing*.15,0.,1.)*smoothstep(-.02,.10,under);
-	ROUGHNESS=mix(.15,.42,marsh);
+	ROUGHNESS=mix(.23,.44,marsh);
 	float rush=smoothstep(.28,1.3,drop);
 	if(rush>.001){
 		vec2 uv=vec2(spot.x+spot.z*.35,spot.y-spot.z*.2+TIME*5.);
