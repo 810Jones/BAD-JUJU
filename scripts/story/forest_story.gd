@@ -52,6 +52,8 @@ static func attach(game: Node) -> void :
 	if game.get_node_or_null("ForestStory") != null:
 		var existing = game.get_node("ForestStory")
 		if existing.dialogue_light: existing.dialogue_light.visible=false
+		existing._clear_guide_route()
+		existing.tutorial_origin=Vector3.INF
 		existing.announced = -1
 		existing._spawn_jones()
 		existing._clear_choices()
@@ -998,6 +1000,33 @@ func _fit_dialogue_card() -> void:
 	choice_box.columns = 1 if vp.x < 500 else 2
 
 
+var guide_cache:LootMarker
+
+func _clear_guide_route() -> void:
+	if is_instance_valid(guide_cache) and not game.run.has("supply_pin") and game.ui.minimap.supply_target==guide_cache.position:
+		game.ui.minimap.supply_target=Vector3.INF
+	guide_cache=null
+
+func _guide_to_cache() -> bool:
+	# Loose drops and unnamed containers do not create journal entries.
+	if not is_instance_valid(guide_cache) or not game.loot._same_region(guide_cache):
+		_clear_guide_route()
+		var nearest:=INF
+		for marker:LootMarker in game.loot._loot_markers():
+			if marker.cache_name.is_empty():continue
+			if marker.searched_day>=0:return true
+			if not game.loot._same_region(marker):continue
+			var distance:float=game.player.position.distance_squared_to(marker.position)
+			if distance<nearest:
+				nearest=distance
+				guide_cache=marker
+	if not is_instance_valid(guide_cache):return false
+	if guide_cache.searched_day>=0:return true
+	if not game.run.has("supply_pin") and game.ui.minimap.supply_target!=guide_cache.position:
+		game.ui.minimap.supply_target=guide_cache.position
+	return false
+
+
 func _tutorial_tick(st: Dictionary) -> void:
 	if tutorial_card == null:
 		return
@@ -1031,7 +1060,11 @@ func _tutorial_tick(st: Dictionary) -> void:
 	match lesson:
 		0: done = game.player.position.distance_to(tutorial_origin) >= 3.0
 		1: done = game.player.motion.sprinting
-		2: done = not game.run.get("loot_searched",{}).is_empty()
+		2:
+			done = st.get("found_cache",false) or game.run.has("supply_pin") or _guide_to_cache()
+			if not done and is_instance_valid(guide_cache):
+				var metres:=roundi(game.player.position.distance_to(guide_cache.position))
+				tutorial_label.text="FIELD GUIDE %d/%d  •  %s · %d m\nFollow the cyan ring. Walk up to search."%[stage+1,GUIDE_SIZE,guide_cache.cache_name,metres]
 		3: done = game.run.has("supply_pin")
 		4: done = st.chapter>0 or st.count>0 or float(game.run.get("fire_cd", 0.0)) > 0.0
 		5: done = st.chapter >= 1 or st.get("rendezvous",false)
@@ -1040,6 +1073,7 @@ func _tutorial_tick(st: Dictionary) -> void:
 
 
 func _tutorial_advance() -> void:
+	_clear_guide_route()
 	if game == null or game.run.is_empty():
 		return
 	var st: Dictionary = ensure(game.run)
@@ -1050,6 +1084,7 @@ func _tutorial_advance() -> void:
 
 
 func _tutorial_skip() -> void:
+	_clear_guide_route()
 	if game == null or game.run.is_empty():
 		return
 	ensure(game.run).tutorial_stage = GUIDE_SIZE
@@ -1607,6 +1642,15 @@ func _ranger(z:Zombie,st:Dictionary,delta:float) -> void:
 			if Vector2(piece.x-z.position.x,piece.z-z.position.z).length()<2: piece.hp=0
 	st.ranger_hp = z.hp
 
+static func _trail_metres(path:PackedVector3Array,start:Vector3,goal:Vector3)->float:
+	if path.size()<2 or path[0].distance_to(start)>4.0 or path[-1].distance_to(goal)>3.0:
+		return -1.0
+	var length:=path[0].distance_to(start)+path[-1].distance_to(goal)
+	for i in range(1,path.size()):
+		length+=path[i-1].distance_to(path[i])
+	return length
+
+
 func _mark_route(at: Vector3, title: String) -> void:
 	var start: Vector3 = game.player.position
 	var distance := start.distance_to(at)
@@ -1623,6 +1667,10 @@ func _mark_route(at: Vector3, title: String) -> void:
 		if distance > 12:
 			var nav: RID = game.get_world_3d().navigation_map
 			var path := PineForestBase.route(nav, start, at)
+			var metres:=_trail_metres(path,start,at)
+			if metres<0:
+				path=PackedVector3Array()
+				metres=distance
 			var remaining := 7.0
 			for idx in range(1, path.size()):
 				var segment := path[idx] - path[idx-1]
@@ -1632,7 +1680,7 @@ func _mark_route(at: Vector3, title: String) -> void:
 				remaining -= segment.length()
 			var offset := next_turn - start
 			var direction: String = ["E","SE","S","SW","W","NW","N","NE"][posmod(roundi(atan2(offset.z,offset.x)*4/PI),8)]
-			trail_hint = "  •  Trail " + direction
+			trail_hint = "  •  %d m %s"%[roundi(metres),direction]
 	route_label.position = next_turn + Vector3.UP * (1.3 if distance > 12 else 3.3)
 	route_label.text = "◆ " + ("Trail" if distance > 12 else title)
 
@@ -1704,7 +1752,7 @@ func _campaign(delta:float,st:Dictionary) -> void:
 			task="Return at night • Hold camp for 60 s"
 		st.watch=watch
 	var heading := ""
-	if distance > 4:
+	if distance > 4 and trail_hint.is_empty():
 		heading = "  •  %d m %s" % [roundi(distance), ["E","SE","S","SW","W","NW","N","NE"][posmod(roundi(atan2(diff.z,diff.x)*4/PI),8)]]
 	var label := StoryDirector.of(game)._tracker
 	label.text = "%02d/10  %s\n%s%s" % [i+1,TITLES[i],task,heading + trail_hint]

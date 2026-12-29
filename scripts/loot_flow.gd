@@ -53,6 +53,7 @@ func _update_loot() -> void :
 				if game.profile.add_xp(100): game._on_level_up()
 				game.profile.save()
 			if not m.cache_name.is_empty():
+				if game.run.has("forest_story"):game.run.forest_story.found_cache=true
 				LootTable.provision_cache(finds,m.cache_name,m.searched_day<0,m.tier=="rare")
 			m.contents = finds
 			m.set_searched(game.run.day)

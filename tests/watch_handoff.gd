@@ -11,6 +11,9 @@ func fail(reason:String)->void:
 	quit(1)
 
 func check()->void:
+	var bend:=PackedVector3Array([Vector3.ZERO,Vector3.RIGHT*40,Vector3(40,0,30)])
+	if ForestStory._trail_metres(bend,bend[0],bend[-1])!=70.0:return fail("trail cut across bend")
+	if ForestStory._trail_metres(bend,bend[0],Vector3(40,0,60))>=0:return fail("partial path treated as complete")
 	var render:=OS.get_cmdline_user_args().has("views")
 	if render:RenderingServer.render_loop_enabled=false
 	var game=load("res://scenes/main.tscn").instantiate()
@@ -46,5 +49,26 @@ func check()->void:
 	st.rendezvous=true
 	story._tutorial_tick(st)
 	if st.tutorial_stage!=3:return fail("combat lesson stuck")
+	st.tutorial_stage=4
+	game.run.loot_searched["unnamed"]=1
+	story._tutorial_tick(st)
+	var crate:LootMarker=story.guide_cache
+	if not crate or game.ui.minimap.supply_target!=crate.position or game.run.has("supply_pin"):return fail("no temporary cache marker")
+	if not story.tutorial_label.text.contains(crate.cache_name):return fail("missing crate name")
+	story._tutorial_advance()
+	if game.ui.minimap.supply_target!=Vector3.INF:return fail("stale guide route")
+	st.tutorial_stage=4
+	story._tutorial_tick(st)
+	game.player.position=crate.position
+	game.loot._update_loot()
+	game.loot._close_loot()
+	story._tutorial_tick(st)
+	if st.tutorial_stage!=5 or game.ui.minimap.supply_target!=Vector3.INF:return fail("cache lesson incomplete")
+	game.ui.bag_pressed.emit()
+	game.ui.cache_toggle_btn.pressed.emit()
+	game.ui.loot_rows.get_child(0).pressed.emit()
+	story._tutorial_tick(st)
+	if st.tutorial_stage!=6 or game.ui.minimap.supply_target!=crate.position:return fail("journal pin overwritten")
+	print("PASS guided search and player pin")
 	print("PASS watch handoff, opening camera and combat tutorial")
 	quit()
