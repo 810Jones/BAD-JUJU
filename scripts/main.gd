@@ -300,6 +300,7 @@ var debug_at_mission: = false
 var debug_at_bag: = false
 var respawn_grace: = 0.0
 var _ai_frame: = 0
+var _step_noise_left:=0.
 
 
 func _ready() -> void :
@@ -1540,10 +1541,13 @@ func _update_hud() -> void :
 	ui.minimap.player_yaw = player.rotation.y
 	if ui.minimap.supply_target!=Vector3.INF:ui.minimap.update_supply_route(get_world_3d().navigation_map)
 	var zs: PackedVector3Array = []
+	var searching:=PackedByteArray()
 	for z in zombies:
 		if not z.dead and not z.has_meta("warehouse") and not z.has_meta("env_site"):
 			zs.append(z.position)
+			searching.append(int(z.has_meta("heard")))
 	ui.minimap.zombie_positions = zs
+	ui.minimap.searching=searching
 	ui.minimap.queue_redraw()
 
 
@@ -1749,18 +1753,52 @@ func _spawn_roamers() -> void :
 	var nav_map: = get_world_3d().navigation_map
 	var points: Array[Vector3] = []
 	var existing := zombies.filter(func(z): return not z.dead and z.has_meta("roam")).size()
-	for i in maxi(0,20-existing):
-		var site := PineForestBase.MAP_OFFSET + Vector3(rng.randf_range(20,390),0,rng.randf_range(110,445))
-		if site.distance_to(player.position)>25 and PineForestBase.contains(world.on_terrain(site)): points.append(world.on_terrain(site))
+	# Check the final navigable position, including height changes from snapping.
+	# Keep two small groups near different scavenging sites and the rest scattered.
+	var needed:=maxi(0,20-existing)
+	var sites:=["Fylakas","Horvot","Xylo","Livadi","Telos","Agam"]
+	var first:=rng.randi_range(0,sites.size()-1)
+	var patrols:=[[],[]]
+	for attempt in needed*6:
+		if points.size()>=needed:break
+		var site:Vector3
+		var group:=-1
+		if attempt<24 and patrols[attempt%2].size()<3:
+			group=attempt%2
+			var center:=Land.place(sites[(first+group)%sites.size()])
+			site=center+Vector3.RIGHT.rotated(Vector3.UP,rng.randf()*TAU)*rng.randf_range(9.,16.)
+		else:
+			site=Land.spot(Vector2(rng.randf_range(20,390),rng.randf_range(110,445)))
+		var floor_pos:=world.on_terrain(site)
+		if not _in_forest(floor_pos) or Minimap.cache_below(floor_pos):continue
+		var at:=NavigationServer3D.map_get_closest_point(nav_map,floor_pos)
+		if at.distance_to(floor_pos)>3. or at.distance_to(player.position)<25. or not _in_forest(at):continue
+		if Minimap.cache_below(at) or WaterQuery.depth_at(get_tree(),at)>.6:continue
+		if points.any(func(other:Vector3):return other.distance_squared_to(at)<16.):continue
+		points.append(at)
+		if group>=0:patrols[group].append(points.size()-1)
+	var spawned: Array[Zombie]=[]
 	for i in points.size():
-		var at: = NavigationServer3D.map_get_closest_point(nav_map, points[i])
+		var at:=points[i]
 		var z: = _spawn_at("runner" if i % 5 == 4 else "walker", at)
 		z.set_meta("roam", true)
 		z.set_meta("home", at)
+		spawned.append(z)
+	for patrol in patrols:
+		if patrol.size()==3:Roamers.patrol([spawned[patrol[0]],spawned[patrol[1]],spawned[patrol[2]]],nav_map)
 	print("roamers: %d out on day %d" % [points.size(), run.day])
 
 
+func _sound_alert(at:Vector3,radius:float)->void:
+	if mode!="play" or cycle.phase!="day" or indoors() or Ravine.active(run):return
+	var nearest:Zombie
+	for z in zombies:
+		if Roamers.hear(z,at,radius) and (nearest==null or z.position.distance_squared_to(at)<nearest.position.distance_squared_to(at)):
+			nearest=z
+	if nearest:audio.play("zombie_groan",nearest.position+Vector3.UP,-5.,.15)
+
 func _on_nightfall() -> void :
+	for z in zombies:Roamers.forget(z)
 	audio.play("night_start", null, -4, 0.0)
 	audio.play("siren", null, -3, 0.0)
 	run.weather = Season.night_weather(run.day)
@@ -1948,7 +1986,8 @@ func _update_zombies(delta: float) -> void :
 		_menu_runner_tick(delta)
 	for i in range(zombies.size() - 1, -1, -1):
 		var z: = zombies[i]
-		pp = _prey_player(z.position).position if z.has_meta("env_site") else pp_world
+		var prey:Player=_prey_player(z.position) if z.has_meta("env_site") or (not night and z.has_meta("roam")) else null
+		pp = prey.position if prey else pp_world
 		if z.update_visuals(delta):
 			z.queue_free()
 			zombies.remove_at(i)
@@ -1989,7 +2028,7 @@ func _update_zombies(delta: float) -> void :
 			z.play("walk",0.)
 			continue
 		if not night and mode == "play" and not z.dead and z.has_meta("roam"):
-			var state: = Roamers.tick(z, delta, pp, nav_map, NEST_WAKE_RANGE)
+			var state: = Roamers.tick(z, delta, pp, nav_map, NEST_WAKE_RANGE, prey.motion.crouch)
 			if state == "notice":
 				audio.play("zombie_groan", z.position + Vector3.UP, 2.0, 0.1)
 			if state != "chase":
@@ -2019,7 +2058,7 @@ func _update_zombies(delta: float) -> void :
 				if on_machine:
 					if z.position.distance_to(machine.position) < reach + 1.6:
 						machine.damage(z.t.player_dmg * 1.5)
-				elif AttackRules.connects(z.position, pp, reach) and not debug_god:
+				elif AttackRules.connects(z.position, pp, reach) and not debug_god and (not Roamers.outdoor(z) or Roamers.clear_sight(z,pp,false)):
 					var victim: = _prey_player(z.position)
 					_hurt_player(victim, Difficulty.zombie_dmg(z.t.player_dmg * _fog_mult(), run))
 					if victim == player and not protected_from_damage():
@@ -2784,6 +2823,7 @@ func _melee_land(zv: Variant, w: Dictionary, whov: Variant = null, melee_id: Str
 		return
 	var point: = z.impact_point()
 	audio.play("melee_hit", point, 0)
+	_sound_alert(point,Roamers.IMPACT_RANGE)
 	if who==player: play_cam_kick=maxf(play_cam_kick,0.23)
 	var dmg: = int(w.dmg) if w.has("dmg") else _melee_dmg()
 	_damage_zombie(z, dmg, point)
@@ -2834,6 +2874,7 @@ func _fire_at(z: Zombie, point: Vector3) -> void :
 		return
 	_set_clip(_clip() - 1)
 	var spec: Dictionary = ShopStock.GUNS[_gun()]
+	_sound_alert(_actor().position,Roamers.SHOTGUN_RANGE if spec.pellets>1 else Roamers.SHOT_RANGE)
 	preload("res://scripts/map/wild.gd").scatter(self,_actor().position)
 	audio.play(audio.gun_sound(_gun(), spec.sound), null, -3 + (3 if spec.pellets > 1 else 0), 0.08 if _gun() != "hunting_rifle" else 0.02)
 	st["fire_cd"] = spec.cd
@@ -3057,6 +3098,10 @@ func _update_player(delta: float) -> void :
 	player.avatar.hold(hold_kind, hold_id, 
 		aim_target != null or run.fire_cd > -1.5, ItemModels.gear_sig(run.get("attachments", {})))
 	AnimHooks.drive_local(self, moving, delta)
+	_step_noise_left=maxf(0.,_step_noise_left-delta)
+	if moving and player.motion.sprinting and _step_noise_left<=0.:
+		_sound_alert(player.position,Roamers.SPRINT_RANGE)
+		_step_noise_left=.65
 	if moving:
 		if not player.avatar.anim_ctl: player.play("run",1.5)
 		step_timer -= delta
@@ -4821,6 +4866,7 @@ func _on_burst(pos: Vector3, radius: float, dmg: int, kind: String) -> void :
 			if d.length() <= radius:
 				z.snare = maxf(float(z.snare), LoopTuning.SMOKE_SNARE)
 		return
+	_sound_alert(pos,Roamers.BLAST_RANGE if kind=="grenade" else Roamers.SPRINT_RANGE)
 	if kind == "grenade":
 		audio.play("explosion", pos, 6, 0.1)
 		audio.play("thunder", pos, -4, 0.2)

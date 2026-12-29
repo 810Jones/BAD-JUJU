@@ -40,6 +40,19 @@ when a path is available. Otherwise the marker gives a bearing.
 - `scripts/minimap.gd` caches the path. The pin is hidden on the other side of the lift.
 - `tests/park_loot.gd` runs in the quick checks and uses isolated save storage.
 
+## Daytime park patrols
+
+Outdoor roamers investigate the position of a sound. They do not follow a hidden
+player until they see them. Hollow yellow marks on the watch indicate a search.
+Crouch with C or the crouch button to shorten visual detection range. A suppressed
+attack during recovery leaves the scripted mission actor alive.
+
+- `scripts/roamers.gd` sets hearing distances, sight checks and three-stop patrols.
+- `scripts/main.gd` selects navigable spawn positions and sends sound events after
+  successful shots, melee impacts, explosions and sprint steps.
+- `tests/roamer_hearing.gd` exercises patrols, sound, cover, escape and watch state.
+- `tests/recovery.gd` covers the recovery timer, mission credit and lost gear.
+
 ## Checks
 Import once with `godot --headless --import --path .`, then:
 

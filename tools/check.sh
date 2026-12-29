@@ -27,7 +27,8 @@ else
 180 lab_walk
 180 swamp
 180 park_loot
-180 recovery'
+180 recovery
+180 roamer_hearing'
 fi
 
 one() {

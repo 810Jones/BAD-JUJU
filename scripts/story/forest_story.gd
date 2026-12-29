@@ -1009,13 +1009,13 @@ func _tutorial_tick(st: Dictionary) -> void:
 	var touch: bool = game.ui.touch_controls
 	var hints: Array[String] = [
 		"Push the stick to move along the trail." if touch else "Move along the trail with W A S D.",
-		"Push the stick all the way forward to sprint." if touch else "Hold Shift to sprint.",
+		"Push the stick fully forward to sprint. Tap crouch to sneak past roamers." if touch else "Hold Shift to sprint. Press C to sneak past roamers.",
 		"Walk up to a glowing crate. Choose “Take what fits” to avoid overloading your pack.",
 		"Tap Bag, then Supplies. Tap a crate to mark it on your watch." if touch else "Press I and choose Supplies. Select a crate to mark it on your watch.",
 		"Tap the big round button to swing the bat." if touch else "Swing the bat with left click or Space.",
 		"Defeat the nearby infected. The count is in the objective at the top left.",
 		("Tap the button that appears" if touch else "Press E when a prompt appears") + " to use things. The arrow by the objective points the way.",
-		"The orange marker on your map points to your next objective.",
+		"Orange marks your objective. Yellow rings show infected investigating noise. Break sight and move quietly.",
 		"If you fall, recover your marked gear bag. The gear pauses the game." if touch else "If you fall, recover your marked gear bag. Escape pauses the game."
 	]
 	tutorial_label.text = "FIELD GUIDE %d/%d  •  %s" % [stage + 1, GUIDE_SIZE, hints[stage]]

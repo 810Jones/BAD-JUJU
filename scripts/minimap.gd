@@ -21,6 +21,7 @@ const ICONS: = {"shop": "store"}
 var player_pos: = Vector3.ZERO
 var player_yaw: = 0.0
 var zombie_positions: PackedVector3Array = []
+var searching:=PackedByteArray()
 var zombie_range: = ZOMBIE_RANGE
 var markers: Array = []
 var supply_route:=PackedVector3Array()
@@ -216,10 +217,16 @@ func _draw() -> void :
 			draw_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), c)
 		for icon in zone_icons():
 			_draw_icon(icon.kind, icon.at)
-	for zp in zombie_positions:
-		if zp.distance_to(player_pos) <= zombie_range:
-			draw_circle(_to_map(zp), 3.4, C_ZOMBIE)
-			draw_arc(_to_map(zp), 3.4, 0, TAU, 12, C_INK, 1)
+	for i in zombie_positions.size():
+		var zp:=zombie_positions[i]
+		if zp.distance_squared_to(player_pos)>zombie_range*zombie_range:continue
+		var dot:=_to_map(zp)
+		if i<searching.size() and searching[i]:
+			draw_circle(dot,4.5,C_INK)
+			draw_arc(dot,3.2,0,TAU,16,Color("ffda60"),1.8)
+		else:
+			draw_circle(dot,3.4,C_ZOMBIE)
+			draw_arc(dot,3.4,0,TAU,12,C_INK,1)
 	for m in markers:
 		var mp: = _to_map(m.pos)
 		draw_arc(mp, 7, 0, TAU, 20, m.color, 2.4)
