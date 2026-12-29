@@ -180,6 +180,9 @@ func _build_pine_forest(on_step: Callable) -> void:
 	west = WestValley.new()
 	terrain.add_child(west)
 	await west.build(self)
+	var marsh := Marsh.new()
+	terrain.add_child(marsh)
+	marsh.build(self)
 	var ravine := preload("res://way/farangi.tscn").instantiate()
 	ravine.position = ravine.OFFSET
 	add_child(ravine)
@@ -231,6 +234,22 @@ func _build_pine_forest(on_step: Callable) -> void:
 	bake_ms = Time.get_ticks_msec() - start
 	print("load: map ready in %d ms" % bake_ms)
 	on_step.call("Ready", 1.0)
+
+# A searchable crate at a map point with its height, for finished places.
+func set_down_crate(at:Vector3, yaw:float, tier:="common") -> LootMarker:
+	var m := LootMarker.new()
+	m.tier=tier
+	m.theme="forest"
+	m.position=PineForestBase.MAP_OFFSET+at
+	add_child(m)
+	m.set_theme("forest")
+	var prop := LootFlow.gear_crate()
+	prop.position=m.position
+	prop.rotation.y=yaw
+	prop.set_meta("full_scale",1.0)
+	add_child(prop)
+	m.prop=prop
+	return m
 
 const MAP_PATHS := "res://way/map/paths.res"
 

@@ -11,9 +11,9 @@ const LODS := [[1,0.0,64.0],[2,64.0,140.0],[6,140.0,0.0]]
 const WATER_LODS := [[1,0.0,90.0],[2,90.0,0.0]]
 const MARGIN := 3                     # chunks of scenery past every edge
 const CLIFF := 1.3                    # steepest ground anyone can walk, as a grade
-# Brandonn's plan is that draining the school reveals the swamp. Set this to true to keep
-# the swamp shut until then. It is open while the map is being dressed.
-const SWAMP_NEEDS_SCHOOL := false
+# Draining the school reveals the swamp. Until then its edge is closed. Set this to false
+# to walk in at any time.
+const SWAMP_NEEDS_SCHOOL := true
 
 static var info := {}
 static var width := 0
@@ -98,6 +98,7 @@ static func sheer(from:Vector3, to:Vector3) -> bool:
 	var a := plan(from)
 	var b := plan(to)
 	if a.distance_squared_to(b)<.000001: return false
+	if from.y-PineForestBase.MAP_OFFSET.y-height(a)>.5: return false      # on boards or steps, not the ground
 	var ahead := b+(b-a).normalized()*.35
 	var next := grade(ahead)
 	return next>CLIFF and next>grade(a)+.02
@@ -274,6 +275,7 @@ func grow() -> void:
 	for i in range(0,rows.size(),5):
 		var key:String = TREES[int(rows[i])]
 		var p := Vector2(rows[i+1],rows[i+2])
+		if Marsh.cleared(p): continue
 		var size := rows[i+3]
 		var at := Vector3(p.x,height(p)-.1,p.y)
 		groups[key].append(Transform3D(Basis(Vector3.UP,rows[i+4]).scaled(Vector3.ONE*size),at))

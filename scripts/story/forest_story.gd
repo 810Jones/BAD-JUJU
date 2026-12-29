@@ -9,6 +9,7 @@ const SOLO_REPAIR: = 18.0
 const REPAIR_RANGE: = 4.2
 const PART_RANGE: = 1.7
 var lab:=preload("res://way/jones_lab.gd").new()
+var drain := SchoolDrain.new()
 const Ravine = preload("res://way/farangi.gd")
 # Story spots stand at named places on the player map. Heights come from the ground.
 const MAP: = Vector3(PineForestBase.MAP_OFFSET.x, 0, PineForestBase.MAP_OFFSET.z)
@@ -207,6 +208,8 @@ static func _node(game: Node) -> ForestStory:
 func _ready() -> void :
 	lab.game=game
 	game.add_child(lab)
+	drain.game=game
+	game.add_child(drain)
 	var cage:Node3D=Ravine.LIFT.instantiate()
 	cage.name="MineLift"
 	lab.add_child(cage)
@@ -240,6 +243,10 @@ func _process(delta:float) -> void:
 		lab.visible=false
 		game.player.floor_constant_speed=false
 		game.ui.minimap.visible=true
+	if game.mode=="menu" and (drain.visible or game.has_meta("school_drain")):
+		game.remove_meta("school_drain")
+		drain.visible=false
+		game.ui.minimap.visible=true
 	if game.mode != "play" or game.run.is_empty() or game.ui.loading_hold:
 		if basement and game.mode == "menu":
 			_leave_school()
@@ -256,6 +263,14 @@ func _process(delta:float) -> void:
 		var display:=StoryDirector.of(game)._tracker
 		display.visible=_dialogue_kind=="" and game.profile.settings.get("show_objective",true)
 		display.text=["MIKLAT   /   REFUGE\nLeft • workbench     Right • stairs","MIKLAT   /   LABORATORY\nUse the east landing to change levels","MIKLAT   /   LOOKOUT\nWest landing • mine lift"][lab.floor_index()]
+		return
+	if game.has_meta("school_drain"):
+		route_label.visible=false
+		tutorial_card.visible=false
+		game.ui.minimap.visible=false
+		var sign_ := StoryDirector.of(game)._tracker
+		sign_.visible=game.profile.settings.get("show_objective",true)
+		sign_.text="STORM DRAIN\nWade through to the daylight"
 		return
 	if game.has_meta("riding_lift"):
 		StoryDirector.of(game)._tracker.visible=false
@@ -296,9 +311,7 @@ func _process(delta:float) -> void:
 		final_tracker.visible = needs_school and game.profile.settings.get("show_objective", true)
 		if needs_school:
 			_mark_route(SCHOOL, "Abandoned school")
-			final_tracker.text = "Deep Forest secured\nFind the school • Inspect the flood valve" + trail_hint
-		elif DEMO_ENDS_AT_SCHOOL and not st.get("demo_end_seen",false) and not basement and not game.has_meta("forest_lock"):
-			_open_demo_end()
+			final_tracker.text = "Deep Forest secured\nFind the school • Open the flood valve" + trail_hint
 	if st.step == "campaign" and not game.run.get("downed",false):
 		_campaign(delta,st)
 	elif st.step == "cutscene":
@@ -385,8 +398,6 @@ func _show_step(step: String) -> void :
 
 
 const SCHOOL := MAP + Vector3(58.85, -9.8, 405.5)      # the door; the building is in way/park_sites.gd
-# The story stops at the flood valve until the swamp is ready. Set this to false when it is.
-const DEMO_ENDS_AT_SCHOOL := true
 var basement: Node3D
 var school_floor := 0
 
@@ -397,64 +408,61 @@ func _school_room(level: int) -> void:
 	basement.name = "SchoolBasement"
 	game.add_child(basement)
 	school_floor = level
-	var origin := SCHOOL - Vector3.UP * (24 + level * 4)
-	basement.position = origin
-	var source := "boiler" if level == 3 else "classroom"
-	var room := load("res://assets/env/models/tevy/" + source + ".glb") as PackedScene
-	if not room:
-		_leave_school()
-		return
-	basement.add_child(room.instantiate())
-	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(0, 2.4, 0)
-	lamp.omni_range = 10
-	lamp.light_energy = 1.1
-	lamp.light_color = Color("c3d6ed") if level == 3 else Color("ffd69a")
-	basement.add_child(lamp)
-	if level == 3: _flood_valve()
+	drain.visible = level == 3
 	game.ui.visible = false
-	var eye: Vector3 = origin + [Vector3(-2.6, 2.5, 3.4), Vector3(3.1, 2.6, 2.8), Vector3(-1.0, 2.3, 2.7)][level - 1]
-	var focus: Vector3 = origin + [Vector3(-1.5, 0.3, -2.6), Vector3(-2.4, 0.2, -1.4), Vector3(2.7, 0.0, -1.0)][level - 1]
+	if level == 3:
+		var open := bool(game.run.get("school_passed",false))
+		drain.set_level(SchoolDrain.DRAINED if open else SchoolDrain.FULL)
+		_drain_shot(open)
+	else:
+		var origin := SCHOOL - Vector3.UP * (24 + level * 4)
+		basement.position = origin
+		basement.add_child(preload("res://assets/env/models/tevy/classroom.glb").instantiate())
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(0, 2.4, 0)
+		lamp.omni_range = 10
+		lamp.light_energy = 1.1
+		lamp.light_color = Color("ffd69a")
+		basement.add_child(lamp)
+		_hold_shot(origin + [Vector3(-2.6, 2.5, 3.4), Vector3(3.1, 2.6, 2.8)][level - 1], origin + [Vector3(-1.5, 0.3, -2.6), Vector3(-2.4, 0.2, -1.4)][level - 1])
+	_open_dialogue("school")
+
+func _hold_shot(eye:Vector3, focus:Vector3) -> void:
 	game.set_meta("forest_cam", [eye, focus])
 	game.camera.position = eye
 	game.cam_look = focus
 	game.camera.look_at(focus)
-	_open_dialogue("school")
 
-const VALVE := Vector3(1.6,0.59,-1.7)
+# The valve above the floodwater, or the drain that the falling water uncovers.
+func _drain_shot(open:bool) -> void:
+	if open: _hold_shot(SchoolDrain.ORIGIN+Vector3(.9,2.5,-2.2),SchoolDrain.ORIGIN+Vector3(0,1.3,7))
+	else: _hold_shot(SchoolDrain.ORIGIN+Vector3(3.6,3.45,2.6),SchoolDrain.ORIGIN+Vector3(-2,2.7,-1.9))
 
-func _flood_valve() -> void:
-	# Seven painted rings and a lamp single out the valve.
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color("b3261c")
-	paint.roughness = .8
-	var wheel := basement.find_child("valve_wheel_4_mesh",true,false) as MeshInstance3D
-	if wheel: wheel.material_override = paint
-	for i in 7:
-		var ring := MeshInstance3D.new()
-		var shape := TorusMesh.new()
-		shape.inner_radius = .2+i*.11
-		shape.outer_radius = shape.inner_radius+.035
-		shape.rings = 40
-		shape.ring_segments = 4
-		ring.mesh = shape
-		ring.material_override = paint
-		ring.scale.y = .2
-		ring.position = Vector3(VALVE.x,.015,VALVE.z)
-		basement.add_child(ring)
-	var lamp := SpotLight3D.new()
-	lamp.position = VALVE+Vector3(-.5,2.6,.9)
-	lamp.light_color = Color("ffd2a0")
-	lamp.light_energy = 7
-	lamp.spot_range = 5
-	lamp.spot_angle = 26
-	basement.add_child(lamp)
-	lamp.look_at(basement.global_position+VALVE)
+func _wade_in() -> void:
+	_leave_school()
+	drain.enter()
+
+func _through_dark(move:Callable) -> void:
+	if game.has_meta("forest_lock"): return
+	game.set_meta("forest_lock",true)
+	fade.visible=true
+	fade.color=Color.TRANSPARENT
+	var dim := create_tween()
+	dim.tween_property(fade,"color:a",1.0,.35)
+	await dim.finished
+	game.remove_meta("forest_lock")
+	move.call()
+	_save()
+	var lift := create_tween()
+	lift.tween_property(fade,"color:a",0.0,.5)
+	await lift.finished
+	fade.visible=false
 
 func _leave_school() -> void:
 	if basement:
 		basement.queue_free()
 		basement = null
+	drain.visible = game.has_meta("school_drain")
 	game.remove_meta("forest_cam")
 	game.ui.visible = true
 	game._frame_camera("play")
@@ -492,6 +500,8 @@ func _inspect_school() -> void:
 	if school_floor == 3:
 		game.on_school_passed()
 		game._update_markers()
+		_drain_shot(true)
+		drain.lower()
 	_save()
 	_show_dialogue_root()
 
@@ -531,6 +541,9 @@ func _prompt() -> String:
 	if _dialogue_kind != "":
 		return ""
 	if game.has_meta("jones_lab"):return lab.prompt()
+	if game.has_meta("school_drain"):return drain.prompt()
+	if game.run.get("school_passed",false) and st.step=="complete" and Land.plan(game.player.position).distance_to(Marsh.OUTFALL)<3.2:
+		return "Enter the storm drain"
 	if Ravine.active(game.run) and game.player.position.distance_to(Ravine.LAIR)<5.0:
 		if st.get("rendezvous",false):return "Report to Jones"
 		if st.chapter==3 and not st.get("jones_departed",false):return "Bring the parts to Jones"
@@ -570,6 +583,12 @@ func _interact() -> bool:
 			"Talk to Jones":_open_dialogue("jones_social")
 			"Rest • Save • Craft":_open_dialogue("workbench")
 			"Use catwalk access","Lift controls":_open_dialogue("decks")
+		return true
+	if game.has_meta("school_drain"):
+		if _prompt()!="": _through_dark(drain.leave.bind(_prompt()=="Wade out to the swamp"))
+		return true
+	if _prompt()=="Enter the storm drain":
+		_through_dark(drain.enter.bind(true))
 		return true
 	if _prompt() in ["Enter Jones’s lair","Report to Jones","Bring the parts to Jones"]:
 		var entry:=_prompt()
@@ -1308,19 +1327,21 @@ func _show_dialogue_root() -> void:
 			var st := ensure(game.run)
 			var searched := int(st.get("school_searched",0)) >= school_floor
 			speaker_label.text = "ABANDONED SCHOOL • B%d" % school_floor
-			var descriptions := ["A class roster lies on the teacher’s desk.", "A ledger sits among the classroom records.", "Black water seeps through the boiler room drain."]
-			var clues := ["The last class was sent downstairs. Someone circled the basement archive.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "Seven rings mark the valve. It turns. Far below, the water starts to drain."]
+			var descriptions := ["A class roster lies on the teacher’s desk.", "A ledger sits among the classroom records.", "The lower level is flooded to the pipes. One red valve is still above the water."]
+			var clues := ["The last class was sent downstairs. Someone circled the basement archive.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "The water drops to your waist. Behind it, an old storm drain runs out toward the swamp."]
 			line_label.text = clues[school_floor-1] if searched else descriptions[school_floor-1]
 			if not searched:
-				_dialogue_choice(["Read roster", "Read ledger", "Inspect flood valve"][school_floor-1], _inspect_school)
+				_dialogue_choice(["Read roster", "Read ledger", "Open flood valve"][school_floor-1], _inspect_school)
 			elif school_floor < 3:
 				_dialogue_choice("Descend to B%d" % (school_floor+1), _school_room.bind(school_floor+1))
+			elif searched:
+				_dialogue_choice("Wade into the drain", _wade_in)
 			if school_floor > 1:
 				_dialogue_choice("Go up one floor", _school_room.bind(school_floor-1))
 			_dialogue_choice("Return outside", _leave_school)
 		"demo_end":
-			speaker_label.text = "END OF THE DEMO"
-			line_label.text = "The water under the school is going down. Whatever it was hiding can wait until next time. Thanks for playing."
+			speaker_label.text = "THE MARSH IS SEALED"
+			line_label.text = "Seven rings, seven locks, and somebody to watch them. That is the end of the story for now. Thanks for playing."
 			_dialogue_choice("Keep exploring", _close_demo_end.bind(false))
 			_dialogue_choice("Main menu", _close_demo_end.bind(true))
 		"lusth":

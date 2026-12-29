@@ -1450,7 +1450,7 @@ func _frame_camera(which: String) -> void :
 			var story_pose: Array = get_meta("forest_cam")
 			cam_pos = story_pose[0]
 			cam_target = story_pose[1]
-		elif has_meta("jones_lab"):
+		elif indoors():
 			var pivot:=p+Vector3.UP*1.52
 			var arm:=Platform.orbit_offset(Vector3(.38,.44,2.45),cam_yaw,cam_pitch)
 			var ray:=PhysicsRayQueryParameters3D.create(pivot,pivot+arm,1,[player.get_rid()])
@@ -1514,7 +1514,7 @@ func _update_hud() -> void :
 	WornVisuals.refresh(player)
 	ui.update_hud({
 		"title": Season.title(run.day, cycle.phase), 
-		"stage": "Miklat" if has_meta("jones_lab") else "Farangi" if Ravine.active(run) else PineForestBase.area_name(player.position),
+		"stage": "Miklat" if has_meta("jones_lab") else "Storm Drain" if has_meta("school_drain") else "Farangi" if Ravine.active(run) else PineForestBase.area_name(player.position),
 		"hint": _forest_or_guide_hint(), 
 		"radio_found": run.get("radio_found", false), "jobs_open": Missions.available(run.day), 
 		"clock": "%d:%02d to %s" % [int(cycle.length() - cycle.t) / 60, int(cycle.length() - cycle.t) % 60, "dawn" if cycle.phase == "night" else "night"], 
@@ -1675,6 +1675,7 @@ func on_school_passed() -> void :
 		return
 	run["school_passed"] = true
 	_save_run()
+	MarshStory.attach(self)
 
 
 func _on_start() -> void :
@@ -1724,6 +1725,7 @@ func _enter_play() -> void :
 	if not coop or not coop.is_networked():
 		StoryDirector.of(self).on_run_ready()
 		ForestStory.attach(self)
+		MarshStory.attach(self)
 	_spawn_roamers()
 	_update_hud()
 
@@ -1814,7 +1816,7 @@ func _edge_proximity() -> float:
 
 
 func _update_survival(delta: float) -> void :
-	if has_meta("jones_lab"):return
+	if indoors():return
 	if debug_god:
 		run.hp = _max_hp()
 		run.hunger = 100.0
@@ -1914,7 +1916,7 @@ func game_paused_for_story() -> bool:
 	return has_meta("forest_lock") or (ui and ui.loading_hold)
 
 func _update_zombies(delta: float) -> void :
-	if has_meta("jones_lab") or has_meta("riding_lift"):return
+	if indoors() or has_meta("riding_lift"):return
 	if create_in_run:
 		return
 	zombie_updates += 1
@@ -2856,6 +2858,8 @@ func _damage_zombie(z: Zombie, dmg: int, point: Vector3, hits: = 1, quiet: = fal
 		run.kills += 1
 		if has_node("ForestStory"):
 			get_node("ForestStory").credited(z)
+		if has_node("MarshStory"):
+			get_node("MarshStory").credited(z)
 		run.night_kills += 1
 		var reward: = int(z.get_meta("elite_pay", Progression.kill_pay(z.type, run.day)))
 		profile.coins += reward
@@ -2960,7 +2964,7 @@ func _update_player(delta: float) -> void :
 		move_target = null
 		return
 	run.fire_cd -= delta
-	if not has_meta("jones_lab") and run.fire_cd <= 0 and _fire_held():
+	if not indoors() and run.fire_cd <= 0 and _fire_held():
 		_fire_nearest()
 	if run.reloading > 0:
 		run.reloading -= delta
@@ -3000,7 +3004,9 @@ func _update_player(delta: float) -> void :
 		coop.set_local_input(Vector2(world_dir.x, world_dir.z), _fire_held())
 	var previous := player.position
 	var moving: = player.move(Vector2(world_dir.x, world_dir.z), delta)
-	if has_meta("jones_lab"):
+	if has_meta("school_drain"):
+		if player.position.y<SchoolDrain.ORIGIN.y-1: player.position=previous
+	elif has_meta("jones_lab"):
 		var room:=preload("res://way/jones_lab.gd")
 		var at:Vector3=(player.position-room.ORIGIN)/room.SCALE
 		if maxf(absf(at.x),absf(at.z))>7.75 or at.y<-.2:
@@ -3010,6 +3016,9 @@ func _update_player(delta: float) -> void :
 			moving=false
 	elif not _in_forest(player.position) or Land.sheer(previous, player.position):
 		var before := player.position
+		if Land.SWAMP_NEEDS_SCHOOL and not run.get("school_passed",false) and Marsh.contains(before) and Time.get_ticks_msec()>swamp_note:
+			swamp_note = Time.get_ticks_msec()+20000
+			ui.toast("The swamp is too deep to cross. Something is holding the water back")
 		player.position = Land.hold(previous, player.position, _in_forest)
 		if player.position == previous:
 			player.velocity = Vector3.ZERO
@@ -3026,7 +3035,7 @@ func _update_player(delta: float) -> void :
 
 	var hold_kind: String = "melee" if run.weapon == "melee" else ("gun" if has_gun else "")
 	var hold_id: String = str(run.melee) if run.weapon == "melee" else _gun()
-	if has_meta("jones_lab") or bool(ForestStory.ensure(run).get("fists", false)):
+	if indoors() or bool(ForestStory.ensure(run).get("fists", false)):
 		hold_kind = ""
 		hold_id = ""
 	player.avatar.hold(hold_kind, hold_id, 
@@ -3373,7 +3382,7 @@ func _process(delta: float) -> void :
 		camera.position=cam_pos
 		cam_look=cam_target
 	camera.position = camera.position.lerp(cam_pos, minf(1, delta * follow))
-	if mode == "play" and not has_meta("forest_cam") and not has_meta("jones_lab") and not warehouse:
+	if mode == "play" and not has_meta("forest_cam") and not indoors() and not warehouse:
 		var pivot := player.global_position + Vector3.UP * EnvCamClamp.PIVOT_HEIGHT
 		camera.position = EnvCamClamp.clear_arm(get_world_3d().direct_space_state, pivot, camera.position, EnvCamClamp.exclude_actor(player))
 	cam_look = cam_look.lerp(cam_target, minf(1, delta * follow))
@@ -4521,7 +4530,15 @@ const WAREHOUSE_DOOR_RANGE: = 3.5
 
 
 
+var swamp_note := 0
+
+# In Jones's lair or the drain under the school, away from the map.
+func indoors() -> bool:
+	return has_meta("jones_lab") or has_meta("school_drain")
+
+
 func _outside_pos() -> Vector3:
+	if has_meta("school_drain"):return ForestStory.SCHOOL
 	if has_meta("jones_lab"):return Ravine.LAIR
 	if env_world and env_world.inside():
 		return env_world.outside_pos()
@@ -4878,6 +4895,8 @@ func _interact_text() -> String:
 	var forest_prompt: = ForestStory.prompt(self)
 	if forest_prompt != "":
 		return forest_prompt
+	if has_node("MarshStory") and get_node("MarshStory").prompt() != "":
+		return get_node("MarshStory").prompt()
 
 	if bool(run.get("downed", false)) or _coop_self_downed:
 		return "You're down. A teammate can revive you"
@@ -4932,6 +4951,8 @@ func _interact_text() -> String:
 func _interact() -> void :
 
 	if ForestStory.interact(self):
+		return
+	if has_node("MarshStory") and get_node("MarshStory").interact():
 		return
 	if StoryDirector.of(self).interact():
 		return
@@ -5069,6 +5090,8 @@ func _update_markers() -> void :
 	var story = get_node_or_null("ForestStory")
 	if story and story.route_goal != Vector3.INF and run.get("forest_story", {}).get("step", "") == "campaign":
 		ms.append({"pos": story.route_goal, "color": Color("ffb347")})
+	if has_node("MarshStory") and not get_node("MarshStory").done():
+		ms.append({"pos": get_node("MarshStory").goal(), "color": Color("ffb347")})
 	ui.minimap.markers = ms
 
 
@@ -5100,6 +5123,8 @@ func _respawn(cause: String) -> void :
 	var story_state: Dictionary = run.get("forest_story", {})
 	if int(story_state.get("chapter", -1)) == 2 and int(story_state.get("count", 0)) >= 1:
 		player.position = _free_forest_point(Ravine.SUPPLY if Ravine.active(run) else ForestStory.CAMP)
+	if has_node("MarshStory") and Marsh.contains(at):
+		player.position = _free_forest_point(Marsh.spot(Marsh.CAMP))
 	player.position = world.on_terrain(player.position)
 	# A previous wave can remain at camp after death. Keep the wake-up point playable.
 	for z in zombies.duplicate():
