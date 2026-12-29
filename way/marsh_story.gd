@@ -177,12 +177,20 @@ func credited(z:Node) -> void:
 func _advance() -> void:
 	var st := ensure(game.run)
 	var finished:String = TITLES[st.step]
+	# Commit each supply grant with its story step, never on opening a note.
+	var before:=Carry.capacity(game.run)
+	if st.step==0:
+		game.run.food+=2
+		game.run.ammo_reserve+=24
+	elif st.step==2:
+		game.run.medicine+=2
 	st.step+=1
 	st.count=0
 	st.wave=0
 	cooldown=1.5
 	game.audio.play("mission_done",null,-8,0.0)
-	game.ui.toast(finished+" complete")
+	var gain:=Carry.capacity(game.run)-before
+	game.ui.toast(finished+" complete"+(" · Pack +%d"%gain if gain>0 else ""))
 	if st.step==6:
 		for z in game.zombies:
 			if not z.dead and z.get_meta("forest_wave",-1)==WAVE: z.kill()
@@ -205,11 +213,8 @@ func interact() -> bool:
 	if action=="": return false
 	match action:
 		"Search survey truck":
-			game.run.food+=2
-			game.run.ammo_reserve+=24
 			_page("ARMY SURVEY  /  07","Six drums went up to the bunker. The seventh stays out here. It hums, and the men who guard it have started walking into the water.",[["Take the supplies",_next]])
 		"Search Mara's camp":
-			game.run.medicine+=2
 			_page("MARA'S NOTE","They cut a piece out of the seal and shut it in the seventh drum. It is on the island north-west of here, across the deep water. Bring it to the big rock in the south, at the Drowned End. I will be there.",[["Take the note",_next]])
 		"Open the seventh drum":
 			_page("THE SEVENTH DRUM","No chemicals. A wedge of black stone, cut clean on two sides and still wet. Part of a ring is carved across it.",[["Take the seal stone",_next]])

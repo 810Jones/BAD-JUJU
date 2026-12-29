@@ -108,7 +108,25 @@ func test() -> void:
 	await put(Marsh.OUTFALL)
 	await steer(PI/2,300)
 	if map().x>Marsh.OUTFALL.x-8: return fail("could not wade west from the drain")
-	game.run.marsh.step=3
+	var marsh=game.get_node("MarshStory")
+	for step in [0,2]:
+		game.run.marsh.step=step
+		game.player.position=marsh.goal()
+		game.run.ammo_reserve=40
+		game.run.ammo={}
+		game.run.items={}
+		game.run.items.nails=Carry.capacity(game.run)-Carry.weight(game.run)
+		var before:=Carry.weight(game.run)
+		if not marsh.interact():return fail("missing supply dialogue")
+		marsh._close()
+		if Carry.weight(game.run)!=before:return fail("opening the note granted supplies")
+		if not marsh.interact():return fail("could not reopen note")
+		marsh._next()
+		var expected:=before+(6 if step==0 else 2)
+		if Carry.weight(game.run)!=expected or Carry.capacity(game.run)!=expected:return fail("mandatory supplies overload pack")
+		var saved:Dictionary=Profile.read_with_backup(game.run_path).run
+		if int(saved.marsh.step)!=step+1 or Carry.capacity(saved)!=expected or Carry.weight(saved)!=expected:return fail("reward and pack not saved together")
+	print("PASS swamp notes only grant supplies on acceptance and save matching capacity")
 	await put(Vector2(-50,333))
 	var at:Vector3=game.player.position
 	if at.y<PineForestBase.MAP_OFFSET.y+.3: return fail("the village boards do not hold the player")
@@ -119,7 +137,6 @@ func test() -> void:
 	game._respawn("night")
 	await frames(20)
 	if map().distance_to(Marsh.CAMP)>6: return fail("woke somewhere other than the survey truck")
-	var marsh=game.get_node("MarshStory")
 	game.run.marsh.step=MarshStory.TITLES.size()-1
 	var balance:int=game.profile.coins
 	var tracker:=DebugBot.new()

@@ -17,6 +17,15 @@ static func capacity(run:Dictionary)->int:
 	var limit:=LIMIT
 	if chapter>2:limit+=10
 	elif chapter==2 and int(story.get("count",0))>0:limit+=6
+	# Mandatory rewards come with matching pockets, even in existing saves.
+	# Use the maximum increase in ammo weight across all partial stacks.
+	var granted:Array=run.get("level_rewards_granted",[])
+	if "field_kit" in granted:limit+=item_weight("medicine")
+	if "spare_fuel" in granted:limit+=item_weight("fuel")
+	if "resupply" in granted:limit+=ceili(12.0/ROUNDS_PER_WEIGHT)
+	var marsh_step:=int(run.get("marsh",{}).get("step",0))
+	if marsh_step>=1:limit+=2*item_weight("food")+ceili(24.0/ROUNDS_PER_WEIGHT)
+	if marsh_step>=3:limit+=2*item_weight("medicine")
 	for target in PACK_MILESTONES:
 		if sites<target:break
 		limit+=PACK_GAIN

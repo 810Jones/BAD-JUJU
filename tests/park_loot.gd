@@ -7,6 +7,15 @@ func _initialize()->void:
 	check.call_deferred()
 
 func check()->void:
+	var loaded:={"food":0,"medicine":0,"ammo_reserve":20,"items":{"nails":29},"melee_owned":[],"pistol_owned":false}
+	for level in [2,4,6]:
+		if Carry.weight(loaded)!=Carry.capacity(loaded):quit(72);return
+		if LevelRewards.grant(loaded,level).is_empty():quit(73);return
+		if Carry.weight(loaded)!=Carry.capacity(loaded):quit(74);return
+		var prior:=loaded.duplicate(true)
+		if not LevelRewards.grant(loaded,level+1).is_empty() or loaded!=prior:quit(75);return
+		if LevelRewards.payload(level+1,{}).rewards.size()!=1:quit(76);return
+	print("PASS level rewards fit a full pack once per band")
 	var pack:={}
 	if Carry.capacity(pack)!=30 or Carry.discover(pack,""):quit(37);return
 	for i in range(1,17):
