@@ -30,7 +30,7 @@ progress{width:min(320px,80vw);height:10px;accent-color:#e2a85c}
 <script src="index.js"></script>
 <script>
 {
-// Written by build.sh: each big file is gzipped, then cut into parts small enough to host.
+// Written by build.sh: each block is compressed separately and named by its content.
 const FILES = MANIFEST;
 const note = document.getElementById('note'), bar = document.getElementById('bar'), play = document.getElementById('play'), start = document.getElementById('start');
 const realFetch = window.fetch.bind(window);
@@ -41,7 +41,7 @@ const downloadPart = async path => {
 	for (let attempt = 0; ; attempt++) {
 		let response;
 		try {
-			response = await realFetch(path);
+			response = await realFetch(path, {cache: 'force-cache'});
 		} catch (error) {
 			if (attempt >= 2) throw error;
 		}
@@ -58,25 +58,30 @@ const downloadPart = async path => {
 const unpacked = name => {
 	const {parts, type} = FILES[name];
 	let i = 0, reader = null;
-	const packed = new ReadableStream({
+	const unpackedStream = new ReadableStream({
 		async pull(out) {
 			for (;;) {
 				if (!reader) {
 					if (i === parts.length) { out.close(); return; }
 					const answer = await downloadPart(parts[i++]).catch(error => { fail(error); throw error; });
-					reader = answer.body.getReader();
+					const progress = new TransformStream({
+						transform(chunk, controller) {
+							got += chunk.length;
+							bar.value = got / total;
+							note.textContent = got < total ? 'Loading ' + Math.round(got / 1e6) + ' of ' + Math.round(total / 1e6) + ' MB' : 'Building the forest. This can take a minute.';
+							controller.enqueue(chunk);
+						}
+					});
+					reader = answer.body.pipeThrough(progress).pipeThrough(new DecompressionStream('gzip')).getReader();
 				}
 				const {done, value} = await reader.read().catch(error => { fail(error); throw error; });
 				if (done) { reader = null; continue; }
-				got += value.length;
-				bar.value = got / total;
-				note.textContent = got < total ? 'Downloading ' + Math.round(got / 1e6) + ' of ' + Math.round(total / 1e6) + ' MB' : 'Building the forest. This can take a minute.';
 				out.enqueue(value);
 				return;
 			}
 		}
 	});
-	return new Response(packed.pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': type}});
+	return new Response(unpackedStream, {headers: {'Content-Type': type}});
 };
 window.fetch = (what, options) => {
 	const name = String(what && what.url || what).split('/').pop().split('?')[0];

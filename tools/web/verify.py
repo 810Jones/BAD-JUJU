@@ -13,22 +13,24 @@ def verify(raw, site):
         raise ValueError("Missing browser export")
     files = {}
     for name, entry in manifest.items():
-        stream = zlib.decompressobj(16 + zlib.MAX_WBITS)
         packed_size = 0
         with (raw / name).open("rb") as original:
             for part in entry["parts"]:
                 path = site / part
-                if not path.resolve().is_relative_to(site.resolve()) or part in files:
+                if not path.resolve().is_relative_to(site.resolve()):
                     raise ValueError(f"Unexpected part {part}")
                 packed = path.read_bytes()
                 if not 0 < len(packed) <= 24_000_000:
                     raise ValueError(f"Invalid part length {part}")
                 files[part] = hashlib.sha256(packed).hexdigest()
+                if part != "data-blocks/" + files[part] + ".bin":
+                    raise ValueError(f"Wrong block digest {part}")
+                stream = zlib.decompressobj(16 + zlib.MAX_WBITS)
                 packed_size += len(packed)
                 data = stream.decompress(packed)
-                if data != original.read(len(data)):
+                if not stream.eof or stream.unused_data or data != original.read(len(data)):
                     raise ValueError(f"Export mismatch in {part}")
-            if not stream.eof or stream.unused_data or packed_size != entry["bytes"]:
+            if not entry["parts"] or packed_size != entry["bytes"]:
                 raise ValueError(f"Incomplete or extra compressed data in {name}")
             if original.tell() != entry["size"] or original.read(1):
                 raise ValueError(f"Wrong unpacked length for {name}")

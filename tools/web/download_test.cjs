@@ -32,3 +32,31 @@ vm.runInNewContext(script.replace('const downloadPart =', 'this.downloadPart =')
   assert.equal(reloads, 1);
   console.log('PASS transient retry, permanent error, retry limit and restart');
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+// Optionally stream both actual exports through the shipped browser loader.
+if (process.argv.length === 4) {
+  const [, , raw, site] = process.argv;
+  const {createHash} = require('node:crypto');
+  const html = fs.readFileSync(site + '/index.html', 'utf8');
+  const loader = html.split('<script>')[1].split('</script>')[0];
+  const runtime = {
+    document: {...page.document, getElementById: () => ({})},
+    window: {fetch: async (path, options) => {
+      assert.equal(options.cache, 'force-cache');
+      return new Response(fs.readFileSync(site + '/' + path));
+    }},
+    Response, TransformStream, ReadableStream, DecompressionStream, console, setTimeout
+  };
+  vm.runInNewContext(loader, runtime);
+  (async () => {
+    for (const name of ['index.wasm', 'desktop.pck', 'phone.pck']) {
+      const response = await runtime.window.fetch('/badjuju/' + name + '?test');
+      const hash = createHash('sha256');
+      for await (const bytes of response.body) hash.update(bytes);
+      const expected = createHash('sha256');
+      for await (const bytes of fs.createReadStream(raw + '/' + name)) expected.update(bytes);
+      assert.equal(hash.digest('hex'), expected.digest('hex'));
+      console.log('PASS browser stream', name);
+    }
+  })().catch(error => { console.error(error); process.exitCode = 1; });
+}

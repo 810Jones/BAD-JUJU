@@ -11,10 +11,19 @@ behind https://demo.nsgnetwork.org/badjuju/. Change only that folder and the Bad
        tools/web/build.sh /tmp/raw
        python3 -I tools/web/pack.py /tmp/raw /tmp/site 2.2.0
        python3 -I tools/web/verify.py /tmp/raw /tmp/site > /tmp/badjuju.sha256
+       node tools/web/download_test.cjs /tmp/raw /tmp/site
+
+   Use an empty output folder. The packager preserves older blocks in an existing folder.
+   Each block has a permanent URL based on its compressed contents. Browsers can reuse
+   cached blocks across releases even when the game scripts change.
 
 2. On the server, copy the current `badjuju/` folder somewhere outside the web folder, so it can be put back.
-3. Copy the new `data-*` folder into `badjuju/` first, then `index.js` and the two `index.audio*.js`
-   files, then `index.html` last. Leave `park4.pck`, `index.wasm`, `account.html` and the rest alone.
+3. Merge the contents of `data-blocks/` into `badjuju/data-blocks/` first. Keep old
+   blocks for existing sessions and rollback. Copy the runtime JS files and stage the
+   new HTML outside the web folder. Verify the block and JS checksums on the server
+   against `badjuju.sha256` before switching. Publish `index.html` last by atomic rename,
+   then check the entire list with `sha256sum -c`. Leave `park4.pck`, `index.wasm`,
+   `account.html` and the rest alone.
 4. In `games.json`, set the Bad Juju entry's version to 2.2.0 and its dates to today.
 5. Check: `curl -s https://demo.nsgnetwork.org/badjuju/ | grep 'Version 2.2'` prints a line, and the
    page reaches the menu after pressing Play.
