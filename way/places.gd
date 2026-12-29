@@ -77,7 +77,16 @@ func _scan(id:String, p:Vector2, yaw:float, size:=1.0, solid:=true, up:=0.0) -> 
 	return _piece(EnvPBR.model(id),_ground(p,up),Basis(Vector3.UP,yaw).scaled(Vector3.ONE*size),solid,60)
 
 func _urban(id:String, p:Vector2, yaw:float, size:float, solid:=true, up:=0.0) -> Node3D:
-	return _solid_model(URBAN+id+".glb",p,Land.height(p)+up,yaw,size,solid)
+	var prop:=_solid_model(URBAN+id+".glb",p,Land.height(p)+up,yaw,size,solid)
+	if id=="detail-bench":
+		for part:MeshInstance3D in prop.find_children("*","MeshInstance3D",true,false):
+			for i in part.mesh.get_surface_count():
+				var original:=part.get_active_material(i) as StandardMaterial3D
+				if original and original.resource_name=="metal":
+					var finish:=original.duplicate() as StandardMaterial3D
+					finish.albedo_color=Color("565d59")
+					part.set_surface_override_material(i,finish)
+	return prop
 
 func _crate(p:Vector2, yaw:float, tier:="common", up:=0.0) -> void:
 	world.set_down_crate(_ground(p,up),yaw,tier)
@@ -436,9 +445,12 @@ func _draw_stone(meshes:Dictionary,batches:Dictionary,label:String,reach:float)-
 
 # Group the existing low plants around trunks. Keep gaps along trails and
 # leave the meadow, dry heights, shops and quest clearings open.
-func _understory(groups:Dictionary,boxes:Dictionary)->void:
+func _understory(groups:Dictionary,boxes:Dictionary,brush:Array)->void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=33157
+	# Independent stream keeps all existing ground cover in place.
+	var understory:=RandomNumberGenerator.new()
+	understory.seed=7343
 	var rows:=FileAccess.get_file_as_bytes(Land.DIR+"trees.bin").to_float32_array()
 	for i in range(0,rows.size(),5):
 		if rows[i]>1 or rng.randf()>.68:continue
@@ -451,6 +463,18 @@ func _understory(groups:Dictionary,boxes:Dictionary)->void:
 			var y:=Land.height(p)
 			if Land._read(Land.levels,p)>y-.08 or Land.grade(p)>.76:continue
 			var at:=_at(p,y-.04)
+			# A low woody layer in sheltered pockets, thinning toward the heights.
+			if j==0 and Land.grade(p)<.38 and y<35:
+				var pocket:=sin(p.x*.107+p.y*.051)+cos(p.y*.153-p.x*.034)
+				if pocket>-.25 and understory.randf()<.42+.32*pocket:
+					var yaw:=understory.randf()*TAU
+					for branch in 3:
+						var angle:=yaw+branch*TAU/3.
+						var size:=understory.randf_range(2.2,3.8)
+						var tip:=p+Vector2(cos(angle),-sin(angle))*size*.55
+						if _near_trail.has(Vector2i(tip.round())) or cleared(tip) or Marsh.cleared(tip):continue
+						if absf(Land.height(tip)-y)<.26:
+							brush.append(_stand(p,y-.055,angle,size))
 			if j<3:
 				var rot:=Basis(Vector3.UP,rng.randf()*TAU)
 				groups.fern.append(Transform3D(rot.scaled(Vector3.ONE*rng.randf_range(2.1,4.7)),at))
@@ -527,7 +551,7 @@ func _grow() -> void:
 	for id in meshes:
 		groups[id]=[]
 		boxes[id]=meshes[id].get_aabb()
-	var leaves := {"ElephantEar":[],"TropicFern01":[]}
+	var leaves := {"ElephantEar":[],"TropicFern01":[],"shrub":[]}
 	var blocks := StaticBody3D.new()
 	blocks.name="Rocks"
 	blocks.collision_mask=0
@@ -586,7 +610,7 @@ func _grow() -> void:
 			groups.fern.append(_stand(p,y-.05,verge.randf()*TAU,verge.randf_range(1.6,4.)))
 	_meadow(rng,groups,boxes)
 	_outcrops(meshes,groups,boxes)
-	_understory(groups,boxes)
+	_understory(groups,boxes,leaves.shrub)
 	_banks(groups,boxes)
 	_verges(groups,boxes)
 	# Partition after scattering so no RNG draws or collision transforms change.

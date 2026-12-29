@@ -171,6 +171,8 @@ class Driver extends DebugBot:
 			if z.dead: continue
 			var d:float=z.position.distance_to(g.player.position)
 			var seek:=22.0 if z.get_meta("forest_wave",-1) in [chapter,MarshStory.WAVE] else 5.0
+			# Wading spawns repeat indefinitely. Defend at melee range and keep crossing.
+			if z.has_meta("stirred"): seek=1.9
 			if d<seek and d<near:
 				near=d
 				foe=z
