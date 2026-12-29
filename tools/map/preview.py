@@ -8,7 +8,7 @@ from scipy import ndimage as nd
 d = os.path.join(plan.ROOT, 'way', 'map')
 L = json.load(open(d+'/land.json')); Wt = json.load(open(d+'/water.json'))
 W, H = L['w'], L['h']
-g = np.fromfile(d+'/ground.bin', '<u2').reshape(H, W)/65535*(L['high']-L['low'])+L['low']
+g = np.fromfile(d+'/ground.bin', '<f4').reshape(H, W).astype(float)
 p = np.fromfile(d+'/paint.bin', 'u1').reshape(H, W, 4)/255
 K = 4
 G = nd.zoom(g, K, order=1); PT = nd.zoom(p, (K, K, 1), order=1)
@@ -25,18 +25,7 @@ sl = np.hypot(*s)
 ss = lambda a, b, v: (lambda t: t*t*(3-2*t))(np.clip((v-a)/(b-a), 0, 1))
 mix(C(60, 140, 50), PT[..., 1]); mix(C(150, 140, 120), ss(52, 66, G)*(1-PT[..., 2])); mix(C(240, 240, 245), ss(80, 92, G)*(1-PT[..., 2]))
 mix(C(140, 110, 90), PT[..., 2]); mix(C(118, 104, 60), PT[..., 3]); mix(C(120, 105, 92), ss(.9, 1.5, sl)); mix(C(225, 200, 145), PT[..., 0])
-wet = np.zeros(G.shape); surf = np.full(G.shape, -99.)
-from scipy.spatial import cKDTree
-Q = np.c_[xx.ravel(), zz.ravel()]
-r = np.array(Wt['river']); dd, i = cKDTree(r[:, :2]).query(Q); dd = dd.reshape(G.shape); i = i.reshape(G.shape)
-a = (dd < r[i, 3]+3); surf[a] = r[i, 2][a]
-for k, v in Wt['streams'].items():
-    v = np.array(v); dd, i = cKDTree(v[:, :2]).query(Q); a = dd.reshape(G.shape) < 3.2; surf[a] = np.maximum(surf, v[i, 2].reshape(G.shape))[a]
-for q in Wt['still']:
-    a = np.hypot((xx-q['x'])/q['rx'], (zz-q['z'])/q['rz']) < 1; surf[a] = np.maximum(surf[a], q['y'])
-a = PT[..., 3] > .4; surf[a] = np.maximum(surf[a], 0)
-a = (zz < 92) & (zz > 14) & (xx > 192) & (xx < 234); surf[a] = 60
-a = (zz > 88) & (zz < 133) & (xx > 192) & (xx < 234) & (G < 36); surf[a] = 34
+surf = nd.zoom(np.fromfile(d+'/water.bin', '<f4').reshape(H, W), K, order=0).astype(float)
 dep = surf-G; w = dep > 0
 wc = C(120, 185, 200)*(1-ss(.1, 1.1, dep))[..., None]+C(35, 110, 145)*ss(.1, 1.1, dep)[..., None]
 sw = PT[..., 3] > .5; wc[sw] = (C(120, 150, 130)*(1-ss(.4, .9, dep))[..., None]+C(50, 85, 80)*ss(.4, .9, dep)[..., None])[sw]

@@ -265,8 +265,8 @@ func gun_sound(gun: String, fallback: String) -> String:
 func footstep_key(game: Node, pos: Vector3) -> String:
 	var surface: = surface_at(game, pos)
 	if surface=="" and Expansions.REGIONS["forest"].has_point(Vector2(pos.x,pos.z)):
-		if pos.distance_to(Vector3(-357,0,-15))<9 or pos.distance_to(Vector3(-350,0,-26))<11: return "step_mud"
-		return "step_ash" if pos.distance_to(Vector3(-314,0,-16))<14 else "step_leaves"
+		if Land.swamp(Land.plan(pos))>.5: return "step_mud"
+		return "step_ash" if Land.burned(Land.plan(pos))>.5 else "step_leaves"
 	var key: = "step_%s" % surface if surface != "" else "step"
 	return key if COUNTS.has(key) else "step"
 
@@ -394,7 +394,7 @@ func _bed_for(game: Node) -> String:
 	var player = game.get("player")
 	if player:
 		var region: = Expansions.region_at(Vector2(player.position.x, player.position.z))
-		if (region == "swamp" or player.position.distance_to(Vector3(-357,0,-15))<14) and _beds.has("swamp"):
+		if (region == "swamp" or Land.swamp(Land.plan(player.position))>.5) and _beds.has("swamp"):
 			return "swamp"
 	return ""
 

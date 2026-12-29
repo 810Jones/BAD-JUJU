@@ -10,12 +10,14 @@ const REPAIR_RANGE: = 4.2
 const PART_RANGE: = 1.7
 var lab:=preload("res://way/jones_lab.gd").new()
 const Ravine = preload("res://way/farangi.gd")
-const CAMP: = PineForestBase.ORIGIN + PineForestBase.CLEARING
-const TOWER: = Vector3(-329, 0, -24)
-const REPAIR_AT: = Vector3(-324, 0, -22)
+# Story spots stand at named places on the player map. Heights come from the ground.
+const MAP: = Vector3(PineForestBase.MAP_OFFSET.x, 0, PineForestBase.MAP_OFFSET.z)
+const CAMP: = MAP + Vector3(275, 0, 301)      # Fylakas, the ranger station
+const TOWER: = MAP + Vector3(288, 86, 36)      # Pyrgos, the radio tower
+const REPAIR_AT: = MAP + Vector3(281, 86, 41)
 const PARTS: Array[Vector3] = [
-	Vector3(-300, 0, -96), Vector3(-332, 0, -48), Vector3(-276, 0, -28), 
-	Vector3(-352, 0, -110), Vector3(-220, 0, -58), 
+	MAP + Vector3(262, 0, 352), MAP + Vector3(182, 0, 340), MAP + Vector3(242, 0, 388), 
+	MAP + Vector3(160, 0, 105), MAP + Vector3(380, 0, 306), 
 ]
 
 
@@ -382,7 +384,7 @@ func _show_step(step: String) -> void :
 			_jones_quiet()
 
 
-const SCHOOL := Vector3(-322, 0, 22)
+const SCHOOL := MAP + Vector3(58.85, -9.8, 405.5)      # the door; the building is in way/park_sites.gd
 # The story stops at the flood valve until the swamp is ready. Set this to false when it is.
 const DEMO_ENDS_AT_SCHOOL := true
 var basement: Node3D
@@ -395,7 +397,7 @@ func _school_room(level: int) -> void:
 	basement.name = "SchoolBasement"
 	game.add_child(basement)
 	school_floor = level
-	var origin := SCHOOL - Vector3.UP * (12 + level * 4)
+	var origin := SCHOOL - Vector3.UP * (24 + level * 4)
 	basement.position = origin
 	var source := "boiler" if level == 3 else "classroom"
 	var room := load("res://assets/env/models/tevy/" + source + ".glb") as PackedScene
@@ -1055,14 +1057,14 @@ func _save() -> void :
 const Case = preload("res://scripts/story/case_file.gd")
 const TITLES = Case.TITLES
 const BRIEF = Case.BRIEF
-const TRUCK = Vector3(-299,0,-104)
-const TRUCK2 = Vector3(-316,0,-40)
-const HELI = Vector3(-314,0,-16)
+const TRUCK = MAP + Vector3(380,0,306)       # Telos, the parking lot at Road's End
+const TRUCK2 = MAP + Vector3(262,0,353)      # the campsite south of the ranger station
+const HELI = MAP + Vector3(160,0,106)        # Ptosi, the Fallen Bird
 const GATE = CAMP + Vector3(0,0,-7)
-const PACK = Vector3(-332,0,-48)
+const PACK = MAP + Vector3(182,0,340)        # Horvot, the Broken Walls
 const FOOD_TRUCK = PineForestBase.MAP_OFFSET + Vector3(296,70,146)
 const GEN = CAMP + Vector3(6,0,-3)
-const NEST = Vector3(-313,0,-62)
+const NEST = MAP + Vector3(332,0,424)        # above Bolan, the Swallowing Hole
 const GOALS = [2,5,2,2,4,2,1,5,7,3]
 const CHAPTER_PAY = [100,150,200,250,350,450,600,800,1000,1400]
 var cooldown := 0.0

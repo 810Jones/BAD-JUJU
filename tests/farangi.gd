@@ -90,20 +90,20 @@ func test():
 			for z in range(90,198,2):
 				var path_sample=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(296,70,z))
 				if PineForestBase.fallout(path_sample)>0:quit(23);return
-			var scar=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(348,70,158))
+			var scar=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(376,70,157))
 			if PineForestBase.fallout(scar)<.99:quit(24);return
 			var trail=PineForestBase.route(game.get_world_3d().navigation_map,game.player.position,game.world.get_spawn_point())
 			if trail.is_empty() or trail[-1].distance_to(game.world.get_spawn_point())>2:quit(19);return
 			# A route can reach the park on paper but cross under the plateau.
-			var summit:=PineForestBase.MAP_OFFSET+Vector3(284,100,40)
-			var boards=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(199,13,328))
+			var gap:=Land.place("Foggy Pass")
+			var boards=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(182,13,340))
 			for pair in [[game.player.position,boards],[boards,game.player.position]]:
 				var path=PineForestBase.route(game.get_world_3d().navigation_map,pair[0],pair[1])
-				var via_summit:=false
-				for point in path:
-					if point.distance_to(summit)<2.:via_summit=true
-				if not via_summit or path[-1].distance_to(pair[1])>2.:
-					push_error("Blocked crossing between lift and salvage boards")
+				var via_pass:=false
+				for k in range(1,path.size()):
+					if Geometry3D.get_closest_point_to_segment(gap,path[k-1],path[k]).distance_to(gap)<9.:via_pass=true
+				if not via_pass or path[-1].distance_to(pair[1])>2.:
+					push_error("The way off the heights should be Foggy Pass")
 					quit(25)
 					return
 		print("CHECK lift ",game.run.below," ",game.player.position," ",game.has_meta("forest_lock"))

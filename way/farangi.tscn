@@ -1,11 +1,5 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 [ext_resource type="Script" path="res://way/farangi.gd" id="logic"]
-
-[ext_resource type="Mesh" path="res://way/farangi/CanyonStorage.obj" id="ground"]
 
 [node name="Farangi" type="Node3D"]
 script = ExtResource("logic")
-
-[node name="CanyonFloor" type="MeshInstance3D" parent="."]
-position = Vector3(364, 30, 116)
-mesh = ExtResource("ground")

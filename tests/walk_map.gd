@@ -1,0 +1,118 @@
+extends SceneTree
+# Walks a player between every region of the map, one named place after another, with the
+# game's own rules for cliffs and the map edge. Then pushes them at the edges and cliffs.
+#
+# XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --headless --path . --script res://tests/walk_map.gd
+# Add "-- --legs=0", "1" up to "6" to run one part of it.
+const ROUND := [
+	["Pir","Edge of the Burned Heights","Oplo","Foggy Pass","Pyrgos","Pezouli","Mountain west ridge","Gate 2","Gate 1","Shaar"],
+	["Fylakas","Telos","Lake shore","Livadi","South woods","Campsite 1","River bend","Rope Bridge","North park clearing","Fylakas","Horvot","Campsite 2","Xylo","School","Swamp island","Vythos","Kfar","Naos"],
+	["Shaar","Ptosi","Below the Great Falls","Thea","Clifftop above the clan's tree","Dendro","Naos","Fallen Log","Horvot","Fylakas","Pir"],
+]
+var bad := 0
+var game
+var body:Player
+
+func _initialize() -> void:
+	check.call_deferred()
+
+func fail(what:String) -> void:
+	bad+=1
+	print("FAIL ",what)
+
+func check() -> void:
+	game=load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	while not game._town_ready: await process_frame
+	game.set_process(false)
+	body=Player.new()
+	root.add_child(body)
+	body.floor_max_angle=game.player.floor_max_angle
+	body.floor_snap_length=game.player.floor_snap_length
+	await physics_frame
+	for m in Land.info.places:
+		var at:Vector3=Land.place(m.name)
+		if game.world.on_terrain(at,0).distance_to(at)>.1: fail("the ground at %s is not where the map says" % m.name)
+	var only := -1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--legs="): only=int(a.substr(7))
+	for i in ROUND.size():
+		if only>=0 and i!=only: continue
+		body.position=spot(ROUND[i][0])
+		for j in range(1,ROUND[i].size()): await leg(ROUND[i][j-1],ROUND[i][j])
+	if only<0 or only==3: await ravine()
+	if only<0 or only>3: await edges(only-4)
+	print("PASS the whole map can be walked" if bad==0 else "FAIL %d" % bad)
+	quit(mini(bad,1))
+
+# The school is a building, so meet it at its door.
+func spot(label:String) -> Vector3:
+	return game.world.on_terrain(ForestStory.SCHOOL+Vector3(0,0,2) if label=="School" else Land.place(label))
+
+func open(at:Vector3) -> bool: return PineForestBase.contains(at)
+
+# One step the way scripts/main.gd takes it.
+func step(heading:Vector2, inside:Callable) -> void:
+	var before:=body.position
+	body.move(heading,1./60)
+	if not inside.call(body.position) or Land.sheer(before,body.position):
+		var y:=body.position.y
+		body.position=Land.hold(before,body.position,inside)
+		if body.position!=before: body.position.y=maxf(before.y,game.world.on_terrain(body.position,0).y)
+
+func follow(path:PackedVector3Array, inside:Callable) -> bool:
+	for target in path:
+		for i in 1500:
+			var v:=target-body.position
+			var d:=Vector2(v.x,v.z)
+			if d.length()<.6: break
+			var heading:=d.normalized()
+			if i>75+int(d.length()*20) and i%90<35: heading=heading.rotated(1.35 if i%180<90 else -1.35)
+			step(heading,inside)
+			if i%20==0: await physics_frame
+			if i==1499: return false
+	return true
+
+func leg(from:String, to:String) -> void:
+	var goal:=spot(to)
+	var path:=PineForestBase.route(game.get_world_3d().navigation_map,body.position,goal)
+	var length:=0.0
+	for i in range(1,path.size()): length+=path[i].distance_to(path[i-1])
+	if path.is_empty() or path[-1].distance_to(goal)>2.5:
+		fail("no way from %s to %s, stops at %s" % [from,to,(path[-1]-PineForestBase.MAP_OFFSET).round() if path.size() else "nothing"])
+	elif not await follow(path,open):
+		fail("stuck at %s going from %s to %s" % [(body.position-PineForestBase.MAP_OFFSET).snapped(Vector3.ONE*.1),from,to])
+	else: print("ok   %s to %s, %d m" % [from,to,length])
+	body.position=goal
+
+func ravine() -> void:
+	var R=preload("res://way/farangi.gd")
+	body.position=game.world.on_terrain(R.WRECK)
+	for site in [R.SUPPLY,R.EVAC,R.MEDICAL,R.LAIR]:
+		var goal:Vector3=game.world.on_terrain(site)
+		var path:=PineForestBase.route(game.get_world_3d().navigation_map,body.position,goal)
+		if path.is_empty() or path[-1].distance_to(goal)>2.5 or not await follow(path,R.contains_point): fail("ravine stops at %s" % (body.position-PineForestBase.MAP_OFFSET))
+	# Nobody climbs out except by the lift.
+	for site in [R.WRECK,R.SUPPLY,R.EVAC,R.MEDICAL,R.LAIR]:
+		for turn in 8:
+			body.position=game.world.on_terrain(site)
+			for i in 240: step(Vector2.RIGHT.rotated(turn*TAU/8),R.contains_point)
+			if body.position.y>PineForestBase.MAP_OFFSET.y+38: fail("climbed out of the ravine at %s" % (body.position-PineForestBase.MAP_OFFSET))
+	print("ok   ravine, start to the lair")
+
+# Push outward from every named place, sliding along whatever stops the player.
+func edges(part:int) -> void:
+	for n in Land.info.places.size():
+		var m:Dictionary=Land.info.places[n]
+		if m.name in ["Farangi","Miklat"] or (part>=0 and n%3!=part): continue
+		for turn in 3:
+			body.position=game.world.on_terrain(Land.place(m.name))
+			for i in 200:
+				step(Vector2.RIGHT.rotated(turn*TAU/3+n),open)
+				if i%50==0:
+					await physics_frame
+					if body.position.y<game.world.on_terrain(body.position,0).y-1:
+						fail("fell through near %s at %s" % [m.name,body.position-PineForestBase.MAP_OFFSET])
+						break
+			if not open(body.position): fail("left the map near %s at %s" % [m.name,body.position-PineForestBase.MAP_OFFSET])
+	print("ok   the edges hold")

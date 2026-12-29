@@ -2,9 +2,10 @@
 """Shape the whole map as one continuous ground.
 
 Reads the traced picture (plan.py) and writes way/map/:
-  ground.bin  little-endian uint16 heights, 1 m apart, row by row (x east, then z south)
-  paint.png   R trail, G jungle, B burned rock, A swamp mud   (opaque copies: see land.json)
-  water.json  river, streams, still water, the falls
+  ground.bin  float32 heights, 1 m apart, row by row (x east, then z south)
+  water.bin   float32 water surface on the same grid, -99 where there is none
+  paint.bin   four bytes a cell: trail, jungle, burned rock, swamp mud
+  water.json  river and stream lines, still water, the falls
   land.json   grid size, height scale, named places, trails, boundary
 Run: python3 tools/map/build.py     (needs numpy, scipy, pillow)
 """
@@ -173,6 +174,8 @@ k = 1-ss(-1.0, 5.5, wall)
 k = np.maximum(k*(1-joins), 0)
 g = np.where(joins > 0, g*joins+(g*(1-k)+top*k)*(1-joins), g*(1-k)+np.maximum(top, 0)*k)
 fp, fi = field(trails['foggy_pass'])
+# a gully under the lip west of the pass, so the pass is the only way off the heights
+g = g-13*ss(.5, 5.0, wall)*ss(20, 9, wall)*(X < 306)*ss(5.5, 10, fp)*ss(136, 122, Z)*ss(80, 86, Z)
 w = (1-ss(3.5, 11, fp))
 g = g*(1-w)+trails['foggy_pass'][fi, 2]*w
 
@@ -180,8 +183,8 @@ rim_px = [(1600,505),(1655,490),(1700,500),(1735,530),(1740,570),(1715,600),(168
 rim = nd.gaussian_filter(signed(poly([to_plan(a, b, 70) for a, b in rim_px])), 1.2)
 rav = dense(np.array([[a, b, 30.] for a, b in LAYOUT['ravine']]))
 vd, _ = field(rav)
-# Zero at the foot of the wall (nine metres from the middle), one at the traced rim.
-foot = vd-9.0
+# Zero at the foot of the wall (ten metres from the middle), one at the traced rim.
+foot = vd-10.0
 reach_ = np.maximum(-rim, 0)
 t = np.clip(foot/np.maximum(foot+np.maximum(reach_, .01), .01), 0, 1)
 t = np.where(foot < 0, 0, np.where(rim > 0, 1, t))
@@ -306,15 +309,16 @@ def ford(x, z, r=5.0, wade=.45):
 for x, z in [(100, 270), (249, 254), (140, 251.5), (30, 345)]: ford(x, z, 6)
 
 # --- level ground ready for each named place ----------------------------------------------------
-PADS = {'Miklat':6,'Pir':6,'Oplo':8,'Pyrgos':8,'Pezouli':5,'Thea':6,'Shaar':8,'Ptosi':9,'Dendro':15,'Naos':12,'Fylakas':8,'Telos':13,'Horvot':12,'Livadi':14,'Xylo':11,'Kfar':9,'Vythos':8,'Foggy Pass':4,'Campsite 1':6,'Campsite 2':6,'Farangi':7}
+PADS = {'Miklat':6,'Pir':6,'Oplo':8,'Pyrgos':11,'Pezouli':5,'Thea':6,'Shaar':8,'Ptosi':9,'Dendro':15,'Naos':12,'Fylakas':8,'Telos':13,'Horvot':12,'Livadi':14,'Xylo':11,'Kfar':9,'Vythos':8,'Foggy Pass':4,'Campsite 1':6,'Campsite 2':6,'Farangi':7}
 for n in plan.BENCHES: PADS[n] = 3
 def pad(x, z, h, r, blend=6.0):
     global g
     d = np.hypot(X-x, Z-z)
-    k = ss(r+blend, r, d)*ss(-1, 2, water_d if r > 4 else water_d+3)
+    k = ss(r+blend, r, d)*ss(-1, 2, water_d if r > 4 or blend > 6 else water_d+3)
     g = g*(1-k)+h*k
 for n, r in PADS.items():
-    x, h, z = PLACES[n]; pad(x, z, h, r, 6.0 if r > 4 else 3.0)
+    x, h, z = PLACES[n]; pad(x, z, h, r, 14.0 if n == 'South woods' else 6.0 if r > 4 else 3.0)
+pad(332, 424, 11.8, 6)      # story: the Army survey sign above the sinkhole
 pad(plan.SCHOOL[0], plan.SCHOOL[2], plan.SCHOOL[1], 17, 7)
 # the drain's mouth: a waist-deep cut from the school's bank into the swamp
 cut_ = dense(np.array([[30, 405, -1.0], [20, 408, -1.0], [6, 412, -1.0], [-6, 414, -.5]]))
@@ -327,15 +331,35 @@ gz, gx = np.gradient(g)
 slope = np.hypot(gx, gz)
 trail_mask = ss(2.0, .8, on_trail+fine*.35)
 # the picture's trails are broken where they are overgrown
-jungle_px = [(486,560),(486,470),(560,500),(640,445),(700,440),(830,470),(835,520),(805,560),(805,610),(870,690),(860,800),(980,900),(1010,960),(990,1040),(930,1100),(940,1240),(950,1380),(960,1480),(1000,1560),(1010,1640),(960,1740),(930,1850),(480,1850),(480,1660),(560,1500),(480,1400),(560,1300),(486,1130)]
+jungle_px = [(0,1130),(0,440),(486,440),(560,500),(640,445),(700,440),(830,470),(835,520),(805,560),(805,610),(870,690),(860,800),(980,900),(1010,960),(990,1040),(930,1100),(940,1240),(950,1380),(960,1480),(1000,1560),(1010,1640),(960,1740),(930,1850),(480,1850),(480,1660),(560,1500),(480,1400),(560,1300),(486,1130),(400,1130)]
 jungle = ss(5, -5, signed(poly([to_plan(a, b, 14) for a, b in jungle_px]))+rock*2)*(1-ks)
 burn = ss(5, -1, mesa)
 paint = np.stack([trail_mask, jungle, burn, np.maximum(ks, ss(.6, -.6, river_m)*0)], -1)
 
+# --- water surface, as a grid ------------------------------------------------------------------
+level = np.full((H, W), -99.0)
+def fill(where, h):
+    global level
+    level = np.where(where & (level < -50), h, level)
+fill((Z <= LIPZ+.5) & (Z > 13) & (off < 3), UP)
+fill((Z > LIPZ+.5) & (pm < 2.5) & (rd > 0), POOL)
+d, i = field(rl); fill(d < rhalf[i]+2.2, rl[i, 2])
+for name, l in streams.items():
+    d, i = field(l); fill(d < 3.6, l[i, 2])
+fill(np.hypot((X-339)/33.5, (Z-395)/21.5) < 1, 10.0)
+fill(np.hypot(X-352, Z-429) < 8, -1.2)
+fill(ks > .02, 0.0)
+for px, py, hw, hh, s_, dep in plan.PONDS: fill(blob(px, py, hw, hh, s_) < 1.45, s_)
+# where the ground stands well clear the level is kept only as a margin for the shoreline
+has = level > -50
+_, near_i = nd.distance_transform_edt(~has, return_indices=True)
+level_all = level[near_i[0], near_i[1]]
+
 out = os.path.join(plan.ROOT, 'way', 'map'); os.makedirs(out, exist_ok=True)
-q = np.round((g-LOW)/(HIGH-LOW)*65535).astype('<u2')
-open(os.path.join(out, 'ground.bin'), 'wb').write(q.tobytes())
+g = np.round(g*64)/64                      # 1/64 m steps keep the file small once zipped
+open(os.path.join(out, 'ground.bin'), 'wb').write(g.astype('<f4').tobytes())
 open(os.path.join(out, 'paint.bin'), 'wb').write((paint*255).round().astype('u1').tobytes())
+open(os.path.join(out, 'water.bin'), 'wb').write((np.round(np.where(nd.binary_dilation(has, iterations=2), level_all, -99)*64)/64).astype('<f4').tobytes())
 r3 = lambda a: [[round(float(v), 2) for v in p] for p in a]
 water = {'river': [r+[round(float(w), 2)] for r, w in zip(r3(rl[::4]), rhalf[::4])],
          'streams': {k: r3(v[::4]) for k, v in streams.items()},
@@ -352,9 +376,39 @@ for n, (x, h, z) in PLACES.items():
 marks.append({'name': 'School', 'about': 'Abandoned school (not on the picture)', 'x': plan.SCHOOL[0], 'z': plan.SCHOOL[2], 'y': round(ground_at(plan.SCHOOL[0], plan.SCHOOL[2]), 2), 'map_height': plan.SCHOOL[1], 'level_radius': 17})
 land = {'x0': X0, 'z0': Z0, 'w': W, 'h': H, 'low': LOW, 'high': HIGH, 'places': marks,
         'trails': {k: r3(v[::6]) for k, v in trails.items()},
+        'ravine': LAYOUT['ravine'],
         'outline': [[round(v, 1) for v in to_plan(*p)] for p in plan.OUTLINE],
         'bench_view': plan.BENCH_VIEW}
 json.dump(land, open(os.path.join(out, 'land.json'), 'w'), separators=(',', ':'))
+# --- the game's own trees, spread by region: kind, x, z, height, turn ----------------------------
+KINDS = ['pine', 'fir', 'dead', 'CecropiaTree01', 'Banana01', 'Bamboo01']
+rng = np.random.default_rng(811)
+inside = signed(poly(land['outline']))
+dry = nd.distance_transform_edt(~((level > -50) & (g < level+.05)))
+near_place = np.full((H, W), 99.)
+for m in marks: near_place = np.minimum(near_place, np.hypot(X-m['x'], Z-m['z'])-max(m['level_radius'], 3))
+STEP = 5.6
+trees = []
+for z in np.arange(Z0+4, Z0+H-4, STEP):
+    for x in np.arange(X0+4, X0+W-4, STEP):
+        a, b, roll, size, turn, kind = rng.random(6)
+        px, pz = x+(a-.5)*4.6, z+(b-.5)*4.6
+        i, j = int(round(pz-Z0)), int(round(px-X0))
+        h = g[i, j]
+        if on_trail[i, j] < 2.8 or near_place[i, j] < 1.5 or slope[i, j] > .95 or inside[i, j] > 34: continue
+        if vd[i, j] < 24: continue
+        if ks[i, j] > .5:
+            if roll < .16: trees.append((2 if kind < .72 else 3, px, pz, .9+.7*size, turn*6.283))
+            continue
+        if dry[i, j] < 1.6: continue
+        if burn[i, j] > .4:
+            if roll < .10: trees.append((2, px, pz, .9+size, turn*6.283))
+        elif jungle[i, j] > .5 and h < 52:
+            if roll < .74: trees.append((3 if kind < .72 else 4 if kind < .9 else 5, px, pz, .65+.55*size, turn*6.283))
+        elif roll < .74*(1-ss(44, 74, h)):
+            trees.append((0 if kind < .5 else 1, px, pz, 9+9*size, turn*6.283))
+np.array(trees, '<f4').tofile(os.path.join(out, 'trees.bin'))
+print(len(trees), 'trees')
 np.savez_compressed('/tmp/w/g.npz', g=g, paint=paint, trail=on_trail)
 if __name__ == '__main__':
     for m in marks: print('%-34s map %5.1f  ground %6.2f' % (m['name'], m['map_height'], m['y']))

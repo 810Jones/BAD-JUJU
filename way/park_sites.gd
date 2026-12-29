@@ -9,28 +9,10 @@ const BENCH = preload("res://way/frontier/salvage-workbench.glb")
 const BUILDING = preload("res://assets/env/models/tevy/school.glb")
 const HELICOPTER := "res://assets/props/models/helicopter.glb"
 
-const SCHOOL := Vector3(-318.85,0,15.4)
+const SCHOOL := ForestStory.MAP + Vector3(62,0,398)
 const SCHOOL_SCALE := .55
-# Trees, rocks and brush stay out of these circles: x, z, radius.
-const CLEARED: Array[Vector3] = [Vector3(-318.85,15.4,15),Vector3(-329,-24,7),Vector3(-318,-16,6.5),Vector3(-299,-104,3.5),Vector3(-316,-40,3.5)]
-
-# The paving sits at the park's zero height. The ground under and around the
-# building is levelled just below it, then blends back over GROUND_BLEND metres.
-const SCHOOL_GROUND := Rect2(-331.0,9.3,24.3,14.5)
-const GROUND_BLEND := 3.0
-const GROUND_LEVEL := -.08
-
-static func levelled(at:Vector3) -> float:
-	var out:=Vector2(maxf(SCHOOL_GROUND.position.x-at.x,at.x-SCHOOL_GROUND.end.x),maxf(SCHOOL_GROUND.position.y-at.z,at.z-SCHOOL_GROUND.end.y)).max(Vector2.ZERO)
-	return lerpf(GROUND_LEVEL,at.y,smoothstep(0.0,GROUND_BLEND,out.length()))
-
 var flames:Array[Sprite3D]=[]
 var fire_time:=0.0
-
-static func cleared(at:Vector3) -> bool:
-	for site in CLEARED:
-		if Vector2(at.x-site.x,at.z-site.y).length()<site.z: return true
-	return false
 
 func stock(world:Node3D) -> void:
 	_prop(world,CAB,"SupplyTruck",ForestStory.TRUCK+Vector3(-1.6,0,-1.2),.4)
@@ -38,7 +20,7 @@ func stock(world:Node3D) -> void:
 	_light(_prop(world,FIRE,"CampFire",ForestStory.CAMP+Vector3(2.4,0,1.8),0))
 	_prop(world,BENCH,"CampBench",ForestStory.CAMP+Vector3(4.2,0,3.6),-2.2)
 	var school:=_prop(world,BUILDING,"AbandonedSchool",SCHOOL,0,SCHOOL_SCALE)
-	school.position.y=0
+	school.position.y+=.08
 	_tower(world)
 	_helicopter(world)
 

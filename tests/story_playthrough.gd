@@ -152,6 +152,7 @@ class Driver extends DebugBot:
 			goal=to
 			best=INF
 			path_t=0
+			path=PackedVector3Array()
 		if _length()<best-1:
 			best=_length()
 			best_at=simulated

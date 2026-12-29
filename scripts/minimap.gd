@@ -119,12 +119,13 @@ func _rel_to_map(rel: Vector2) -> Vector2:
 
 
 var park_view:SubViewport
-var map_span := 400.0
+const MAP_SPAN := 540.0
+var map_span := MAP_SPAN
 var below := false
 var map_center := MAP_CENTER
-const MAP_CENTER := PineForestBase.MAP_OFFSET + Vector3(200,14,212)
+const MAP_CENTER := PineForestBase.MAP_OFFSET + Vector3(139,14,229)
 
-func bind_forest(park:Node3D) -> void:
+func bind_forest(land:Land) -> void:
 	if park_view: return
 	park_view=SubViewport.new()
 	park_view.size=Vector2i(768,768)
@@ -134,7 +135,8 @@ func bind_forest(park:Node3D) -> void:
 	var eye:=Camera3D.new()
 	eye.projection=Camera3D.PROJECTION_ORTHOGONAL
 	eye.size=map_span
-	eye.position=Vector3.UP*160
+	eye.position=Vector3.UP*260
+	eye.far=600
 	eye.rotation.x=-PI/2
 	eye.environment=Environment.new()
 	eye.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
@@ -147,21 +149,16 @@ func bind_forest(park:Node3D) -> void:
 	sun.light_energy = 1.4
 	sun.visible = false
 	park_view.add_child(sun)
-	for source in park.get_children() + [park.get_node("../Harim/Terrain002"),park.get_node("../BurnedHeights"),park.get_node("../WestValley/WestGround")]:
-		if not source is MeshInstance3D or source is MultiMeshInstance3D: continue
-		var surface:=MeshInstance3D.new()
-		surface.mesh=source.mesh
-		surface.material_override=source.material_override
-		surface.transform=source.global_transform
-		surface.position-=MAP_CENTER
+	# The same ground and water, once each, at three metres a step.
+	for mat:ShaderMaterial in [land.soil,land.water]:
+		var surface := MeshInstance3D.new()
+		surface.mesh = Land.grid(540,3,false)
+		var ink:ShaderMaterial = mat.duplicate()
+		ink.set_shader_parameter("origin",PineForestBase.MAP_OFFSET-MAP_CENTER)
+		surface.material_override = ink
+		surface.position = Vector3(-270,PineForestBase.MAP_OFFSET.y-MAP_CENTER.y,-270)
+		surface.custom_aabb = AABB(Vector3(0,-40,0),Vector3(540,240,540))
 		park_view.add_child(surface)
-	var canyon:MeshInstance3D = park.get_node("../../Farangi/CanyonFloor")
-	var floor_copy := MeshInstance3D.new()
-	floor_copy.name = "RavineMap"
-	floor_copy.mesh = canyon.mesh
-	floor_copy.material_override = canyon.material_override
-	floor_copy.visible = false
-	park_view.add_child(floor_copy)
 	eye.make_current()
 	eye.look_at(Vector3.ZERO, Vector3.FORWARD)
 	eye.force_update_transform()
@@ -173,11 +170,9 @@ func select_region(ravine:bool) -> void:
 	below = ravine
 	const Farangi=preload("res://way/farangi.gd")
 	map_center = Farangi.WRECK.lerp(Farangi.LAIR,.5) if below else MAP_CENTER
-	map_span = 160.0 if below else 400.0
-	for surface in park_view.get_children():
-		if surface is MeshInstance3D:
-			surface.visible = (surface.name == "RavineMap") == below
-	park_view.get_node("RavineMap").position = Farangi.WRECK - map_center
+	map_span = 160.0 if below else MAP_SPAN
+	var eye := park_view.get_camera_3d()
+	eye.position = Vector3(map_center.x-MAP_CENTER.x,260,map_center.z-MAP_CENTER.z)
 	park_view.get_camera_3d().size = map_span
 	park_view.get_node("ContourLight").visible = below
 	park_view.get_camera_3d().environment.ambient_light_energy = .65 if below else 1.35
@@ -231,7 +226,7 @@ func _draw() -> void :
 		for corner in uv:
 			corners.append(center + _rel_to_map((corner-Vector2.ONE*.5)*span))
 		draw_polygon(corners,PackedColorArray([Color.WHITE]),uv,park_view.get_texture())
-		var fringe:=_to_map(PineForestBase.ORIGIN+Vector3(-65,0,-83))
+		var fringe:=_to_map(PineForestBase.MAP_OFFSET+Vector3(-75,0,300))
 		draw_string_outline(ThemeDB.fallback_font,fringe,"Swamp",HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,C_INK)
 		draw_string(ThemeDB.fallback_font,fringe,"Swamp",HORIZONTAL_ALIGNMENT_LEFT,-1,11,C_LABEL)
 	else:

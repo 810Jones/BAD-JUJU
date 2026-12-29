@@ -228,8 +228,10 @@ const MENU_HIT_STOP_SCALE: = 0.04
 const MENU_SHAKE_AMP: = 0.15
 
 
-const BARREN_EYE := PineForestBase.ORIGIN + Vector3(72,1.8,-52)
-const BARREN_LOOK := PineForestBase.ORIGIN + Vector3(58,1,-70)
+# The clearing by the river where the menu and the character screen stand.
+const MENU_SITE := PineForestBase.MAP_OFFSET + Vector3(226,0,214)
+const BARREN_EYE := PineForestBase.MAP_OFFSET + Vector3(336,72.2,214)
+const BARREN_LOOK := PineForestBase.MAP_OFFSET + Vector3(326,69,196)
 var menu_shake := 0.0
 var menu_kick_done: = false
 var menu_push_t: = -1.0
@@ -547,7 +549,7 @@ func _ensure_campaign() -> void :
 		_boot_set_progress(0.35 + frac * 0.45)
 	)
 	if world.pine_soil:
-		ui.minimap.bind_forest(world.get_node("WayThrough/Yaar"))
+		ui.minimap.bind_forest(world.get_node("WayThrough/Land"))
 	else:
 		ContainerPlacer.place(world)
 	env_world = EnvWorld.new()
@@ -1546,7 +1548,7 @@ func _enter_create() -> void :
 	player.visible = true
 	world.set_menu_breach(false)
 	player.apply_look(profile.look)
-	player.position = world.on_terrain(PineForestBase.ORIGIN+Vector3(30,0,-32))
+	player.position = world.on_terrain(MENU_SITE)
 	player.rotation = Vector3(0, 0.5, 0)
 	_clear_zombies()
 	light_state = "day"
@@ -1637,9 +1639,12 @@ const Ravine = preload("res://way/farangi.gd")
 
 func _show_region(below:bool) -> void:
 	if not world or not world.has_node("Farangi"): return
-	world.get_node("Farangi").visible = below
-	world.get_node("WayThrough").visible = not below
 	ui.minimap.select_region(below)
+	# From the ravine floor only the ground itself can be seen.
+	for part in world.get_node("WayThrough").get_children():
+		if part is not Land: part.visible = not below
+		else:
+			for tile in part.get_children(): if tile is VisualInstance3D and not tile.name.begins_with("Ground_"): tile.visible = not below
 	if profile: _update_markers()
 
 func _woods_spawn() -> Vector3:
@@ -1648,7 +1653,9 @@ func _woods_spawn() -> Vector3:
 
 
 func _in_forest(p: Vector3) -> bool:
-	return Ravine.contains_point(p) if Ravine.active(run) else PineForestBase.contains(p)
+	if Ravine.active(run): return Ravine.contains_point(p)
+	if Land.SWAMP_NEEDS_SCHOOL and not run.get("school_passed",false) and Land.swamp(Land.plan(p))>.5: return false
+	return PineForestBase.contains(p)
 
 
 func _saved_school_passed() -> bool:
@@ -1732,8 +1739,8 @@ func _spawn_roamers() -> void :
 	var points: Array[Vector3] = []
 	var existing := zombies.filter(func(z): return not z.dead and z.has_meta("roam")).size()
 	for i in maxi(0,20-existing):
-		var site := PineForestBase.ORIGIN + Vector3(rng.randf_range(-85,85),0,rng.randf_range(-85,85))
-		if site.distance_to(player.position)>25: points.append(world.on_terrain(site))
+		var site := PineForestBase.MAP_OFFSET + Vector3(rng.randf_range(20,390),0,rng.randf_range(110,445))
+		if site.distance_to(player.position)>25 and PineForestBase.contains(world.on_terrain(site)): points.append(world.on_terrain(site))
 	for i in points.size():
 		var at: = NavigationServer3D.map_get_closest_point(nav_map, points[i])
 		var z: = _spawn_at("runner" if i % 5 == 4 else "walker", at)
@@ -3001,26 +3008,14 @@ func _update_player(delta: float) -> void :
 			player.velocity=Vector3.ZERO
 			player.fall_speed=0
 			moving=false
-	elif Ravine.active(run):
-		if not Ravine.contains_point(player.position) or player.position.y > 29:
-			player.position = previous
+	elif not _in_forest(player.position) or Land.sheer(previous, player.position):
+		var before := player.position
+		player.position = Land.hold(previous, player.position, _in_forest)
+		if player.position == previous:
 			player.velocity = Vector3.ZERO
-			moving = false
-	elif world.leaves_cliff(previous, player.position):
-		player.fall_speed = 0
-		player.position = previous
-		player.velocity = Vector3.ZERO
-		moving = false
-	elif not PineForestBase.contains(player.position) and WestValley.contains(previous):
-		player.position = world.on_terrain(WestValley.hold(previous, player.position))
-		moving = player.position.distance_squared_to(previous)>0.000001
-	elif not PineForestBase.contains(player.position):
-		var local := player.position - PineForestBase.MAP_OFFSET
-		if previous.x>PineForestBase.MAP_OFFSET.x+366: local=previous-PineForestBase.MAP_OFFSET
-		var bounds := PineForestBase.BOUNDS
-		local.x = clampf(local.x,bounds.position.x,maxf(bounds.end.x-.01,previous.x-PineForestBase.MAP_OFFSET.x))
-		local.z = clampf(local.z,bounds.position.y,bounds.end.y-.01)
-		player.position = PineForestBase.MAP_OFFSET + local
+			player.fall_speed = 0
+		else:
+			player.position.y = maxf(before.y, world.on_terrain(player.position, 0.0).y)
 		moving = player.position.distance_squared_to(previous)>0.000001
 	player_moving = moving
 	play_cam_kick = maxf(0.0, play_cam_kick - delta * 6.0)
@@ -4162,7 +4157,7 @@ func _load_run() -> bool:
 	for k in run.lvl:
 		run.lvl[k] = int(run.lvl[k])
 	player.apply_look(Clothing.dressed(profile.look, run))
-	player.position = Vector3(d.player[0], 0, d.player[1])
+	player.position = world.on_terrain(Vector3(d.player[0], 0, d.player[1]))
 	if not run.get("pine_map",false) or not _in_forest(player.position):
 		player.position = _woods_spawn()
 	player.position = world.on_terrain(player.position)
@@ -4865,10 +4860,9 @@ func _forest_or_guide_hint() -> String:
 	if has_node("ForestStory") and run.has("forest_story"): return ""
 	if run.get("pine_map",false):
 		match PineForestBase.area_name(player.position):
-			"Swamp fringe": return "Swamp boundary reached"
-			"Overgrown banks": return "Follow the river downhill to the swamp"
-			"Barren ridge": return "Head southwest to the dense pines"
-			_: return "Follow the river northwest"
+			"The Swamp": return "Keep to the shallow water"
+			"Burned Heights": return "Follow the trail north through Foggy Pass"
+			_: return "The river runs west to the swamp"
 
 	if run.has("forest_story"): return ""
 	var story_hint: = ForestStory.objective(self)
@@ -5066,7 +5060,7 @@ func _update_markers() -> void :
 	if profile.warehouse_known:
 		ms.append({"pos": MapLayout.WAREHOUSE, "color": Color("c9a0ff")})
 	if not run.is_empty() and bool(run.get("forest_story", {}).get("school_known", false)):
-		ms.append({"pos": Vector3(-322, 0, 22), "color": Color("ffd27a")})
+		ms.append({"pos": ForestStory.SCHOOL, "color": Color("ffd27a")})
 	if not run.is_empty() and bool(run.get("forest_story", {}).get("food_truck_known", false)):
 		ms.append({"pos": ForestStory.FOOD_TRUCK, "color": Color("f7c46b")})
 	if not run.is_empty() and world.west and not Ravine.active(run):
@@ -5105,7 +5099,7 @@ func _respawn(cause: String) -> void :
 	# A completed truck search is a safe checkpoint for the long supply crossing.
 	var story_state: Dictionary = run.get("forest_story", {})
 	if int(story_state.get("chapter", -1)) == 2 and int(story_state.get("count", 0)) >= 1:
-		player.position = _free_forest_point(Ravine.SUPPLY if Ravine.active(run) else Vector3(-310, 0, -78))
+		player.position = _free_forest_point(Ravine.SUPPLY if Ravine.active(run) else ForestStory.CAMP)
 	player.position = world.on_terrain(player.position)
 	# A previous wave can remain at camp after death. Keep the wake-up point playable.
 	for z in zombies.duplicate():
@@ -6818,7 +6812,7 @@ func _menu_forest_view() -> bool:
 		return false
 	menu_fwd = Vector3.LEFT
 	menu_right = Vector3.FORWARD
-	menu_eye = PineForestBase.ORIGIN + Vector3(37,1.65,-32)
+	menu_eye = world.on_terrain(MENU_SITE,1.65)
 	menu_look = menu_eye + menu_fwd*7 - menu_right*1.5 - Vector3.UP*0.55
 	menu_view_ready = true
 	return true
