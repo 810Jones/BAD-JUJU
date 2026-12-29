@@ -14,8 +14,7 @@ func _ready() -> void:
 	game=get_parent()
 	while not game._town_ready: await get_tree().process_frame
 	print("TOUR start size=%s quality=%s" % [get_viewport().get_visible_rect().size,game.profile.settings.quality])
-	game.profile.settings.input_mode="touch"
-	game.profile.settings.input_prompt_done=true   # the question would cover the places
+	game._on_input_mode_chosen("touch")   # answers the question that covers the menu
 	await _measure("menu")
 	game._push_into_forest()
 	await get_tree().create_timer(3.0).timeout
