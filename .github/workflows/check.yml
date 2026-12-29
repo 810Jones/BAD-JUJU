@@ -1,5 +1,5 @@
 # Opens the game and runs its tests on GitHub.
-# Every upload: the quick tests.
+# Every upload: the quick tests, about two and a half minutes the first time on a branch.
 # Before a version goes live: put the "before live" label on its pull request to also play the
 # whole story and try every rock. Take the label off and on again to repeat it.
 name: Check the game
