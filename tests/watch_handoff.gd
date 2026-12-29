@@ -55,7 +55,9 @@ func check()->void:
 	var crate:LootMarker=story.guide_cache
 	if not crate or game.ui.minimap.supply_target!=crate.position or game.run.has("supply_pin"):return fail("no temporary cache marker")
 	if not story.tutorial_label.text.contains(crate.cache_name):return fail("missing crate name")
+	if not game.ui.play_hud.guide_up or not story.tutorial_label.text.contains("Take what fits"):return fail("missing pickup hint")
 	story._tutorial_advance()
+	if game.ui.play_hud.guide_up:return fail("guide still hiding notices after advance")
 	if game.ui.minimap.supply_target!=Vector3.INF:return fail("stale guide route")
 	st.tutorial_stage=4
 	story._tutorial_tick(st)
@@ -69,6 +71,9 @@ func check()->void:
 	game.ui.loot_rows.get_child(0).pressed.emit()
 	story._tutorial_tick(st)
 	if st.tutorial_stage!=6 or game.ui.minimap.supply_target!=crate.position:return fail("journal pin overwritten")
+	story._tutorial_tick(st)
+	story._tutorial_skip()
+	if game.ui.play_hud.guide_up or story.tutorial_card.visible:return fail("skip left guide over notices")
 	print("PASS guided search and player pin")
 	print("PASS watch handoff, opening camera and combat tutorial")
 	quit()

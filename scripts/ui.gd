@@ -853,6 +853,7 @@ func _build_loot_panel() -> void :
 	v.add_child(loot_weight)
 	var h: = HBoxContainer.new()
 	loot_fit_btn=_button("Take what fits")
+	loot_fit_btn.custom_minimum_size.y=56
 	loot_fit_btn.pressed.connect(func():loot_fit.emit())
 	v.add_child(loot_fit_btn)
 	cache_toggle_btn=_button("Supplies")
@@ -877,7 +878,7 @@ func _build_loot_panel() -> void :
 
 func _size_loot()->void:
 	var available:=root.size.y-174.
-	if loot_fit_btn.visible:available-=54.
+	if loot_fit_btn.visible:available-=loot_fit_btn.custom_minimum_size.y+8.
 	if loot_note.visible:available-=52.
 	var content_height:=clampf(loot_rows.get_child_count()*64.,64.,360.)
 	loot_scroll.custom_minimum_size.y=clampf(available,64.,content_height)

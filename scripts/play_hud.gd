@@ -606,6 +606,8 @@ func refresh() -> void:
 	(edge.material as ShaderMaterial).set_shader_parameter("pulse", 0.0 if ui.reduced_flash else 1.0)
 	_clock_text()
 	var shape := [_view, _safe, touch, armed, melee, ui.more_open, _prompt_text, objective.visible, objective.title, objective.task, objective.job, objective.distance >= 0, ui.minimap.visible, ui.settings_btn.visible]
+	if is_instance_valid(ui.loot_panel) and ui.loot_panel.visible:
+		shape.append(ui.loot_panel.get_rect())
 	for k in items:
 		shape.append(items[k][0].visible)
 	if shape != _placed:
@@ -769,6 +771,19 @@ func _layout() -> void:
 		_layout_touch(a, tall)
 	else:
 		_layout_keys(a)
+		toast.visible=true
+	# Pickup messages share the HUD layer with the open inventory. Keep
+	# them off its controls, including while the panel resizes after a take.
+	if is_instance_valid(ui.loot_panel) and ui.loot_panel.visible:
+		var panel:Rect2=ui.loot_panel.get_rect()
+		var room:=panel.position.x-a.position.x-8.
+		if room>=180.:
+			var width:=minf(room,480.)
+			_put(toast,Rect2(a.position.x+(room-width)*.5,a.get_center().y-30.,width,60.))
+		elif panel.position.y>=a.position.y+68.:
+			_put(toast,Rect2(a.position.x,panel.position.y-68.,a.size.x,60.))
+		else:
+			toast.visible=false
 
 
 func _shown_items() -> Array:

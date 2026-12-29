@@ -7,6 +7,8 @@ func _initialize()->void:
 	check.call_deferred()
 
 func check()->void:
+	var render:=OS.get_cmdline_user_args().has("views")
+	if render:RenderingServer.render_loop_enabled=false
 	var loaded:={"food":0,"medicine":0,"ammo_reserve":20,"items":{"nails":29},"melee_owned":[],"pistol_owned":false}
 	for level in [2,4,6]:
 		if Carry.weight(loaded)!=Carry.capacity(loaded):quit(72);return
@@ -35,6 +37,9 @@ func check()->void:
 	game._start_from_difficulty()
 	await game._start_from_menu()
 	await create_timer(3).timeout
+	var story=game.get_node("ForestStory")
+	if story._dialogue_kind=="jones_intro":story._take_watch()
+	if not game.ui.visible or story.card.visible:quit(81);return
 	game.set_physics_process(false)
 	game.set_process(false)
 	# The headless display defaults to 64x64. Exercise the HUD at phone size.
@@ -184,7 +189,26 @@ func check()->void:
 	game.run.items.nails=Carry.capacity(game.run)-Carry.weight(game.run)-2
 	target.contents=[LootTable.find("food",1,"common"),LootTable.find("medicine",5,"rare"),LootTable.find("cash",17,"common")]
 	var coins:int=game.profile.coins
+	var inventory:Dictionary=game.run.duplicate(true)
+	flow._show_loot()
+	if inventory!=game.run or game.profile.coins!=coins:quit(77);return
+	var fit_hint:=game.ui.loot_fit_btn.get_meta("sub") as Label
+	if fit_hint.text!="Pack 36/36 · +$17" or not game.ui.loot_weight.text.contains("slows"):quit(78);return
+	await process_frame
+	await process_frame
+	if not game.ui.root.get_global_rect().encloses(game.ui.loot_panel.get_global_rect()):quit(79);return
+	if render:
+		RenderingServer.render_loop_enabled=true
+		for frame in 4:await RenderingServer.frame_post_draw
+		if not game.ui.loot_fit_btn.is_visible_in_tree() or story.card.visible:quit(82);return
+		var toast:Label=game.ui.play_hud.toast
+		if toast.visible and toast.get_global_rect().intersects(game.ui.loot_panel.get_global_rect()):quit(83);return
+		print("VIEWS ",OS.get_user_data_dir())
+		root.get_texture().get_image().save_png("user://pickup.png")
+		RenderingServer.render_loop_enabled=false
 	game.ui.loot_fit.emit()
+	if not game.ui.loot_fit_btn.disabled or not fit_hint.text.contains("Store"):quit(80);return
+	print("PASS pickup forecast, overload warning and full pack guidance")
 	if game.profile.coins!=coins+17 or game.run.medicine!=2 or game.run.food!=0:quit(16);return
 	if Carry.weight(game.run)!=Carry.capacity(game.run) or target.contents.size()!=2 or target.contents.back().amount!=3:quit(17);return
 	game.ui.loot_fit.emit()

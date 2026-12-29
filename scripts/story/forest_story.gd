@@ -270,12 +270,12 @@ func _process(delta:float) -> void:
 		if route_label:
 			route_label.visible = false
 		if tutorial_card:
-			tutorial_card.visible = false
+			_hide_guide()
 		announced = -1
 		return
 	if game.has_meta("jones_lab") and not game.has_meta("riding_lift"):
 		route_label.visible=false
-		tutorial_card.visible=false
+		_hide_guide()
 		game.ui.minimap.visible=false
 		var display:=StoryDirector.of(game)._tracker
 		display.visible=_dialogue_kind=="" and game.profile.settings.get("show_objective",true)
@@ -283,7 +283,7 @@ func _process(delta:float) -> void:
 		return
 	if game.has_meta("school_drain"):
 		route_label.visible=false
-		tutorial_card.visible=false
+		_hide_guide()
 		game.ui.minimap.visible=false
 		var sign_ := StoryDirector.of(game)._tracker
 		sign_.visible=game.profile.settings.get("show_objective",true)
@@ -291,7 +291,7 @@ func _process(delta:float) -> void:
 		return
 	if game.has_meta("riding_lift"):
 		StoryDirector.of(game)._tracker.visible=false
-		tutorial_card.visible=false
+		_hide_guide()
 		return
 	var st := ensure(game.run)
 	if st.step == "pending" and _dialogue_kind == "":
@@ -1027,6 +1027,10 @@ func _guide_to_cache() -> bool:
 	return false
 
 
+func _hide_guide() -> void:
+	tutorial_card.visible=false
+	game.ui.play_hud.guide_up=false
+
 func _tutorial_tick(st: Dictionary) -> void:
 	if tutorial_card == null:
 		return
@@ -1043,12 +1047,12 @@ func _tutorial_tick(st: Dictionary) -> void:
 		"Push the stick to move along the trail." if touch else "Move along the trail with W A S D.",
 		"Push the stick fully forward to sprint. Tap crouch to sneak past roamers." if touch else "Hold Shift to sprint. Press C to sneak past roamers.",
 		"Walk up to a glowing crate. Choose “Take what fits” to avoid overloading your pack.",
-		"Tap Bag, then Supplies. Tap a crate to mark it on your watch." if touch else "Press I and choose Supplies. Select a crate to mark it on your watch.",
+		"Tap Bag → Supplies. Pin a lead or crate on your watch." if touch else "Press I → Supplies. Pin a lead or crate on your watch.",
 		"Move close and hold the bat button to swing." if touch else "Move close and hold left click or Space to swing.",
 		"Defeat the nearby infected. The count is in the objective at the top left.",
 		("Tap the button that appears" if touch else "Press E when a prompt appears") + " to use things. The arrow by the objective points the way.",
 		"Orange marks your objective. Yellow rings show infected investigating noise. Break sight and move quietly.",
-		"If you fall, recover your marked gear bag. The gear pauses the game." if touch else "If you fall, recover your marked gear bag. Escape pauses the game."
+		"If you fall, recover your marked gear bag. Tap the gear icon to pause." if touch else "If you fall, recover your marked gear bag. Escape pauses the game."
 	]
 	# Keep existing saves on their original lesson order.
 	var lesson:int=[0,4,5,1,2,3,6,7,8][stage] if st.get("combat_first",false) else stage
@@ -1064,7 +1068,7 @@ func _tutorial_tick(st: Dictionary) -> void:
 			done = st.get("found_cache",false) or game.run.has("supply_pin") or _guide_to_cache()
 			if not done and is_instance_valid(guide_cache):
 				var metres:=roundi(game.player.position.distance_to(guide_cache.position))
-				tutorial_label.text="FIELD GUIDE %d/%d  •  %s · %d m\nFollow the cyan ring. Walk up to search."%[stage+1,GUIDE_SIZE,guide_cache.cache_name,metres]
+				tutorial_label.text="FIELD GUIDE %d/%d  •  %s · %d m\nFollow the cyan ring. Choose “Take what fits”."%[stage+1,GUIDE_SIZE,guide_cache.cache_name,metres]
 		3: done = game.run.has("supply_pin")
 		4: done = st.chapter>0 or st.count>0 or float(game.run.get("fire_cd", 0.0)) > 0.0
 		5: done = st.chapter >= 1 or st.get("rendezvous",false)
@@ -1079,7 +1083,7 @@ func _tutorial_advance() -> void:
 	var st: Dictionary = ensure(game.run)
 	st.tutorial_stage = mini(GUIDE_SIZE, int(st.tutorial_stage) + 1)
 	if tutorial_card:
-		tutorial_card.visible = false
+		_hide_guide()
 	_save()
 
 
@@ -1088,7 +1092,7 @@ func _tutorial_skip() -> void:
 	if game == null or game.run.is_empty():
 		return
 	ensure(game.run).tutorial_stage = GUIDE_SIZE
-	tutorial_card.visible = false
+	_hide_guide()
 	_save()
 
 

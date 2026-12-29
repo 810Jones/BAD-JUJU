@@ -102,7 +102,22 @@ func _show_loot() -> void :
 		var title:=("Stored · " if f.get("stored",false) else "")+_find_name(f)
 		rows.append({"text":title, "sub":detail,
 			"color": LootTable.RARITY_COLORS[f.rarity]})
-	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, "Carrying %d/%d" % [w, Carry.capacity(game.run)], w > Carry.capacity(game.run), false, LootTable.CACHE_NOTES.get(open_loot.cache_name,""), "Store" if _can_store() else "")
+	var limit:=Carry.capacity(game.run)
+	var safe:=_pickup_plan(game.run,open_loot.contents,true)
+	var all:=_pickup_plan(game.run,open_loot.contents,false)
+	var warn:bool=all.weight>limit and all.weight>w
+	var label:="Pack %d/%d"%[w,limit]
+	if warn:label+=" · Take all slows you"
+	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, label, warn or w>limit, false, LootTable.CACHE_NOTES.get(open_loot.cache_name,""), "Store" if _can_store() else "")
+	var button:Button=game.ui.loot_fit_btn
+	var sub:=button.get_meta("sub") as Label
+	sub.visible=true
+	sub.text="Pack %d/%d"%[safe.weight,limit]
+	if safe.cash>0:sub.text+=" · +$%d"%safe.cash
+	button.disabled=safe.picks.is_empty()
+	game.ui.loot_all_btn.disabled=all.picks.is_empty()
+	if button.disabled:
+		sub.text="Select stored items individually" if all.picks.is_empty() else ("Use Store to free space" if _can_store() else "Free space in your bag")
 
 
 func _loot_title(m: LootMarker, tier: = "common") -> String:
@@ -540,10 +555,14 @@ func take_what_fits() -> void:
 
 # Preview just the inventory. Never grant profile money or mutate a nested
 # array on the live run while testing how much of a stack fits.
-static func _fits(run:Dictionary,f:Dictionary,quantity:int)->bool:
+static func _inventory_copy(run:Dictionary)->Dictionary:
 	var preview:=run.duplicate()
 	for key in ["items","ammo","attachments","guns","clips","melee_owned"]:
 		if run.has(key):preview[key]=run[key].duplicate()
+	return preview
+
+static func _fits(run:Dictionary,f:Dictionary,quantity:int)->bool:
+	var preview:=_inventory_copy(run)
 	var part:=f.duplicate()
 	part.amount=quantity
 	_store_item(preview,part)
@@ -562,27 +581,42 @@ static func fitting_count(run:Dictionary,f:Dictionary)->int:
 static func _priority(f:Dictionary)->int:
 	return 4 if f.item=="cash" else LootTable.RARITIES.find(f.rarity)
 
-func _collect(limited:bool) -> void:
-	if storage_open or not is_instance_valid(open_loot) or open_loot.contents.is_empty():return
-	var count:=0
-	var best:=0
+# Calculate the whole pickup in order. Two stacks may fit separately but
+# compete for the last slot, and duplicate guns can turn into ammunition.
+static func _pickup_plan(run:Dictionary,contents:Array,limited:bool)->Dictionary:
+	var preview:=_inventory_copy(run)
+	var picks:=[]
 	var cash:=0
-	var pending:=open_loot.contents.filter(func(stack):return not stack.get("stored",false))
-	if pending.is_empty():
-		game.ui.toast("Select a stored item to retrieve it.")
-		return
+	var pending:=contents.filter(func(stack):return not stack.get("stored",false))
 	if limited:pending.sort_custom(func(a,b):return _priority(a)>_priority(b))
 	for stack in pending:
-		var amount:=fitting_count(game.run,stack) if limited else int(stack.amount)
+		var amount:=fitting_count(preview,stack) if limited else int(stack.amount)
 		if amount<=0:continue
 		var f:Dictionary=stack.duplicate()
 		f.amount=amount
+		if f.item=="cash":cash+=amount
+		else:_store_item(preview,f)
+		picks.append({"stack":stack,"find":f})
+	return {"picks":picks,"weight":Carry.weight(preview),"cash":cash,"stored_only":pending.is_empty()}
+
+func _collect(limited:bool) -> void:
+	if storage_open or not is_instance_valid(open_loot) or open_loot.contents.is_empty():return
+	var plan:=_pickup_plan(game.run,open_loot.contents,limited)
+	var count:=0
+	var best:=0
+	var cash:int=plan.cash
+	if plan.stored_only:
+		game.ui.toast("Select a stored item to retrieve it.")
+		return
+	for pick in plan.picks:
+		var stack:Dictionary=pick.stack
+		var f:Dictionary=pick["find"]
+		var amount:=int(f.amount)
 		if amount==int(stack.amount):open_loot.contents.erase(stack)
 		else:stack.amount-=amount
 		_apply_find(f)
 		count+=1
 		best=maxi(best,LootTable.RARITIES.find(f.rarity))
-		if f.item=="cash":cash+=int(f.amount)
 	if count==0:
 		game.ui.toast("No room. Drop an item from your bag.")
 		return
