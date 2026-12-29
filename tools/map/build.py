@@ -325,6 +325,9 @@ pad(plan.SCHOOL[0], plan.SCHOOL[2], plan.SCHOOL[1], 17, 7)
 cut_ = dense(np.array([[30, 405, -1.0], [20, 408, -1.0], [6, 412, -1.0], [-6, 414, -.5]]))
 d, i = field(cut_); k = ss(4.2, 2.4, d); g = np.where(d < 5, g*(1-k)+np.minimum(g, cut_[i, 2])*k, g)
 
+# the trail doubles back here and left a step where its two legs meet
+k = ss(13, 6, np.hypot(X-270, Z-60)); g = g*(1-k)+nd.gaussian_filter(g, 3.5)*k
+
 g = np.clip(g, LOW, HIGH)
 
 # --- paint ------------------------------------------------------------------------------------

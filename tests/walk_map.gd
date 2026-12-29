@@ -2,7 +2,8 @@ extends SceneTree
 # Walks a player between every region of the map, one named place after another, with the
 # game's own rules for cliffs and the map edge. Then pushes them at the edges and cliffs.
 #
-# XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --headless --path . --script res://tests/walk_map.gd
+# XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --headless --fixed-fps 60 --path . --script res://tests/walk_map.gd
+# Needs --fixed-fps: without it one slow frame makes the next steps metres long.
 # Add "-- --legs=0", "1" up to "6" to run one part of it.
 const ROUND := [
 	["Pir","Edge of the Burned Heights","Oplo","Foggy Pass","Pyrgos","Pezouli","Mountain west ridge","Gate 2","Gate 1","Shaar"],
@@ -107,6 +108,8 @@ func edges(part:int) -> void:
 		if m.name in ["Farangi","Miklat"] or (part>=0 and n%3!=part): continue
 		for turn in 3:
 			body.position=game.world.on_terrain(Land.place(m.name))
+			# Until physics has caught up with the jump, every step is swept across the whole distance.
+			for i in 3: await physics_frame
 			for i in 200:
 				step(Vector2.RIGHT.rotated(turn*TAU/3+n),open)
 				if i%50==0:
