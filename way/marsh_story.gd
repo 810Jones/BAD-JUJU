@@ -230,10 +230,11 @@ func _mara_reply(line:String) -> void:
 	_page("MARA",line,[["Ask something else",_mara_root]])
 
 func _finish() -> void:
-	_next()
+	if ensure(game.run).step!=TITLES.size()-1:return
 	game.profile.coins+=PAY
-	game.ui.flash_banner("The marsh is sealed")
-	game._save_run()
+	if game.bot:game.bot.record("missions",PAY)
+	_next()
+	game.ui.flash_banner("The marsh is sealed · +$%d"%PAY)
 	story._open_demo_end()
 
 func _next() -> void:

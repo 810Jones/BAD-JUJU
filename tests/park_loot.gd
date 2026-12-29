@@ -110,6 +110,12 @@ func check()->void:
 	if game.ui.minimap.supply_target!=Vector3.INF or game.run.has("supply_pin"):quit(25);return
 	flow._restore_loot_state()
 	if not target.contents.is_empty() or target.glow.visible:quit(10);return
+	game.ui.bag_pressed.emit()
+	if not game.ui.storage_btn.visible or not game.ui.cache_toggle_btn.visible:quit(57);return
+	game.ui.storage_btn.pressed.emit()
+	if flow.open_loot!=target or not flow.storage_open:quit(58);return
+	game.ui.loot_close.emit()
+	flow._restore_loot_state()
 	game.run.day+=LootMarker.REFILL_DAYS
 	flow.loot_rng.seed=310
 	var expected:=RandomNumberGenerator.new()
@@ -165,6 +171,41 @@ func check()->void:
 	game.player.position=target.position
 	flow._update_loot()
 	if flow.open_loot!=target:quit(36);return
+	game.run.items.ring=2
+	game.ui.storage_btn.pressed.emit()
+	if not flow.storage_open or game.ui.loot_all_btn.visible or game.ui.cache_toggle_btn.visible:quit(44);return
+	await process_frame
+	await process_frame
+	if not game.ui.root.get_global_rect().encloses(game.ui.loot_panel.get_global_rect()):quit(45);return
+	for i in 2:
+		var row:=flow.storage_keys.find("ring")
+		if row<0:quit(46);return
+		game.ui.loot_rows.get_child(row).pressed.emit()
+	if game.run.items.has("ring") or target.contents.back().amount!=2:quit(47);return
+	game.ui.storage_btn.pressed.emit()
+	game.ui.loot_all_btn.pressed.emit()
+	if target.contents.size()!=1 or game.run.items.has("ring"):quit(48);return
+	if not game._load_run():quit(49);return
+	game.run.day+=LootMarker.REFILL_DAYS
+	game.player.position=target.position
+	flow._restore_loot_state()
+	flow._update_loot()
+	if target.contents.size()<2 or not target.contents.back().get("stored",false):quit(50);return
+	var rings:=Carry.count(game.run,"ring")
+	game.run.items.nails+=Carry.capacity(game.run)-Carry.weight(game.run)-1
+	game.ui.loot_rows.get_child(target.contents.size()-1).pressed.emit()
+	if Carry.count(game.run,"ring")!=rings+1 or target.contents.back().amount!=1:quit(55);return
+	game.ui.loot_rows.get_child(target.contents.size()-1).pressed.emit()
+	if Carry.count(game.run,"ring")!=rings+1:quit(56);return
+	game.run.items.nails-=1
+	game.ui.loot_rows.get_child(target.contents.size()-1).pressed.emit()
+	if Carry.count(game.run,"ring")!=rings+2:quit(51);return
+	if not game._load_run():quit(52);return
+	flow._restore_loot_state()
+	for stack in target.contents:
+		if stack.get("stored",false):quit(53);return
+	if Carry.count(game.run,"ring")!=rings+2:quit(54);return
+	print("PASS storage, bulk protection, refill and reload")
 	print("PASS overlapping crate and drop stay dismissed until return")
 	print("PASS park loot discovery, saved partial collection, leave, refill and weight limits")
 	quit()

@@ -411,6 +411,7 @@ func _ready() -> void :
 	ui.cache_toggle.connect(loot.toggle_journal)
 	ui.loot_take_all.connect(loot._take_all_loot)
 	ui.loot_fit.connect(loot.take_what_fits)
+	ui.storage_toggle.connect(loot.toggle_storage)
 	ui.loot_close.connect(loot.leave_loot)
 	ui.bag_pressed.connect( func(): loot._close_loot() if loot.bag_open else loot._show_bag())
 	mission_ui = MissionUI.new()

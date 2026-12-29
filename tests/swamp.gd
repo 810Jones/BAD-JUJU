@@ -119,5 +119,17 @@ func test() -> void:
 	game._respawn("night")
 	await frames(20)
 	if map().distance_to(Marsh.CAMP)>6: return fail("woke somewhere other than the survey truck")
+	var marsh=game.get_node("MarshStory")
+	game.run.marsh.step=MarshStory.TITLES.size()-1
+	var balance:int=game.profile.coins
+	var tracker:=DebugBot.new()
+	game.add_child(tracker)
+	game.bot=tracker
+	marsh._finish()
+	marsh._finish()
+	game.bot=null
+	if game.profile.coins!=balance+MarshStory.PAY or tracker.accounting.income.get("missions",0)!=MarshStory.PAY:return fail("final reward and accounting")
+	if int(Profile.read_with_backup(game.profile.path).coins)!=game.profile.coins:return fail("final reward absent from save")
+	print("PASS swamp reward saved and recorded once")
 	print("PASS the swamp opens after the school, both ways through the drain work, and saves hold")
 	quit()

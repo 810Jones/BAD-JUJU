@@ -69,11 +69,12 @@ func remember_cache(run:Dictionary) -> void:
 
 func restore_cache(run:Dictionary) -> void:
 	contents=[]
-	if cache_name.is_empty() or is_full(int(run.day)): return
+	if cache_name.is_empty(): return
 	var entry:Dictionary=run.get("park_caches",{}).get(LootTable.key(position),{})
 	if int(entry.get("day",-1))!=searched_day:return
 	search_tier=str(entry.get("tier",tier))
 	for item in entry.get("items",[]):
+		if is_full(int(run.day)) and not (item is Dictionary and item.get("stored",false)):continue
 		if item is Dictionary and LootTable.ITEMS.has(item.get("item","")) and item.get("rarity","") in LootTable.RARITIES:
 			var f:Dictionary=item.duplicate(true)
 			f.amount=int(f.get("amount",1))

@@ -304,6 +304,7 @@ func play() -> void:
 	game._start_from_difficulty()
 	await game._start_from_menu()
 	if from>=5: _skip_to(game,from-1)
+	var opening_balance:int=game.profile.coins
 	var driver:=Driver.new()
 	game.add_child(driver)
 	driver.setup(game,0)
@@ -319,6 +320,10 @@ func play() -> void:
 		quit(1)
 		return
 	print("Wallet $%d. Accounting %s"%[game.profile.coins,driver.accounting.summary()])
+	if opening_balance+int(driver.accounting.summary().net)!=game.profile.coins:
+		printerr("FAIL final wallet disagrees with earnings and spending")
+		quit(1)
+		return
 	if driver.scavenge:
 		print("Scavenging: %d distinct caches, %d partial or full-pack stops, $%d loot cash"%[driver.caches_opened.size(),driver.full_stops,driver.accounting.income.get("loot",0)])
 		if driver.caches_opened.is_empty() or driver.accounting.income.get("loot",0)<=0:

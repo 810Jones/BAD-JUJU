@@ -14,6 +14,8 @@ var journal_truck:=false
 var journal_open:=false
 var journal_entries:Array[LootMarker]=[]
 
+var storage_open:=false
+var storage_keys:Array[String]=[]
 var bag_keys: Array = []
 var loot_area: = ""
 
@@ -60,6 +62,9 @@ func _update_loot() -> void :
 					game.ui.toast("Pack upgraded · Capacity %d (+%d)"%[Carry.capacity(game.run),Carry.PACK_GAIN])
 				if game.run.has("forest_story"):game.run.forest_story.found_cache=true
 				LootTable.provision_cache(finds,m.cache_name,m.searched_day<0,m.tier=="rare")
+			if not m.cache_name.is_empty():
+				for stack in m.contents:
+					if stack.get("stored",false):finds.append(stack)
 			m.contents = finds
 			m.set_searched(game.run.day)
 			m.remember_cache(game.run)
@@ -83,11 +88,15 @@ func _show_loot() -> void :
 		var fw: = Carry.find_weight(f)
 		var hint:=ShopStock.trade_hint(game.run,f.item,int(f.amount))
 		var detail:String=f.rarity.capitalize() if hint.is_empty() else hint
-		if fitting_count(game.run,f)<int(f.amount):detail+=" · overload"
+		var fits:=fitting_count(game.run,f)
+		if f.get("stored",false) and fits<int(f.amount):
+			detail="Room for %d of %d"%[fits,f.amount]
+		elif fits<int(f.amount):detail+=" · overload"
 		else:detail+=" · weight %d"%fw
-		rows.append({"text": _find_name(f), "sub":detail,
+		var title:=("Stored · " if f.get("stored",false) else "")+_find_name(f)
+		rows.append({"text":title, "sub":detail,
 			"color": LootTable.RARITY_COLORS[f.rarity]})
-	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, "Carrying %d/%d" % [w, Carry.capacity(game.run)], w > Carry.capacity(game.run), false, LootTable.CACHE_NOTES.get(open_loot.cache_name,""))
+	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, "Carrying %d/%d" % [w, Carry.capacity(game.run)], w > Carry.capacity(game.run), false, LootTable.CACHE_NOTES.get(open_loot.cache_name,""), "Store" if _can_store() else "")
 
 
 func _loot_title(m: LootMarker, tier: = "common") -> String:
@@ -107,6 +116,8 @@ func _close_loot() -> void :
 	if is_instance_valid(open_loot) and open_loot.contents.is_empty() and _is_ground_loot(open_loot):
 		open_loot.queue_free()
 	open_loot = null
+	storage_open=false
+	storage_keys.clear()
 	bag_open = false
 	journal_open=false
 	journal_entries.clear()
@@ -128,7 +139,68 @@ func _clear_ground_loot() -> void :
 			m.contents = []
 
 
+func _can_store()->bool:
+	return is_instance_valid(open_loot) and not open_loot.cache_name.is_empty() and not _is_ground_loot(open_loot) and not (game.coop and game.coop.role==CoopSession.Role.CLIENT)
+
+func _nearby_cache()->LootMarker:
+	if game.coop and game.coop.role==CoopSession.Role.CLIENT:return null
+	var closest:LootMarker
+	var distance:=1.6
+	for marker:LootMarker in _loot_markers():
+		if marker.cache_name.is_empty() or marker.is_full(game.run.day) or _is_ground_loot(marker):continue
+		var gap:=marker.position.distance_to(game.player.position)
+		if gap<=distance:
+			closest=marker
+			distance=gap
+	return closest
+
+func toggle_storage()->void:
+	if bag_open and not journal_open:
+		var nearby:=_nearby_cache()
+		if nearby==null:
+			_show_bag()
+			return
+		bag_open=false
+		open_loot=nearby
+	if not _can_store():return
+	storage_open=not storage_open
+	if storage_open:_show_storage()
+	else:_show_loot()
+
+func _show_storage()->void:
+	storage_keys.clear()
+	var rows:=[]
+	for key in Carry.droppable(game.run):
+		if not LootTable.ITEMS.has(key) or LootTable.ITEMS[key].kind not in ["food","medicine","material","valuable"] or key=="cash":continue
+		var count:=int(game.run[key]) if key in ["food","medicine"] else Carry.count(game.run,key)
+		if count<1:continue
+		storage_keys.append(key)
+		rows.append({"text":"%s ×%d"%[LootTable.ITEMS[key].name,count],"sub":"Store one · weight %d"%Carry.item_weight(key),"color":Color.WHITE})
+	if rows.is_empty():rows.append({"text":"No spare supplies","sub":"Equipment stays in your bag.","color":Color.WHITE})
+	game.ui.show_loot(open_loot.cache_name,rows,"Carrying %d/%d"%[Carry.weight(game.run),Carry.capacity(game.run)],false,true,"Stored items survive refills. Select them individually to retrieve them.","Back")
+
+func _store_one(i:int)->void:
+	if not _can_store() or i<0 or i>=storage_keys.size():return
+	var key:=storage_keys[i]
+	if key not in Carry.droppable(game.run):return
+	var item:=Carry.take_out(game.run,key)
+	if item.is_empty():return
+	item.stored=true
+	for stack in open_loot.contents:
+		if stack.get("stored",false) and stack.item==key:
+			stack.amount+=item.amount
+			item={}
+			break
+	if not item.is_empty():open_loot.contents.append(item)
+	_remember(open_loot)
+	game._save_run()
+	game._update_hud()
+	_show_storage()
+
 func select_row(i:int)->void:
+	if storage_open:
+		_store_one(i)
+		return
 	if journal_open:
 		if journal_truck:
 			if i==0:
@@ -228,6 +300,10 @@ func toggle_journal()->void:
 			if m.contents.size()>1:sub+=" · %d more"%(m.contents.size()-1)
 			color=LootTable.RARITY_COLORS[best.rarity]
 		if ready or not m.contents.is_empty():available+=1
+		var stored:=0
+		for stack in m.contents:
+			if stack.get("stored",false):stored+=int(stack.amount)
+		if stored>0:sub="Stored ×%d · "%stored+sub
 		if pinned:text="★ "+text
 		if not _same_region(m):sub="Ravine" if _in_ravine(m) else "Upper park"
 		rows.append({"text":text,"sub":sub,"color":color})
@@ -284,7 +360,7 @@ func _show_bag() -> void :
 	if rows.is_empty():
 		rows.append({"text": "Nothing to drop", "sub": "", "color": Color("a39785")})
 	game.ui.show_loot("Bag", rows, "Carrying %d/%d · warmth %d/%d" % [w, Carry.capacity(game.run), Clothing.warmth(game.run), Clothing.max_warmth()],
-		w > Carry.capacity(game.run), true, Carry.pack_progress(game.run))
+		w > Carry.capacity(game.run), true, Carry.pack_progress(game.run), "Store" if _nearby_cache()!=null else "")
 
 
 
@@ -373,7 +449,16 @@ func _pile_near_player() -> LootMarker:
 func _take_loot(i: int) -> void :
 	if not is_instance_valid(open_loot) or i < 0 or i >= open_loot.contents.size():
 		return
-	var f: Dictionary = open_loot.contents.pop_at(i)
+	var f:Dictionary=open_loot.contents[i]
+	var amount:=fitting_count(game.run,f) if f.get("stored",false) else int(f.amount)
+	if amount<=0:
+		game.ui.toast("Store something first to make room.")
+		return
+	if amount<int(f.amount):
+		f.amount-=amount
+		f=f.duplicate()
+		f.amount=amount
+	else:open_loot.contents.remove_at(i)
 	_apply_find(f)
 	_remember(open_loot)
 	if game.player and game.player.get("avatar"):
@@ -421,11 +506,14 @@ static func _priority(f:Dictionary)->int:
 	return 4 if f.item=="cash" else LootTable.RARITIES.find(f.rarity)
 
 func _collect(limited:bool) -> void:
-	if not is_instance_valid(open_loot) or open_loot.contents.is_empty():return
+	if storage_open or not is_instance_valid(open_loot) or open_loot.contents.is_empty():return
 	var count:=0
 	var best:=0
 	var cash:=0
-	var pending:=open_loot.contents.duplicate()
+	var pending:=open_loot.contents.filter(func(stack):return not stack.get("stored",false))
+	if pending.is_empty():
+		game.ui.toast("Select a stored item to retrieve it.")
+		return
 	if limited:pending.sort_custom(func(a,b):return _priority(a)>_priority(b))
 	for stack in pending:
 		var amount:=fitting_count(game.run,stack) if limited else int(stack.amount)

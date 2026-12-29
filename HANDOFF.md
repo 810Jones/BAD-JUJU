@@ -92,3 +92,15 @@ with both trucks and all exploration milestones is 70.
 Use tests/park_loot.gd for milestones and tests/farangi.gd for full-pack
 truck searches. Append `-- --scavenge` to the isolated story playthrough
 command to exercise Take what fits along the route and log cash and weight.
+
+## Supply crate storage
+
+At a named crate, choose Store to move one spare consumable, material or valuable
+per tap from the bag to that crate. To reuse an emptied crate, stand beside it
+and open Bag, then Store. Weapons, clothes, ammunition and cash stay out of storage.
+Stored items stay at that location through refills and reloads. Take all and Take
+what fits collect only new loot. Select a stored stack to withdraw as much as fits.
+The supply journal shows the amount stored. Storage is host-only in co-op.
+
+The campaign test checks the final wallet against starting funds plus net earnings.
+The swamp test also verifies the final $400 payout and guards against duplicate claims.

@@ -38,6 +38,7 @@ signal sprint_pressed
 signal loot_take(index: int)
 signal loot_take_all
 signal loot_fit
+signal storage_toggle
 signal cache_toggle
 signal loot_close
 signal bag_pressed
@@ -148,6 +149,7 @@ var loot_rows: VBoxContainer
 var loot_weight: Label
 var cache_toggle_btn: Button
 var loot_fit_btn: Button
+var storage_btn: Button
 var loot_all_btn: Button
 var loot_leave_btn: Button
 var audio: GameAudio
@@ -859,6 +861,9 @@ func _build_loot_panel() -> void :
 	loot_all_btn = _button("Take all")
 	loot_all_btn.pressed.connect( func(): loot_take_all.emit())
 	h.add_child(loot_all_btn)
+	storage_btn=_button("Store")
+	storage_btn.pressed.connect(func():storage_toggle.emit())
+	h.add_child(storage_btn)
 	loot_leave_btn = _button("Leave")
 	loot_leave_btn.pressed.connect( func(): loot_close.emit())
 	h.add_child(loot_leave_btn)
@@ -879,13 +884,15 @@ func _size_loot()->void:
 	loot_panel.reset_size()
 	loot_panel.position=Vector2(root.size.x-loot_panel.size.x-12.,(root.size.y-loot_panel.size.y)*.5)
 
-func show_loot(title: String, rows: Array, weight_text: String, over: bool, bag: = false, note: = "") -> void :
+func show_loot(title: String, rows: Array, weight_text: String, over: bool, bag: = false, note: = "", storage: = "") -> void :
+	storage_btn.visible=storage!=""
+	(storage_btn.get_meta("title") as Label).text=storage
 	loot_note.text=note
 	loot_note.visible=not note.is_empty()
 	if not loot_panel.visible or loot_title.text!=title:loot_scroll.scroll_vertical=0
 	_size_loot()
 	loot_title.text = title
-	cache_toggle_btn.visible=bag
+	cache_toggle_btn.visible=bag and storage!="Back"
 	(cache_toggle_btn.get_meta("title") as Label).text="Back to bag" if title=="Supply journal" else "Supplies"
 	loot_all_btn.visible = not bag
 	loot_fit_btn.visible = not bag
