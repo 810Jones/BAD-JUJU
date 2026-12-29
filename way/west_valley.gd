@@ -114,6 +114,10 @@ func _gate_house() -> void:
 	await house.build()
 	for body in house.find_children("*","StaticBody3D",true,false):
 		body.add_to_group(World.NAV_GROUP)
+	# The house is hundreds of separate parts. Far away, draw only what shows its outline.
+	for part:GeometryInstance3D in house.find_children("*","GeometryInstance3D",true,false):
+		var size := part.get_aabb().size*part.global_transform.basis.get_scale()
+		part.visibility_range_end=170 if size[size.max_axis_index()]>1.8 else 45
 	_lamp(STORES.gate.at+Vector2(-1,.6),2.4,9,1.4)
 	_keeper("gate")
 
