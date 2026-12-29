@@ -11,19 +11,13 @@ signal closed
 var ui: GameUI
 var panel: PanelContainer
 var list: VBoxContainer
-var tracker: Label
+var _job: = ""
 
 
 func fit_safe(sz: Vector2, safe: Rect2) -> void :
 	var w: = minf(PortraitFit.story_width(sz), maxf(220.0, sz.x - safe.position.x - (sz.x - safe.end.x) - 32.0))
 	if panel:
 		panel.custom_minimum_size.x = w
-	if tracker:
-		tracker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tracker.offset_left = - w * 0.42
-		tracker.offset_right = w * 0.42
-		tracker.add_theme_font_size_override("font_size", mini(PortraitFit.story_px(sz), 22))
-		tracker.offset_top = maxf(72.0, safe.position.y + 64.0)
 	if list:
 		for card in list.get_children():
 			for lab in card.find_children("*", "Label", true, false):
@@ -35,13 +29,6 @@ func setup(game_ui: GameUI) -> void :
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	tracker = ui._label("", 15, GameUI.C_ACCENT)
-	tracker.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	tracker.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	tracker.offset_top = 224
-	tracker.add_theme_constant_override("outline_size", 6)
-	tracker.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	add_child(tracker)
 	panel = PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -79,9 +66,13 @@ func open(offers: Array, active: Dictionary) -> void :
 	panel.visible = true
 
 
+# The play screen shows this under the story objective.
 func set_tracker(text: String) -> void :
-	tracker.text = text
-	tracker.visible = text != "" and ui.current == "play"
+	_job = text
+
+
+func tracker_text() -> String:
+	return _job
 
 
 func is_open() -> bool:
@@ -116,20 +107,3 @@ func _card(m: Dictionary, action: String, on_press: Callable, status: String, di
 	b.pressed.connect(on_press)
 	h.add_child(b)
 	return card
-
-
-func layout_tracker(sz: Vector2, safe: Rect2, below: float) -> void :
-	if tracker == null:
-		return
-	var portrait: = sz.y > sz.x or sz.x < 500.0
-	tracker.add_theme_font_size_override("font_size", 13 if portrait else 15)
-	tracker.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	tracker.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	if portrait:
-
-		var top: = clampf(below + 22.0, 8.0, sz.y * 0.45 + 22.0)
-		tracker.offset_top = top
-		tracker.offset_bottom = top
-	else:
-		tracker.offset_top = 224
-		tracker.offset_bottom = 224

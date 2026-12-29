@@ -5,7 +5,6 @@ extends Control
 
 
 
-signal enter_pressed
 signal leave_pressed
 signal buy_pressed(id: String)
 signal item_selected(id: String)
@@ -23,7 +22,6 @@ var title_label: Label
 var leave_btn: Button
 var craft_box: VBoxContainer
 
-var prompt: Button
 var panel: PanelContainer
 var cash_label: Label
 var cat_box: VBoxContainer
@@ -41,27 +39,15 @@ func setup(game_ui: GameUI) -> void :
 	ui = game_ui
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_build_prompt()
 	_build_panel()
 	_build_job_panel()
 	panel.visible = false
 	job_panel.visible = false
 
 
-func set_prompt(on: bool, text: = "Enter store") -> void :
-	prompt.visible = on and not panel.visible
-	if on:
-		var title: Label = prompt.get_meta("title")
-		if title.text != text:
-			title.text = text
-			var wide: = title.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
-			prompt.custom_minimum_size.x = clampf(wide + 28.0, 162.0, maxf(162.0, get_viewport().get_visible_rect().size.x - 24.0))
-
-
 func open(p: Profile, r: Dictionary) -> void :
 	profile = p
 	run = r
-	prompt.visible = false
 	panel.visible = true
 	_apply_tab_lock()
 	if locked_category != "":
@@ -245,26 +231,6 @@ func fit_safe(sz: Vector2, safe: Rect2) -> void :
 	panel.offset_top = top
 	panel.offset_bottom = - bottom
 	panel.offset_right = left + minf(600.0, maxf(240.0, sz.x - left - right))
-	if prompt:
-		prompt.offset_bottom = - maxf(72.0, bottom + 48.0)
-		prompt.offset_top = prompt.offset_bottom
-
-
-func _build_prompt() -> void :
-	prompt = ui._button("Enter store")
-	ui._sub(prompt).text = "E"
-	ui._sub(prompt).visible = true
-	ui._sub(prompt).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	prompt.offset_top = -170
-	prompt.offset_bottom = -170
-	prompt.custom_minimum_size = Vector2(162, 38)
-	(prompt.get_meta("title") as Label).add_theme_font_size_override("font_size",14)
-	prompt.visible = false
-	prompt.pressed.connect( func(): enter_pressed.emit())
-	add_child(prompt)
 
 
 func _build_panel() -> void :

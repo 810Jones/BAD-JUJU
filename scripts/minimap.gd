@@ -2,8 +2,6 @@ class_name Minimap
 extends Control
 
 
-const PHONE_SIZE: = Vector2(156, 156)
-const DESKTOP_SIZE: = Vector2(228, 200)
 const ZOMBIE_RANGE: = 90.0
 const C_FRAME: = Color(0.05, 0.05, 0.06, 0.92)
 const C_GROUND: = Color(0.18, 0.28, 0.18)
@@ -28,13 +26,6 @@ var markers: Array = []
 var env_run: Dictionary = {}
 
 
-var round_style: = false:
-	set(v):
-		if round_style == v:
-			return
-		round_style = v
-		material = _round_mask() if v else null
-		_apply_fit()
 func _round_span() -> float:
 	return 62.0 if below else 170.0
 const C_GLOW: = Color(0.4, 1.0, 0.45)
@@ -61,41 +52,13 @@ func _round_mask() -> ShaderMaterial:
 
 func _init() -> void :
 	clip_contents = true
-
-
-var _fit_size: = Vector2.ZERO
-
-
-func _ready() -> void :
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	resized.connect(_fit)
-	_fit()
+	material = _round_mask()
 
 
-func fit_for(view_size: Vector2) -> void :
-	_fit_size = view_size
-	_apply_fit()
-
-
-func _fit() -> void :
-	_apply_fit()
-
-
-func _apply_fit() -> void :
-	var vp: = _fit_size if _fit_size.x > 0.0 else get_viewport_rect().size
-	var phone: = vp.x > 0.0 and (vp.x < 700.0 or vp.y > vp.x or vp.y < 520.0)
-	var portrait: = vp.y > vp.x or (vp.x > 0.0 and vp.x < 500.0)
-	if round_style:
-		var d: = 112.0 if portrait else (132.0 if phone else 168.0)
-		custom_minimum_size = Vector2(d, d)
-		size = Vector2(d, d)
-		queue_redraw()
-		return
-	if portrait:
-		custom_minimum_size = Vector2(112, 112)
-		size = Vector2(112, 112)
-	else:
-		custom_minimum_size = PHONE_SIZE if phone else DESKTOP_SIZE
+func set_span(d: float) -> void :
+	custom_minimum_size = Vector2(d, d)
+	size = custom_minimum_size
 	queue_redraw()
 
 
@@ -110,8 +73,6 @@ func _box() -> Vector2:
 
 
 func _rel_to_map(rel: Vector2) -> Vector2:
-	if not round_style:
-		return rel
 	var a: = - (player_yaw + PI)
 	var ca: = cos(a)
 	var sa: = sin(a)
@@ -190,13 +151,7 @@ func _map_rect() -> Rect2:
 
 func _to_map(p: Vector3) -> Vector2:
 	var box: = _box()
-	if round_style:
-		var kr: = box.x / _round_span()
-		return box * 0.5 + _rel_to_map(Vector2(p.x, p.z) - Vector2(player_pos.x, player_pos.z)) * kr
-	var safe: Rect2 = _map_rect()
-	var k: = minf(box.x / maxf(1.0, safe.size.x), box.y / maxf(1.0, safe.size.y))
-	var origin: = (box - safe.size * k) * 0.5
-	return origin + (Vector2(p.x, p.z) - safe.position) * k
+	return box * 0.5 + _rel_to_map(Vector2(p.x, p.z) - Vector2(player_pos.x, player_pos.z)) * box.x / _round_span()
 
 
 func zone_icons() -> Array:
@@ -214,16 +169,15 @@ func zone_icons() -> Array:
 
 func _draw() -> void :
 	var box: = _box()
-	if round_style and material is ShaderMaterial:
-		material.set_shader_parameter("centre", box * 0.5)
-		material.set_shader_parameter("radius", box.x * 0.5)
+	material.set_shader_parameter("centre", box * 0.5)
+	material.set_shader_parameter("radius", box.x * 0.5)
 	draw_rect(Rect2(Vector2.ZERO, box), C_FRAME)
 	var safe: Rect2 = _map_rect()
 	var tl: = _to_map(Vector3(safe.position.x, 0, safe.position.y))
 	var br: = _to_map(Vector3(safe.end.x, 0, safe.end.y))
 	if park_view:
 		var center:=_to_map(map_center)
-		var span:=map_span*box.x/_round_span() if round_style else minf(box.x,box.y)
+		var span:=map_span*box.x/_round_span()
 		# Keep vertices in control coordinates so the watch mask clips around
 		# the player instead of clipping around the moving texture origin.
 		var uv := PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN])
@@ -270,18 +224,13 @@ func _draw() -> void :
 	var me: = _to_map(player_pos)
 	if zombie_range < ZOMBIE_RANGE:
 		draw_arc(me, zombie_range * (br.x - tl.x) / maxf(1.0, safe.size.x), 0, TAU, 32, Color(0.85, 0.85, 0.85, 0.4), 1.2)
-	var fwd: = Vector2(0, -1) if round_style else Vector2(sin(player_yaw), cos(player_yaw))
+	var fwd: = Vector2(0, -1)
 	var side: = Vector2(fwd.y, - fwd.x)
 	var arrow: = PackedVector2Array([me + fwd * 9, me - fwd * 5 + side * 5.5, me - fwd * 2, me - fwd * 5 - side * 5.5])
 	draw_colored_polygon(arrow, C_PLAYER)
 	arrow.append(arrow[0])
 	draw_polyline(arrow, C_INK, 1.4)
-	if round_style:
-		_draw_compass(box)
-		return
-
-	_draw_heading_rose(box)
-	draw_rect(Rect2(Vector2.ZERO, box), Color(1, 1, 1, 0.28), false, 1.5)
+	_draw_compass(box)
 
 
 func _draw_icon(kind: String, at: Vector2) -> void :
@@ -327,17 +276,3 @@ func _draw_compass(box: Vector2) -> void :
 		var col: = C_GLOW if card[0] == "N" else Color(C_GLOW, 0.7)
 		draw_string_outline(font, at + Vector2(-5, 5), card[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.9))
 		draw_string(font, at + Vector2(-5, 5), card[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-
-
-
-func _draw_heading_rose(box: Vector2) -> void :
-	var c: = Vector2(box.x - 22.0, 22.0)
-	var r: = 14.0
-	draw_circle(c, r + 1.0, Color(0.02, 0.05, 0.03, 0.7))
-	draw_arc(c, r, 0, TAU, 32, Color(C_GLOW, 0.9), 1.4)
-	var font: = get_theme_default_font()
-	draw_string_outline(font, c + Vector2(-5, - r + 2), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 3, Color(0, 0, 0, 0.9))
-	draw_string(font, c + Vector2(-5, - r + 2), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_GLOW)
-	var fwd: = Vector2(sin(player_yaw), cos(player_yaw))
-	draw_line(c - fwd * (r * 0.35), c + fwd * (r - 2.0), Color(0.95, 0.35, 0.28), 2.0)
-	draw_circle(c, 2.0, C_PLAYER)
