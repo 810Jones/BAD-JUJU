@@ -118,6 +118,19 @@ static func available_orders(run:Dictionary)->Array:
 	var today:=maxi(1,int(run.get("day",1)))
 	return [ids[(today-1)%ids.size()],ids[today%ids.size()]]
 
+# A stack price is the total sale value. An order pays once for the whole delivery.
+static func trade_hint(run:Dictionary,id:String,amount:int)->String:
+	if _sellable(id):
+		return "Sell $%d"%(amount*int(LootTable.ITEMS[id].value))
+	if not run.get("forest_story",{}).get("food_truck_known",false):return ""
+	for key in available_orders(run):
+		var order:Dictionary=ORDERS[key]
+		if order.item!=id or int(run.get("deliveries",{}).get(key,-1))==int(run.day):continue
+		var missing:=int(order.qty)-Carry.count(run,id)
+		return "Order ready" if missing<=0 else "Need %d for order"%missing
+	return ""
+
+
 static func valuables_total(run:Dictionary)->int:
 	var total:=0
 	for id in run.get("items",{}):

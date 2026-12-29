@@ -36,6 +36,9 @@ func check()->void:
 	ForestStory.ensure(game.run)
 	game.run.items={"nails":6,"bandages":3,"ring":2,"phone":1,"scrap":7}
 	game.run.day=1
+	if ShopStock.trade_hint(game.run,"ring",2)!="Sell $90":return fail("wrong stack value")
+	if ShopStock.trade_hint(game.run,"bandages",3)!="Order ready":return fail("missing order")
+	if ShopStock.trade_hint(game.run,"cash",50)!="":return fail("cash shown for sale")
 	await process_frame
 	if story._prompt()!="Enter food truck gun shop":return fail("no truck prompt")
 	game.ui.bag_pressed.emit()
@@ -59,6 +62,7 @@ func check()->void:
 	var coins:int=game.profile.coins
 	shop.buy_btn.pressed.emit()
 	if game.profile.coins!=coins+90 or game.run.items.has("bandages"):return fail("delivery payout")
+	if ShopStock.trade_hint(game.run,"bandages",1)!="":return fail("completed order advertised")
 	game.run.items.bandages=3
 	game.run.items.water=3
 	game._on_buy("order:clinic")
@@ -98,6 +102,7 @@ func check()->void:
 	if shop.category=="Orders":return fail("orders available outside truck")
 	shop.close()
 	game.run.day=2
+	if ShopStock.trade_hint(game.run,"circuit_board",1)!="Need 1 for order":return fail("daily order clue")
 	if ShopStock.available_orders(game.run).has("order:clinic"):return fail("orders did not rotate")
 	print("PASS truck rescue gate, orders, bulk sale, duplicate protection, save, layout and return")
 	quit()

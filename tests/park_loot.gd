@@ -47,6 +47,11 @@ func check()->void:
 	game._show_region(false)
 	game.player.position=target.position
 	flow._update_loot()
+	var key:=LootTable.key(target.position)
+	var discovered:Dictionary=Profile.read_with_backup(game.run_path)
+	var first_roll:=target.contents.duplicate(true)
+	target.restore_cache(discovered.get("run",{}))
+	if target.contents!=first_roll:quit(28);return
 	if game.ui.loot_note.text!=LootTable.CACHE_NOTES[target.cache_name]:quit(13);return
 	if flow.open_loot!=target or target.contents[0].amount!=100:quit(5);return
 	await process_frame
@@ -57,6 +62,9 @@ func check()->void:
 	flow._take_loot(0)
 	if game.profile.coins!=balance+100:quit(7);return
 	var rest:=target.contents.duplicate(true)
+	var partial:Dictionary=Profile.read_with_backup(game.run_path)
+	target.restore_cache(partial.run)
+	if target.contents!=rest or int(Profile.read_with_backup(game.profile.path).coins)!=balance+100:quit(29);return
 	if rest.back().item!="ring":quit(14);return
 	game.ui.loot_close.emit()
 	flow._update_loot()
@@ -77,7 +85,6 @@ func check()->void:
 	print("ROUTE ",watch.supply_route.size()," points from the bridge to the ruins")
 	watch.queue_redraw()
 	await process_frame
-	game._save_run()
 	game.ui.minimap.supply_target=Vector3.INF
 	game.run.erase("supply_pin")
 	game.run.park_caches.clear()
@@ -88,6 +95,8 @@ func check()->void:
 	if target.contents!=rest:quit(9);return
 	flow._update_loot()
 	flow._take_all_loot()
+	var empty:Dictionary=Profile.read_with_backup(game.run_path)
+	if empty.run.park_caches.has(key) or empty.run.has("supply_pin"):quit(30);return
 	if game.ui.minimap.supply_target!=Vector3.INF or game.run.has("supply_pin"):quit(25);return
 	flow._restore_loot_state()
 	if not target.contents.is_empty() or target.glow.visible:quit(10);return
@@ -118,5 +127,8 @@ func check()->void:
 	if Carry.weight(game.run)!=Carry.LIMIT or target.contents.size()!=2 or target.contents.back().amount!=3:quit(17);return
 	game.ui.loot_fit.emit()
 	if game.profile.coins!=coins+17 or Carry.weight(game.run)!=Carry.LIMIT:quit(18);return
+	if not game._load_run():quit(31);return
+	flow._restore_loot_state()
+	if game.run.medicine!=2 or target.contents.size()!=2 or target.contents.back().amount!=3:quit(32);return
 	print("PASS park loot discovery, saved partial collection, leave, refill and weight limits")
 	quit()

@@ -15,6 +15,7 @@ class Driver extends DebugBot:
 	# Dialogue choices that move the story on. Anything else is small talk.
 	const FORWARD := ["Take the watch","I'll clear the camp.","I can take it from here.","Let's get you back.","Stay on this frequency.","Lookout","Ride to Burned Heights","Read roster","Read ledger","Open flood valve","Wade into the drain","Take the supplies","Take the note","Take the seal stone","Set the stone","Stay safe, Mara.","Descend to B2","Descend to B3","Return outside","Keep exploring"]
 	var story:Node
+	var reached_5000:=false
 	var chapter := -1
 	var chapter_at := 0.0
 	var walked := 0.0
@@ -46,6 +47,9 @@ class Driver extends DebugBot:
 		if story==null: story=g.get_node_or_null("ForestStory")
 		if story==null or g.mode!="play": return
 		var st:Dictionary=ForestStory.ensure(g.run)
+		if not reached_5000 and g.profile.coins>=5000:
+			reached_5000=true
+			note("Reached $5000 in chapter %d with $%d. Earnings %s"%[st.chapter+1,g.profile.coins,accounting.summary()])
 		if st.chapter!=chapter:
 			if chapter>=0:
 				times[chapter]=simulated-chapter_at
@@ -243,7 +247,7 @@ class Driver extends DebugBot:
 		var next:Vector2=LAB_LIFT[0] if p.x<.8 else LAB_LIFT[1]
 		dir=(next-Vector2(p.x,p.z)).normalized()
 
-	func record(_kind:String,_amount:int) -> void: pass
+
 
 func _initialize() -> void:
 	# This test starts a campaign and writes a save. Require isolated Linux storage.
@@ -279,6 +283,11 @@ func play() -> void:
 	print("simulated %d s in %d s" % [driver.simulated,(Time.get_ticks_msec()-started)/1000])
 	if driver.failed!="":
 		printerr("FAIL chapter %d: %s" % [driver.chapter+1,driver.failed])
+		quit(1)
+		return
+	print("Wallet $%d. Accounting %s"%[game.profile.coins,driver.accounting.summary()])
+	if from==1 and not driver.reached_5000:
+		printerr("FAIL campaign never reached $5000")
 		quit(1)
 		return
 	print("PASS story played from "+("the ravine" if from<5 else "chapter %d" % from)+" to the end of the swamp, %d deaths" % driver.stats.deaths)

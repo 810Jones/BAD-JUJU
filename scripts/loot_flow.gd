@@ -51,7 +51,6 @@ func _update_loot() -> void :
 					finds.append(LootTable.find("food",1,"common"))
 					finds.append(LootTable.find("medicine",1,"uncommon"))
 				if game.profile.add_xp(100): game._on_level_up()
-				game.profile.save()
 			if not m.cache_name.is_empty():
 				if game.run.has("forest_story"):game.run.forest_story.found_cache=true
 				LootTable.provision_cache(finds,m.cache_name,m.searched_day<0,m.tier=="rare")
@@ -60,6 +59,9 @@ func _update_loot() -> void :
 			m.remember_cache(game.run)
 			if m.tier != "drop" and m.tier != "boss":
 				game.run.loot_searched[LootTable.key(m.position)] = game.run.day
+			# Persist the first roll and its XP before the player can leave or reload.
+			if m.cache_name!="" or (m.theme=="forest" and m.tier=="common"):
+				game._save_run()
 			game.audio.play("ui_click", null, -6, 0.05)
 		elif m.contents.is_empty():
 			continue
@@ -73,7 +75,11 @@ func _show_loot() -> void :
 	var rows: = []
 	for f in open_loot.contents:
 		var fw: = Carry.find_weight(f)
-		rows.append({"text": _find_name(f), "sub": "%s · weight %d" % [f.rarity.capitalize(), fw] + (" · overload" if fitting_count(game.run,f)<int(f.amount) else ""),
+		var hint:=ShopStock.trade_hint(game.run,f.item,int(f.amount))
+		var detail:String=f.rarity.capitalize() if hint.is_empty() else hint
+		if fitting_count(game.run,f)<int(f.amount):detail+=" · overload"
+		else:detail+=" · weight %d"%fw
+		rows.append({"text": _find_name(f), "sub":detail,
 			"color": LootTable.RARITY_COLORS[f.rarity]})
 	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, "Carrying %d/%d" % [w, Carry.LIMIT], w > Carry.LIMIT, false, LootTable.CACHE_NOTES.get(open_loot.cache_name,""))
 
@@ -128,6 +134,7 @@ func select_row(i:int)->void:
 				else:
 					game.run.supply_pin=TRUCK_PIN
 					game.ui.minimap.supply_target=_truck_counter()
+				game._save_run()
 				_close_loot()
 				return
 			i-=1
@@ -143,6 +150,7 @@ func select_row(i:int)->void:
 		else:
 			game.run.supply_pin=key
 			game.ui.minimap.supply_target=m.position
+		game._save_run()
 		_close_loot()
 	elif bag_open:_drop_item(i)
 	else:_take_loot(i)
@@ -264,7 +272,9 @@ func _show_bag() -> void :
 			text = item_name + (" (equipped)" if game.run.weapon == "pistol" and game.run.get("gun", "pistol") == k else "")
 		if k.begins_with("ammo_"):
 			text = "%s x%d" % [item_name, game.run.ammo.get(k.trim_prefix("ammo_"), 0)]
-		rows.append({"text": text, "sub": "Tap to drop · weight %d" % kw, "color": Color.WHITE})
+		var hint:=ShopStock.trade_hint(game.run,k,int(game.run.items.get(k,1)))
+		var detail:="weight %d"%kw if hint.is_empty() else hint
+		rows.append({"text":text,"sub":"Tap to drop · "+detail,"color":Color.WHITE})
 	if rows.is_empty():
 		rows.append({"text": "Nothing to drop", "sub": "", "color": Color("a39785")})
 	game.ui.show_loot("Bag", rows, "Carrying %d/%d · warmth %d/%d" % [w, Carry.LIMIT, Clothing.warmth(game.run), Clothing.max_warmth()], 
@@ -366,7 +376,7 @@ func _take_loot(i: int) -> void :
 	if f.rarity in ["rare", "elite"] and game.get("audio") != null:
 		game.audio.play("rare_find", null, -6 if f.rarity == "rare" else -2)
 	print("loot: took %s [%s] at %s" % [_find_name(f), f.rarity, game.player.position])
-	game.profile.save()
+	game._save_run()
 	game._update_hud()
 	if open_loot.contents.is_empty():
 		_close_loot()
@@ -433,7 +443,7 @@ func _collect(limited:bool) -> void:
 	var summary:="%d finds" % count if count>1 else "1 find"
 	if cash>0:summary+=" · +$%d" % cash
 	game.ui.toast(summary,LootTable.RARITY_COLORS[LootTable.RARITIES[best]])
-	game.profile.save()
+	game._save_run()
 	game._update_hud()
 
 
