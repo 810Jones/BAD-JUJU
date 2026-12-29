@@ -35,7 +35,7 @@ markers will walk through the new thing:
   `NEST` lines, and the two stores in `way/west_valley.gd`.
 - The gully under the west lip of the heights by Foggy Pass. It makes the pass the way down.
 - The four shallow crossings: Rope Bridge (249, 251), Fallen Log (140, 252), (100, 270), (30, 345).
-  The first two are waded until the bridge and the log are placed.
+  The bridge and the log cross the first two; the fords beside them stay open.
 
 ## Where things went
 | Place | Now holds |

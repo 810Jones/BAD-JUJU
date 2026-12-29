@@ -23,6 +23,8 @@ class Driver extends DebugBot:
 	var best := INF
 	var best_at := 0.0
 	var goal := Vector3.INF
+	var anchor := Vector3.INF
+	var struck := []
 	var side := 1.0
 	var log_t := 0.0
 	var failed := ""
@@ -137,6 +139,9 @@ class Driver extends DebugBot:
 				near=d
 				foe=z
 		if foe==null: return false
+		# A long fight is not being stuck, as long as blows land.
+		if struck.size()==2 and is_same(struck[0],foe) and foe.hp<struck[1]: best_at=simulated
+		struck=[foe,foe.hp]
 		var away:=Vector2(g.player.position.x-foe.position.x,g.player.position.z-foe.position.z).normalized()
 		var ready:bool=g.run.fire_cd<=0
 		if foe.windup_t>0 and foe.windup_t<.45 and not (ready and foe.hp<=6):
@@ -168,6 +173,11 @@ class Driver extends DebugBot:
 			best=INF
 			path_t=0
 			path=PackedVector3Array()
+		# A long route can first be answered with only its beginning, so its length alone does not
+		# show progress. Covering ground does.
+		if g.player.position.distance_to(anchor)>15:
+			anchor=g.player.position
+			best_at=simulated
 		if _length()<best-1:
 			best=_length()
 			best_at=simulated

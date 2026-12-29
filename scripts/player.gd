@@ -37,6 +37,8 @@ var _blocked_at: = Vector3.INF
 var fall_speed: = 0.0
 # Frames left in which the body faces a target instead of the way it moves.
 var _facing: = 0
+var _asked := Vector3.ZERO
+var _covered := Vector3.ZERO
 var _snagged: = false
 var _lean: = Vector2.ZERO
 
@@ -92,7 +94,10 @@ func move(dir: Vector2, delta: float) -> bool:
 	if d != Vector2.ZERO and _facing == 0 and not (avatar and avatar.pose and avatar.pose.action in ["light","heavy"]):
 		rotation.y = lerp_angle(rotation.y,atan2(d.x,d.y),1.0-exp(-TURN*delta))
 	var target := Vector3(d.x,0,d.y)*SPEED*speed_mult*motion.speed_factor()
-	var flat := Vector3(velocity.x,0,velocity.z).move_toward(target,(SLOW_DOWN if d==Vector2.ZERO else (PUSH_OFF if _snagged else SPEED_UP))*delta)
+	# Walking uphill covers less ground than it asks for. Speeding up from what was covered would
+	# lose that share again on every step, down to a crawl, so speed up from what was asked.
+	var pace := _asked if velocity==_covered else Vector3(velocity.x,0,velocity.z)
+	var flat := pace.move_toward(target,(SLOW_DOWN if d==Vector2.ZERO else (PUSH_OFF if _snagged else SPEED_UP))*delta)
 	_lean_into(angle_difference(yaw,rotation.y)/maxf(delta,0.001),flat.length()-Vector2(velocity.x,velocity.z).length(),delta)
 	if flat.is_zero_approx() and is_on_floor() and fall_speed==0:
 		velocity=Vector3.ZERO
@@ -143,6 +148,8 @@ func _step(flat: Vector3, delta: float) -> void :
 		position.y = 0.0
 		fall_speed = 0.0
 	velocity = ((position-start)/dt).slide(Vector3.UP).limit_length(flat.length())
+	_covered = velocity
+	_asked = flat if is_on_floor() and not is_on_wall() else velocity
 
 
 

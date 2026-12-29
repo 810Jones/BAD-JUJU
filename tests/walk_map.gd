@@ -43,6 +43,7 @@ func check() -> void:
 		if only>=0 and i!=only: continue
 		body.position=spot(ROUND[i][0])
 		for j in range(1,ROUND[i].size()): await leg(ROUND[i][j-1],ROUND[i][j])
+	if only<=0: await uphill()
 	if only<0 or only==3: await ravine()
 	if only<0 or only==3: await reach()
 	if only<0 or only>3: await edges(only-4)
@@ -88,6 +89,16 @@ func leg(from:String, to:String) -> void:
 		fail("stuck at %s going from %s to %s" % [(body.position-PineForestBase.MAP_OFFSET).snapped(Vector3.ONE*.1),from,to])
 	else: print("ok   %s to %s, %d m" % [from,to,length])
 	body.position=goal
+
+# Steep but walkable ground may slow a player, not bring them to a crawl.
+func uphill() -> void:
+	body.position=game.world.on_terrain(Land.spot(Vector2(258.5,107.1)))
+	for i in 3: await physics_frame
+	var from:=body.position
+	for i in 90: step(Vector2(.6,-.8),open)
+	var far:=Vector2(body.position.x-from.x,body.position.z-from.z).length()
+	if far<2.0: fail("a second and a half uphill covers only %.1f m" % far)
+	else: print("ok   uphill, %.1f m in a second and a half" % far)
 
 func ravine() -> void:
 	var R=preload("res://way/farangi.gd")

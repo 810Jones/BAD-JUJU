@@ -1,0 +1,39 @@
+# Bad Juju 2.2: where things are
+
+2.2 is complete on the branch `claude/project-thread-ve3fp0`. Everything that was being built on other
+branches is in it, so start new work from this branch.
+
+A new game starts by the burnt truck in the ravine, runs through ten chapters, the school, the drained
+way into the swamp and seven swamp steps, and ends there. It is one continuous map.
+
+## Read this before changing something
+| For | Look at |
+| --- | --- |
+| The map: how the ground is made, what stands where, what must not move | `tools/map/README.md` |
+| The play screen. `scripts/play_hud.gd` is the only owner of it | `assets/ui/hud/SOURCES.md` for its icons |
+| How moves are chosen and how fast each one goes | `scripts/anim/anim_roles.gd`, `scripts/anim/locomotion.gd` |
+| Walking, running and turning speed | the numbers at the top of `scripts/player.gd` |
+| Clothes, and adding more | `tools/wardrobe/README.md` |
+| Building the browser version and putting it on the demo site | `tools/web/PUBLISH.md` |
+| Testing on a real Android phone | `tools/web/PHONE-TEST.md` |
+| Where every model and picture came from | `credits.json`, `way/SOURCES.md` |
+
+## Rules that are easy to break
+- After changing the ground, the trees or anything solid, run `tools/map/bake.gd`. Without it the
+  infected and the trail markers go through the new thing.
+- Importing the project rewrites hundreds of `.import` and picture files. Do not commit those.
+- Raw Mixamo files may be used in the game but not passed on. Keep them out of the repository.
+- Agent Jones's model stays. Clothes can only be got at the two stores or as loot.
+
+## Checks
+Import once with `godot --headless --import --path .`, then:
+
+- `tools/check.sh` is the quick set. GitHub also runs it at every upload.
+- `tools/check.sh full` plays the whole story and tries every rock. Run it before a version goes live,
+  or put the `before live` label on the pull request and GitHub does it.
+- `tests/story_playthrough.gd` takes `-- --seed=2` to vary the fights and `-- --from=8` to start later.
+- `tests/hud_views.gd` and `tests/landscape_views.gd` take pictures. `tests/draw_load.gd` counts what
+  is drawn on phone settings.
+
+Each test says at its top how to run it. They need `XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX)`
+so that they never touch a real save.

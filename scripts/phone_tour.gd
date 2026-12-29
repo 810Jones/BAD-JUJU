@@ -32,6 +32,7 @@ func _ready() -> void:
 	story.lab.leave()
 	game.run.lift_open=true
 	game.run.below=false
+	game.run.school_passed=true   # opens the swamp
 	game.run.forest_story={"step":"campaign","chapter":6,"count":0,"jones_departed":true,"radio_heard":true,"tutorial_stage":7}
 	game._show_region(false)
 	for place in PLACES:
