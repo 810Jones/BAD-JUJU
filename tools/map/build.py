@@ -9,6 +9,7 @@ Reads the traced picture (plan.py) and writes way/map/:
   land.json   grid size, height scale, named places, trails, boundary
 Run: python3 tools/map/build.py     (needs numpy, scipy, pillow)
 """
+import os
 import json, os
 import numpy as np
 from scipy import ndimage as nd
@@ -409,6 +410,7 @@ for z in np.arange(Z0+4, Z0+H-4, STEP):
             trees.append((0 if kind < .5 else 1, px, pz, 9+9*size, turn*6.283))
 np.array(trees, '<f4').tofile(os.path.join(out, 'trees.bin'))
 print(len(trees), 'trees')
+os.makedirs('/tmp/w', exist_ok=True)
 np.savez_compressed('/tmp/w/g.npz', g=g, paint=paint, trail=on_trail)
 if __name__ == '__main__':
     for m in marks: print('%-34s map %5.1f  ground %6.2f' % (m['name'], m['map_height'], m['y']))
