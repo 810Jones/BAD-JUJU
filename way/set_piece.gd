@@ -73,7 +73,14 @@ func _timber(scene:PackedScene,at:Transform3D,from_x:float,floor_box:AABB) -> vo
 			if keep.is_empty(): continue
 			arrays[Mesh.ARRAY_INDEX]=keep
 			cut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-			cut.surface_set_material(cut.get_surface_count()-1,mesh.surface_get_material(s))
+			var surface:=mesh.surface_get_material(s) as BaseMaterial3D
+			if surface:
+				surface=surface.duplicate()
+				surface.albedo_color*=Color(.56,.52,.47)
+				surface.metallic=0.
+				surface.metallic_specular=.16
+				surface.roughness=.89
+			cut.surface_set_material(cut.get_surface_count()-1,surface)
 		var node := MeshInstance3D.new()
 		node.mesh=cut
 		node.transform=at*part.xf
@@ -96,6 +103,25 @@ func _deck(from:Vector3,to:Vector3,shed:=false) -> void:
 		var pad := BoxShape3D.new()
 		pad.size=Vector3(5.1,.2,5.6)
 		_shape(pad,at*Transform3D(Basis.IDENTITY,Vector3(-5.6,-.15,.1)),true)
+
+# Retain the interactive doors, roof cutaways and cabin interiors. Restrict
+# tinting to the exterior materials, including the merged surfaces.
+static func age_cabin(house:Building)->void:
+	var finishes:={}
+	for key in ["floor_concrete","block","trim",house.plan.siding]:
+		var src:=BuildingMaterials.get_mat(key)
+		var mat:=src.duplicate() as StandardMaterial3D
+		mat.albedo_color*=Color(.48,.47,.44) if key in ["block","floor_concrete"] else Color(.68,.65,.59)
+		mat.roughness=.93
+		mat.metallic_specular=.15
+		finishes[src]=mat
+	for part:MeshInstance3D in house.find_children("*","MeshInstance3D",true,false):
+		if finishes.has(part.material_override):
+			part.material_override=finishes[part.material_override]
+		elif part.mesh and not part.material_override:
+			for i in part.mesh.get_surface_count():
+				var src:=part.get_active_material(i)
+				if finishes.has(src):part.set_surface_override_material(i,finishes[src])
 
 # Tone a bright model down to match the scanned ones around it.
 static func weather(node:Node3D, tint:Color) -> void:

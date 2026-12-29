@@ -7,5 +7,5 @@ uniform float visibility=1.;
 void sky(){
 	vec3 radiance=texture(panorama,SKY_COORDS).rgb;
 	vec3 clouds=exposure*radiance/(vec3(1.)+radiance);
-	COLOR=mix(haze.rgb,clouds,smoothstep(.0,.34,EYEDIR.y)*visibility);
+	COLOR=mix(haze.rgb,clouds,smoothstep(.0,.64,EYEDIR.y)*visibility);
 }

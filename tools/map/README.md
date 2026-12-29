@@ -84,3 +84,9 @@ All need `XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX)`.
 - `tests/farangi.gd`, `tests/clothing_stores.gd`, `tests/story_playthrough.gd`
 - `tests/landscape_views.gd` takes pictures; `-- above` is the whole map
 - `tests/draw_load.gd` counts what is drawn on phone settings
+
+### Landscape verification
+
+The tree records in `way/map/trees.bin` seed a second, shorter fir layer in `Land._young_firs`. Changes to its placement or trunk sizes require a navigation bake. Its near and far models share one position and height. The scattered ground cover in `Places` and `Marsh` stays out of navigation. The ravine ledges sit on the steep region between the canyon floor and the rim.
+
+Use the isolated storage and landscape camera instructions in `tests/landscape_views.gd`. Compare `start ravine lair` for cut walls and rock contact, `heights pass summit shelf` for ash and snow, `bridge at_woods at_camp1 at_meadow` for understory and trail clearance, and `lake village school landing` for reflections and ground cover at the waterline. The camera sets its own light and fog. Inspect day and night separately during play.
