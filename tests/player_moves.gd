@@ -46,6 +46,12 @@ func _initialize() -> void :
 
 
 func _run() -> void :
+	if OS.get_cmdline_user_args().has("--swings"):
+		for weapon in SWINGS:
+			for who in WHO:
+				await _swing(who,weapon,SWINGS[weapon])
+		quit(0 if failed==0 else 1)
+		return
 	for who in WHO:
 		_all_real(who)
 	for who in WHO:
@@ -256,18 +262,25 @@ func _swing(who: String, weapon: String, heavy: bool) -> void :
 	var g: = _make(who)
 	var m: = Locomotion.new()
 	g.hold("melee", weapon, false)
-	for i in 120:
-		await _step(g, m, Vector2.ZERO)
-	var hit: = g.swing(heavy)
-	var at: = 0.0
-	var reach: = 0.0
-	for i in 60:
-		await _step(g, m, Vector2.ZERO)
-		var hand: = _bone(g, "RightHand")
-		if hand.z > reach:
-			reach = hand.z
-			at = i / 60.0
-	_report("swing " + weapon, who, absf(at - hit) < 0.08 and reach > 0.45, "hand furthest forward at %.2f s, hit counted at %.2f s, reach %.2f m" % [at, hit, reach])
+	var cooldown:=maxf(load("res://scripts/main.gd").MELEE[weapon].cd,.94 if heavy else .55)
+	for speed in [0.,4.]:
+		var velocity:=Vector2(0,speed)
+		for i in 60:
+			await _step(g,m,velocity)
+		var hit:=g.swing(heavy,cooldown)
+		var contacts:=[]
+		var start:=Engine.get_process_frames()
+		g.pose.contact=func():contacts.append((Engine.get_process_frames()-start)/60.)
+		var at:=0.
+		var reach:=0.
+		for i in 60:
+			await _step(g,m,velocity)
+			var hand:=_bone(g,"RightHand")
+			if hand.z>reach:
+				reach=hand.z
+				at=i/60.
+		var synced:=contacts.size()==1 and absf(contacts[0]-hit)<.04 and absf(at-contacts[0])<.08
+		_report("swing "+weapon,who,synced and reach>.45,"%.0f m/s, reach %.2f m at %.2f s, contact %s, expected %.2f s"%[speed,reach,at,contacts,hit])
 	g.free()
 
 

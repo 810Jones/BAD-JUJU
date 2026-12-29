@@ -14,6 +14,14 @@ var _knob: = Vector2.ZERO
 var _active: = false
 var _touch_index: = -1
 var right_side: = false
+var forward_sprint:=false
+
+func _notification(what:int)->void:
+	if not _active:return
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_APPLICATION_PAUSED:
+		_end()
+	elif what==NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		_end()
 
 
 func _ready() -> void :
@@ -66,16 +74,17 @@ func stick_global_rect() -> Rect2:
 
 func _gui_input(event: InputEvent) -> void :
 	if event is InputEventScreenTouch:
-		if event.pressed and not _active:
+		# A mouse click emulated from this touch can arrive first.
+		if event.pressed and (not _active or _touch_index==-2):
 			_begin(event.position, event.index)
-		elif not event.pressed and event.index == _touch_index:
+		elif (not event.pressed or event.canceled) and event.index == _touch_index:
 			_end()
-	elif event is InputEventScreenDrag and event.index == _touch_index:
+	elif event is InputEventScreenDrag and _active and event.index == _touch_index:
 		_drag(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
+		if event.pressed and not _active:
 			_begin(event.position, -2)
-		elif _touch_index == -2:
+		elif not event.pressed and _touch_index == -2:
 			_end()
 	elif event is InputEventMouseMotion and _touch_index == -2 and _active:
 		_drag(event.position)
@@ -83,6 +92,7 @@ func _gui_input(event: InputEvent) -> void :
 
 func _begin(p: Vector2, index: int) -> void :
 	_active = true
+	forward_sprint=false
 	_touch_index = index
 	_origin = p
 	_knob = p
@@ -91,6 +101,7 @@ func _begin(p: Vector2, index: int) -> void :
 
 
 func _drag(p: Vector2) -> void :
+	if not _active:return
 	var r: = radius()
 	var d: = p - _origin
 
@@ -106,11 +117,14 @@ func _drag(p: Vector2) -> void :
 		value = Vector2.ZERO
 	else:
 		value = d.normalized() * ((mag - dz) / (1.0 - dz))
+	# A small retreat while steering must not flicker between gaits.
+	forward_sprint=value.y<=(-.76 if forward_sprint else -.88)
 	queue_redraw()
 
 
 func _end() -> void :
 	_active = false
+	forward_sprint=false
 	_touch_index = -1
 	value = Vector2.ZERO
 	queue_redraw()

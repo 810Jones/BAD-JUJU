@@ -3054,7 +3054,7 @@ func _update_player(delta: float) -> void :
 	fwd = fwd.normalized()
 	var right: = Vector3( - fwd.z, 0, fwd.x)
 	var world_dir: = right * dir.x - fwd * dir.y
-	if Input.is_key_pressed(KEY_CTRL): world_dir*=0.44
+	if Input.is_key_pressed(KEY_CTRL): world_dir=world_dir.limit_length()*0.44
 	if bot:
 		world_dir = Vector3(bot.dir.x, 0, bot.dir.y)
 	player.speed_mult = Carry.speed_factor(Carry.weight(run),Carry.capacity(run)) * weather.move_factor(player.position) * (env_world.move_factor(player.position) if env_world else 1.0)
@@ -6091,7 +6091,7 @@ func _coop_client_input(delta: float) -> void :
 	fwd = fwd.normalized()
 	var right: = Vector3( - fwd.z, 0, fwd.x)
 	var world_dir: = right * dir.x - fwd * dir.y
-	if Input.is_key_pressed(KEY_CTRL): world_dir*=0.44
+	if Input.is_key_pressed(KEY_CTRL): world_dir=world_dir.limit_length()*0.44
 	coop.set_local_input(Vector2(world_dir.x, world_dir.z), _fire_held(), AnimHooks.input_extras(self))
 	if coop_test and _coop_test_phase == "client_move":
 		coop.set_local_input(Vector2(1, 0), false)

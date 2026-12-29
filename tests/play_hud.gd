@@ -114,6 +114,7 @@ func _parsing() -> void:
 
 func _buttons(base:Dictionary) -> void:
 	await _shape([844,390,true],true,"Search",false,false,base)
+	await _stick()
 	var d:=hud.d.duplicate(true)
 	var heard:=[]
 	for s in ["jump","crouch","sprint","reload","interact","medicine","eat","bag","fire"]:
@@ -142,3 +143,49 @@ func _buttons(base:Dictionary) -> void:
 	expect(hud.tray.visible and hud.tray.get_node("MoreCraft").visible,"the grid button opens the extra actions")
 	hud.tray.get_node("MoreEmote").pressed.emit()
 	expect(not hud.tray.visible and game.ui.emote_wheel.visible,"Emote opens the wheel and closes the extras")
+
+func _stick()->void:
+	var stick:Joystick=game.ui.joystick
+	var driver:=AnimHooks.driver(game)
+	var down:=InputEventScreenTouch.new()
+	down.index=2
+	down.pressed=true
+	down.position=stick.rest_pos()
+	stick._gui_input(down)
+	var drag:=InputEventScreenDrag.new()
+	drag.index=2
+	for sample in [[.84,false],[.98,true],[.86,true],[.72,false],[1.,true]]:
+		drag.position=down.position+Vector2.UP*stick.radius()*sample[0]
+		stick._gui_input(drag)
+		expect(driver.sprint_held()==sample[1],"forward sprint at %s"%sample[0])
+	var other:=InputEventScreenTouch.new()
+	other.index=3
+	other.pressed=true
+	stick._gui_input(other)
+	other.pressed=false
+	stick._gui_input(other)
+	var mouse:=InputEventMouseButton.new()
+	mouse.button_index=MOUSE_BUTTON_LEFT
+	mouse.pressed=true
+	stick._gui_input(mouse)
+	mouse.pressed=false
+	stick._gui_input(mouse)
+	expect(driver.sprint_held() and stick.value.y<-.95,"second finger or emulated mouse stole movement")
+	stick.hide()
+	stick.show()
+	stick._gui_input(drag)
+	expect(not driver.sprint_held() and stick.value==Vector2.ZERO,"hidden stick kept moving")
+	stick._gui_input(down)
+	stick._gui_input(drag)
+	stick.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	expect(not stick.is_active() and not driver.sprint_held() and stick.value==Vector2.ZERO,"movement survived focus loss")
+
+	var shift:=InputEventKey.new()
+	shift.keycode=KEY_SHIFT
+	shift.physical_keycode=KEY_SHIFT
+	for held in [true,false]:
+		shift.pressed=held
+		Input.parse_input_event(shift)
+		await process_frame
+		expect(driver.sprint_held()==held,"Shift sprint press/release")
+	print("Checked forward stick, steering, extra touches, lost focus and Shift")
