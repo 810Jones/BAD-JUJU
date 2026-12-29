@@ -90,7 +90,6 @@ static func _add_game_options(ui: Node, buckets: Dictionary) -> void :
 	_check_row(ui, buckets["Audio"], "audio_mute", "Mute all", false)
 	var game_at: int = int(buckets["Game"].get_child_count())
 	_check_row(ui, buckets["Game"], "tips", "Show tips", true)
-	_check_row(ui, buckets["Game"], "subtitles", "Subtitles", true)
 	_check_row(ui, buckets["Game"], "camera_shake", "Camera shake", true)
 	_difficulty_row(ui, buckets["Game"])
 	_to_front(buckets["Game"], game_at)
@@ -242,11 +241,14 @@ static func _add_layout_editor(ui: Node, col: VBoxContainer) -> void :
 	col.add_child(note)
 	var preview: = Control.new()
 	preview.name = "TouchLayoutPreview"
-	preview.custom_minimum_size = Vector2(280, 140)
+	preview.custom_minimum_size = Vector2(240, 130)
 	preview.clip_contents = true
 	col.add_child(preview)
-	ui.layout_preview = preview
-	_fill_preview(ui, preview)
+	# As wide as the panel allows, in the shape of a phone held sideways.
+	preview.resized.connect( func():
+		preview.custom_minimum_size.y = roundf(preview.size.x * PlayHud.PREVIEW_VIEW.y / PlayHud.PREVIEW_VIEW.x)
+		_fill_preview(ui, preview)
+	)
 	var row: = HBoxContainer.new()
 	var reset: = Button.new()
 	reset.text = "Reset layout"
@@ -264,28 +266,25 @@ static func _fill_preview(ui: Node, preview: Control) -> void :
 	for c in preview.get_children():
 		c.queue_free()
 	var layout: Dictionary = ui.touch_layout if ui.get("touch_layout") != null and ui.touch_layout is Dictionary else {}
-	var source: Dictionary = TouchHud.DEFAULT_LAYOUT.duplicate(true)
+	var source: Dictionary = ui.play_hud.default_shares()
 	for k in layout:
-		source[k] = layout[k]
+		if source.has(k):
+			source[k] = layout[k]
+	var psz: = Vector2(preview.size.x, preview.custom_minimum_size.y)
 	for key in source:
 		var spec: Dictionary = source[key]
-		var token: = Button.new()
-		token.text = key
-		token.custom_minimum_size = Vector2(64, 28)
-		token.focus_mode = Control.FOCUS_NONE
-		var psz: = preview.custom_minimum_size
-		token.position = Vector2(float(spec.get("x", 0)) * (psz.x - 64.0), float(spec.get("y", 0)) * (psz.y - 28.0))
+		var token: = PlayHud.Pad.new(PlayHud.PAD_ICONS[key])
+		token.tooltip_text = key.capitalize()
+		token.size = PlayHud.PAD_SIZES[key] * psz.x / PlayHud.PREVIEW_VIEW.x
+		token.position = Vector2(float(spec.get("x", 0)), float(spec.get("y", 0))) * (psz - token.size)
 		token.gui_input.connect(_on_token_drag.bind(ui, preview, token, key))
 		preview.add_child(token)
 
 
 static func _on_token_drag(event: InputEvent, ui: Node, preview: Control, token: Button, key: String) -> void :
-	if event is InputEventScreenDrag or (event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
-		var p: Vector2 = event.position if event is InputEventScreenDrag else token.position + event.relative
-		if event is InputEventMouseMotion:
-			p = token.position + event.relative
-		else:
-			p = event.position - token.size * 0.5
+	# A finger arrives here as a mouse too, so the mouse alone covers both.
+	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		var p: Vector2 = token.position + event.relative
 		var maxp: = preview.size - token.size
 		if maxp.x < 1.0:
 			maxp = preview.custom_minimum_size - token.size

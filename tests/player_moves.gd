@@ -10,6 +10,7 @@ const GAITS: = {
 	"crouch walk": Vector2(0, 2.0), "crouch back": Vector2(0, -2.0),
 	"hurt walk": Vector2(0, 1.6), "hurt back": Vector2(0, -1.6), "hurt run": Vector2(0, 4.0), "hurt run back": Vector2(0, -4.0),
 	"pistol walk": Vector2(0, 1.6), "pistol run": Vector2(0, 4.0), "pistol back": Vector2(0, -1.6), "pistol left": Vector2(-1.6, 0), "pistol right": Vector2(1.6, 0),
+	"pistol run back": Vector2(0, -4.0), "pistol run left": Vector2(-4.0, 0), "pistol run right": Vector2(4.0, 0),
 	"revolver walk": Vector2(0, 1.6), "revolver run": Vector2(0, 4.0), "carry walk": Vector2(0, 1.6),
 	"rifle walk": Vector2(0, 1.6), "rifle run": Vector2(0, 4.0),
 }
@@ -22,6 +23,8 @@ const ACTIONS: = {
 const HOLDS: = {"swim": "swim", "tread": "tread", "downed": "downed", "helper": "revive_helper", "emote_4": "emote_dance", "emote_5": "emote_taunt", "emote_7": "emote_victory", "hurt": "injured_idle"}
 # weapon: swung as a heavy attack, as main.gd does
 const SWINGS: = {"machete": false, "bat": false, "crowbar": false, "axe": true, "sledgehammer": true}
+# Carried without a target, so nothing is aimed.
+const CARRIED: = [["melee", "bat"], ["melee", "axe"], ["melee", "machete"], ["gun", "pistol"], ["gun", "rifle"]]
 const JOINTS: = ["Hips", "Chest", "Head", "LeftHand", "RightHand", "LeftLowerLeg", "RightLowerLeg", "LeftToes", "RightToes"]
 # Share of the speed a planted toe may slip. Mixamo's own backward clips scuff:
 # up to 36% in the run and 41% in the limp, measured on the untouched clips.
@@ -42,6 +45,11 @@ func _run() -> void :
 	for move in GAITS:
 		for who in WHO:
 			await _gait(who, move, GAITS[move])
+	for gear in CARRIED:
+		for who in WHO:
+			await _carry_run(who, gear[0], gear[1])
+	for who in WHO:
+		await _turn(who)
 	for who in WHO:
 		await _jump(who, 0.0)
 	for who in WHO:
@@ -143,6 +151,52 @@ func _gait(who: String, move: String, v: Vector2) -> void :
 	var skate: float = slide[slide.size() / 2] / v.length() if not slide.is_empty() else 1.0
 	_report(move, who, absf(low - floors[who]) < 0.05 and drift < 0.25 and skate < SCUFFS.get(move, SLIDE), "toe height %.3f, drift %.2f m, foot slide %d%%" % [low, drift, roundi(skate * 100.0)])
 	g.free()
+
+
+# The arm has to keep swinging with something in the hand. CombatPose has the last
+# word on the arms, so read the grip it reports instead of the bones.
+func _carry_run(who: String, kind: String, id: String) -> void :
+	var g: = _make(who)
+	var m: = Locomotion.new()
+	g.hold(kind, id, false)
+	var swing: = {}
+	for pace in {"walk": 1.6, "run": 4.0}.values():
+		for i in 90:
+			await _step(g, m, Vector2(0, pace))
+		var front: = -9.0
+		var back: = 9.0
+		for i in 80:
+			await _step(g, m, Vector2(0, pace))
+			front = maxf(front, g.pose.grip.dot(g.pose._F))
+			back = minf(back, g.pose.grip.dot(g.pose._F))
+		swing[pace] = front - back
+	_report("carry " + id, who, swing[1.6] > 0.25 and swing[4.0] > 0.4, "hand swings %.2f m walking, %.2f m running" % [swing[1.6], swing[4.0]])
+	g.free()
+
+
+# A quarter turn at a run takes a moment, ends facing the new way and keeps the
+# legs stepping forward instead of sideways.
+func _turn(who: String) -> void :
+	var p: = Player.new()
+	if who == "agent_jones":
+		p.set_meta("agent_jones", true)
+	root.add_child(p)
+	p.setup()
+	if who == "survivor_f":
+		p.apply_look({"body": 1})
+	for i in 60:
+		p.move(Vector2(0, 1), 1.0 / 60.0)
+	var took: = -1.0
+	var side: = 0.0
+	var lean: = 0.0
+	for i in 60:
+		p.move(Vector2(1, 0), 1.0 / 60.0)
+		side = maxf(side, absf(p.local_velocity().x))
+		lean = maxf(lean, absf(p.avatar.rotation.z))
+		if took < 0.0 and absf(angle_difference(p.rotation.y, PI / 2.0)) < 0.15:
+			took = i / 60.0
+	_report("turn", who, took > 0.12 and took < 0.4 and side < 0.01 and lean > 0.04 and absf(p.avatar.rotation.z) < 0.02, "faces the new way after %.2f s, leans %d degrees" % [took, roundi(rad_to_deg(lean))])
+	p.free()
 
 
 func _jump(who: String, speed: float) -> void :

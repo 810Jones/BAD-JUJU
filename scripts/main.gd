@@ -404,7 +404,6 @@ func _ready() -> void :
 	shop_ui = ShopUI.new()
 	ui.root.add_child(shop_ui)
 	shop_ui.setup(ui)
-	shop_ui.enter_pressed.connect(_interact)
 	ui.loot_take.connect( func(i): loot._drop_item(i) if loot.bag_open else loot._take_loot(i))
 	ui.loot_take_all.connect(loot._take_all_loot)
 	ui.loot_close.connect(loot._close_loot)
@@ -1527,7 +1526,7 @@ func _update_hud() -> void :
 		"ammo_text": "Reloading" if run.reloading > 0 else "%d/%d · %d" % [_clip(), _clip_size(), _reserve()], 
 		"weapon": run.weapon, "pistol_owned": not ShopStock.owned_guns(run).is_empty(), 
 		"gun_name": ShopStock.GUNS[_gun()].name, "grenades": run.grenades, "molotovs": run.molotovs, "smoke_bombs": int(run.get("smoke_bombs", 0)), "armor": run.armor, 
-		"melee_name": MELEE[run.melee].name, 
+		"melee_name": MELEE[run.melee].name, "melee": run.melee, "gun": _gun(), 
 		"goal_text": Progression.goal_text(profile.coins), 
 	})
 	HudLive.sync(self)
@@ -2555,6 +2554,8 @@ func _unhandled_input(event: InputEvent) -> void :
 				_interact()
 			KEY_B:
 				_build_defense()
+			KEY_I:
+				ui.bag_pressed.emit()
 			KEY_J:
 				if run.get("radio_found", false):
 					_open_board()
@@ -3053,7 +3054,7 @@ func _update_player(delta: float) -> void :
 				step_timer = clampf(1.25/maxf(0.1,player.velocity.length()),0.19,0.62)
 	else:
 		if aim_target and not player.avatar.pose.is_acting():
-			player.face(aim_target.position)
+			player.turn_to(aim_target.position)
 		if not player.avatar.anim_ctl: player.play("idle")
 
 
@@ -3327,7 +3328,7 @@ func _process(delta: float) -> void :
 		_update_effects(delta)
 		_update_ambience(delta)
 	var hint: = _interact_text()
-	shop_ui.set_prompt(hint != "" and not ui.touch_controls and not mission_ui.is_open() and ui.current=="play", hint)
+	ui.set_interact_prompt("" if mission_ui.is_open() or shop_ui.panel.visible else hint)
 	if world and world.west and player:
 		world.west.tick(delta, player.position)
 	if mode == "play" and not run.is_empty():
@@ -4344,7 +4345,6 @@ func _enter_shop() -> void :
 			return
 	mode = "loading"
 	cycle.running = false
-	shop_ui.set_prompt(false)
 	_show_loading()
 	await _fake_load("Walking into the store")
 	audio.play("store_door", null, -2)
@@ -4556,7 +4556,6 @@ func _enter_warehouse() -> void :
 			ui.toast("Clear the zombies first")
 			return
 	mode = "loading"
-	shop_ui.set_prompt(false)
 	_show_loading()
 	warehouse = WarehouseInterior.new()
 	add_child(warehouse)
@@ -4618,7 +4617,6 @@ func _leave_warehouse() -> void :
 	if mode != "play" or warehouse == null:
 		return
 	mode = "loading"
-	shop_ui.set_prompt(false)
 	_drop_warehouse()
 	_show_loading()
 	await _fake_load("Heading back out")

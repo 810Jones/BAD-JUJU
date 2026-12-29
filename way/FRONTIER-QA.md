@@ -63,3 +63,9 @@ Run `tests/ravine_views.gd` in place of the landscape views script to capture se
 ## Great Falls
 
 Use `tests/landscape_views.gd -- pool falls overlook` for the three Mapal views or omit arguments for all 22 surface views. Run `tests/heights_walk.gd -- --mapal` with the same isolated storage to walk from Thea to the pool and back. The standard heights run still covers the main mission descent. The park habitats test checks 29 river samples at one metre intervals and 58 bank samples on the mountain. These checks cover the centerline and two dry transects, not every point along the shoreline.
+
+## Automatic checks
+
+GitHub runs the quick tests on every upload (`.github/workflows/check.yml`). The same check runs locally with `tools/check.sh` after `godot --headless --import --path .`.
+
+Before a version goes live, put the `before live` label on its pull request. That also plays the whole story and tries every rock (`tools/check.sh full`).

@@ -1,7 +1,6 @@
 class_name Joystick
 extends Control
 
-var glow: = false
 
 
 const RADIUS: = 70.0
@@ -122,22 +121,16 @@ func _draw() -> void :
 	var r: = radius()
 	var origin: = _origin if _active else rest_pos()
 	var knob: = _knob if _active else origin
-	if glow:
-		var g: = Color(0.42, 1.0, 0.48)
-		draw_circle(origin, r, Color(0.02, 0.06, 0.03, 0.45))
-		draw_arc(origin, r + 2.0, 0, TAU, 64, Color(g, 0.25), 6.0)
-		draw_arc(origin, r, 0, TAU, 64, Color(g, 0.9), 2.5)
-		draw_arc(origin, r * 0.62, 0, TAU, 48, Color(g, 0.25), 1.2)
-		for i in 4:
-			var a: = TAU * i / 4.0
-			var dir: = Vector2(cos(a), sin(a))
-			var tip: = origin + dir * (r - 6.0)
-			draw_colored_polygon(PackedVector2Array([tip + dir * 4.0, tip - dir * 3.0 + dir.orthogonal() * 4.0, tip - dir * 3.0 - dir.orthogonal() * 4.0]), Color(g, 0.8))
-		var kr: = minf(26.0, r * 0.4)
-		draw_circle(knob, kr + 3.0, Color(g, 0.2))
-		draw_circle(knob, kr, Color(0.1, 0.3, 0.12, 0.85))
-		draw_arc(knob, kr, 0, TAU, 32, Color(g, 0.95), 2.0)
-		return
-	draw_circle(origin, r, Color(0.95, 0.95, 0.9, 0.16))
-	draw_arc(origin, r, 0, TAU, 48, Color(0.95, 0.95, 0.9, 0.75), 3.0)
-	draw_circle(knob, minf(24.0, r * 0.4), Color(1, 1, 1, 0.55))
+	# Quiet until a thumb is on it, so it does not compete with the world.
+	var on: = 1.0 if _active else 0.45
+	var g: = Color(0.42, 1.0, 0.48)
+	draw_circle(origin, r, Color(0.02, 0.06, 0.03, 0.5 * on))
+	draw_arc(origin, r, 0, TAU, 64, Color(g, 0.9 * on), 2.0)
+	for i in 4:
+		var a: = TAU * i / 4.0
+		var dir: = Vector2(cos(a), sin(a))
+		var tip: = origin + dir * (r - 6.0)
+		draw_colored_polygon(PackedVector2Array([tip + dir * 4.0, tip - dir * 3.0 + dir.orthogonal() * 4.0, tip - dir * 3.0 - dir.orthogonal() * 4.0]), Color(g, 0.8 * on))
+	var kr: = minf(26.0, r * 0.4)
+	draw_circle(knob, kr, Color(0.1, 0.3, 0.12, 0.85 * on))
+	draw_arc(knob, kr, 0, TAU, 32, Color(g, 0.95 * on), 2.0)

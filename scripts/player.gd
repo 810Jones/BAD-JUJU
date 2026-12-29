@@ -2,6 +2,16 @@ class_name Player
 extends CharacterBody3D
 
 const SPEED: = 4.0
+# Metres per second gained or lost each second. Slow enough for the legs to keep up.
+const SPEED_UP: = 16.0
+const SLOW_DOWN: = 20.0
+# On stairs and rough ground every edge takes speed away, so push off harder there.
+const PUSH_OFF: = 24.0
+# How quickly the body turns towards where it is going, and towards a target.
+const TURN: = 10.0
+const TURN_TO_TARGET: = 14.0
+const LEAN_TURN: = 0.14
+const LEAN_SPEED: = 0.08
 var speed_mult: = 1.0
 const AIM_RANGE: = 16.0
 
@@ -25,6 +35,10 @@ const PUSHING: = 0.1
 var _blocked_t: = 0.0
 var _blocked_at: = Vector3.INF
 var fall_speed: = 0.0
+# Frames left in which the body faces a target instead of the way it moves.
+var _facing: = 0
+var _snagged: = false
+var _lean: = Vector2.ZERO
 
 
 func _init() -> void :
@@ -69,18 +83,33 @@ func move(dir: Vector2, delta: float) -> bool:
 
 	if get_parent() and get_parent().has_meta("forest_lock"):
 		velocity = Vector3.ZERO
+		_lean_into(0.0, 0.0, delta)
 		return false
 
 	var d := dir.limit_length() if dir.is_finite() and dir.length()>0.05 else Vector2.ZERO
-	if d != Vector2.ZERO and not (avatar and avatar.pose and avatar.pose.action in ["light","heavy"]):
-		rotation.y = lerp_angle(rotation.y,atan2(d.x,d.y),1.0-exp(-24.0*delta))
+	var yaw: = rotation.y
+	_facing = maxi(_facing - 1, 0)
+	if d != Vector2.ZERO and _facing == 0 and not (avatar and avatar.pose and avatar.pose.action in ["light","heavy"]):
+		rotation.y = lerp_angle(rotation.y,atan2(d.x,d.y),1.0-exp(-TURN*delta))
 	var target := Vector3(d.x,0,d.y)*SPEED*speed_mult*motion.speed_factor()
-	var flat := Vector3(velocity.x,0,velocity.z).move_toward(target,(35.0 if d==Vector2.ZERO else 24.0)*delta)
+	var flat := Vector3(velocity.x,0,velocity.z).move_toward(target,(SLOW_DOWN if d==Vector2.ZERO else (PUSH_OFF if _snagged else SPEED_UP))*delta)
+	_lean_into(angle_difference(yaw,rotation.y)/maxf(delta,0.001),flat.length()-Vector2(velocity.x,velocity.z).length(),delta)
 	if flat.is_zero_approx() and is_on_floor() and fall_speed==0:
 		velocity=Vector3.ZERO
 		return false
 	_step(flat,delta)
 	return velocity.length()>0.05
+
+
+# Tip the body into a turn, forward when picking up speed and back when braking.
+func _lean_into(yaw_rate: float, gain: float, delta: float) -> void :
+	if avatar == null:
+		return
+	var pace: = clampf(velocity.length() / SPEED, 0.0, 1.5)
+	var want: = Vector2(signf(gain) * LEAN_SPEED if absf(gain) > 0.05 else 0.0, clampf( - yaw_rate * 0.04 * pace, -LEAN_TURN, LEAN_TURN))
+	_lean = _lean.lerp(want, 1.0 - exp(-9.0 * delta))
+	avatar.rotation.x = _lean.x
+	avatar.rotation.z = _lean.y
 
 
 func _step(flat: Vector3, delta: float) -> void :
@@ -94,6 +123,7 @@ func _step(flat: Vector3, delta: float) -> void :
 	if is_inside_tree():
 		move_and_slide()
 		var travelled := Vector2(position.x-start.x,position.z-start.z).length()
+		_snagged = travelled < flat.length() * dt * 0.8
 		# Count time spent pushing without getting anywhere, small slides included.
 		if flat.length() < PUSHING or position.distance_to(_blocked_at) > 0.35:
 			_blocked_at = position
@@ -172,7 +202,11 @@ func under_open_ground() -> bool:
 
 
 
+# Sideways and forward speed as the animation should show it. A body that turns
+# towards where it goes always steps forward; only facing a target makes it sidestep.
 func local_velocity() -> Vector2:
+	if _facing == 0:
+		return Vector2(0, velocity.length())
 	var r: = rotation.y
 	var fwd: = Vector3(sin(r), 0, cos(r))
 	var right: = Vector3( - cos(r), 0, sin(r))
@@ -184,8 +218,16 @@ func local_velocity() -> Vector2:
 func strafe_face(target: Variant) -> bool:
 	if target == null or motion.sprinting or motion.in_deep_water() or motion.downed or motion.dead:
 		return false
-	face(target)
+	turn_to(target)
 	return true
+
+
+# Call every frame to keep facing a point. Use face() to snap there at once.
+func turn_to(p: Vector3) -> void :
+	_facing = 2
+	var d: = p - position
+	if Vector2(d.x, d.z).length() > 0.01:
+		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), 1.0 - exp(-TURN_TO_TARGET * get_process_delta_time()))
 
 
 func face(p: Vector3) -> void :
