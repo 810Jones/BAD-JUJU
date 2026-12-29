@@ -13,6 +13,11 @@ behind https://demo.nsgnetwork.org/badjuju/. Change only that folder and the Bad
        python3 -I tools/web/verify.py /tmp/raw /tmp/site > /tmp/badjuju.sha256
        node tools/web/download_test.cjs /tmp/raw /tmp/site
 
+   The build stores identical resources once in each pack and groups shared phone
+   and desktop files together. It compares every payload with the original export,
+   then asks Godot to read every path and verify its contents before replacing its
+   exported file. A format mismatch or failed check stops the build.
+
    Use an empty output folder. The packager preserves older blocks in an existing folder.
    Each block has a permanent URL based on its compressed contents. Browsers can reuse
    cached blocks across releases even when the game scripts change.

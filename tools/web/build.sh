@@ -25,4 +25,5 @@ for pack in phone desktop; do
 		mv "$out/index.pck" "$out/desktop.pck"
 	fi
 done
+python3 -I "$src/tools/web/compact.py" "$out"
 ls -l "$out"
