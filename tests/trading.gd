@@ -38,6 +38,11 @@ func check()->void:
 	game.run.day=1
 	await process_frame
 	if story._prompt()!="Enter food truck gun shop":return fail("no truck prompt")
+	game.ui.bag_pressed.emit()
+	game.ui.cache_toggle_btn.pressed.emit()
+	if not game.loot.journal_truck or not game.loot._truck_row(start).text.contains("$215"):return fail("missing truck orders")
+	game.ui.loot_rows.get_child(0).pressed.emit()
+	if game.ui.minimap.supply_target.distance_to(start)>0.5:return fail("wrong truck route")
 	game._interact()
 	var shop:ShopUI=game.shop_ui
 	if game.mode!="shop" or game.shop_interior or not shop.panel.visible:return fail("counter did not open")
@@ -83,6 +88,11 @@ func check()->void:
 				return fail("overflow %s on %s"%[tab,size])
 	shop.leave_btn.pressed.emit()
 	if game.mode!="play" or game.player.position.distance_to(start)>.2:return fail("store moved player")
+	if not game.loot._truck_row(start).sub.contains("All delivered"):return fail("stale order count")
+	game.ui.bag_pressed.emit()
+	game.ui.cache_toggle_btn.pressed.emit()
+	game.ui.loot_rows.get_child(0).pressed.emit()
+	if game.ui.minimap.supply_target!=Vector3.INF:return fail("truck pin stuck")
 	shop.open(game.profile,game.run)
 	shop._select_category("Orders")
 	if shop.category=="Orders":return fail("orders available outside truck")

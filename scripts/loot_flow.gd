@@ -9,6 +9,8 @@ var loot_rng: = RandomNumberGenerator.new()
 var open_loot: LootMarker
 var dismissed: LootMarker
 var bag_open: = false
+const TRUCK_PIN:="lusth_truck"
+var journal_truck:=false
 var journal_open:=false
 var journal_entries:Array[LootMarker]=[]
 
@@ -115,6 +117,19 @@ func _clear_ground_loot() -> void :
 
 func select_row(i:int)->void:
 	if journal_open:
+		if journal_truck:
+			if i==0:
+				if game.run.get("supply_pin","")==TRUCK_PIN:
+					_clear_pin()
+				elif game.ui.minimap.below:
+					game.ui.toast("Take the lift to the park")
+					return
+				else:
+					game.run.supply_pin=TRUCK_PIN
+					game.ui.minimap.supply_target=_truck_counter()
+				_close_loot()
+				return
+			i-=1
 		if i<0 or i>=journal_entries.size():return
 		var m:=journal_entries[i]
 		if not is_instance_valid(m):return
@@ -145,6 +160,26 @@ func _remember(m:LootMarker)->void:
 	m.remember_cache(game.run)
 	if m.contents.is_empty() and not m.cache_name.is_empty() and game.run.get("supply_pin","")==LootTable.key(m.position):
 		_clear_pin()
+
+func _truck_counter()->Vector3:
+	return game.world.on_terrain(ForestStory.FOOD_TRUCK+Vector3(-2,0,2))
+
+func _truck_known()->bool:
+	return game.world.forest_only and game.run.get("forest_story",{}).get("food_truck_known",false)
+
+func _truck_row(origin:Vector3)->Dictionary:
+	var offers:=PackedStringArray()
+	var payout:=0
+	for id in ShopStock.available_orders(game.run):
+		var order:Dictionary=ShopStock.ORDERS[id]
+		if int(game.run.get("deliveries",{}).get(id,-1))==int(game.run.day):continue
+		var count:=Carry.count(game.run,order.item)
+		if count>=order.qty:payout+=order.pay
+		offers.append("%s %d/%d"%[LootTable.ITEMS[order.item].name,mini(count,order.qty),order.qty])
+	var title:="Lusth’s truck · %d m"%roundi(origin.distance_to(_truck_counter()))
+	if game.run.get("supply_pin","")==TRUCK_PIN:title="★ "+title
+	if payout>0:title+=" · +$%d"%payout
+	return {"text":title,"sub":"All delivered · New orders tomorrow" if offers.is_empty() else "  /  ".join(offers),"color":Color("ffcb79")}
 
 func toggle_journal()->void:
 	if not bag_open:return
@@ -183,7 +218,11 @@ func toggle_journal()->void:
 		rows.append({"text":text,"sub":sub,"color":color})
 	var note:="Tap a cache to mark it on your watch. Tap it again to unpin."
 	if rows.is_empty():note="Search a crate to record its location and supplies here."
-	game.ui.show_loot("Supply journal",rows,"%d discovered   ·   %d stocked"%[rows.size(),available],false,true,note)
+	journal_truck=_truck_known()
+	if journal_truck:
+		rows.push_front(_truck_row(origin))
+		note="Tap the truck or a cache to mark it on your watch. Tap again to unpin."
+	game.ui.show_loot("Supply journal",rows,"%d discovered   ·   %d stocked"%[journal_entries.size(),available],false,true,note)
 
 func _show_bag() -> void :
 	journal_open=false
@@ -585,6 +624,8 @@ func _restore_loot_state() -> void :
 	if open_loot or bag_open:
 		_close_loot()
 	game.ui.minimap.supply_target=Vector3.INF
+	if _truck_known() and game.run.get("supply_pin","")==TRUCK_PIN:
+		game.ui.minimap.supply_target=_truck_counter()
 	for m: LootMarker in _loot_markers():
 		if _is_ground_loot(m):
 			m.queue_free()
