@@ -26,7 +26,8 @@ else
 180 wardrobe
 180 lab_walk
 180 swamp
-180 park_loot'
+180 park_loot
+180 recovery'
 fi
 
 one() {

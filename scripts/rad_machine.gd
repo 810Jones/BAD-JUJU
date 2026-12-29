@@ -226,7 +226,7 @@ func _hurt_player(night: bool, delta: float) -> void :
 	var at: Vector3 = game._outside_pos()
 	var d: = Vector2(at.x - position.x, at.z - position.z).length()
 	in_smoke = night and d > smoke_r - 0.3
-	if not in_smoke or game.debug_god:
+	if not in_smoke or game.protected_from_damage():
 		_owed = 0.0
 		return
 	var rate: = SMOKE_FIRST_NIGHT if int(game.run.day) <= 1 else SMOKE_HP_PER_SEC

@@ -40,7 +40,7 @@ static func drive_local(main: Node, moving: bool, delta: float) -> void :
 	var dmg: = p.motion.tick(delta, moving, depth)
 
 
-	if dmg > 0.0 and main.get("env_world") == null and not _is_client(main) and main.mode == "play" and not p.motion.downed:
+	if dmg > 0.0 and main.get("env_world") == null and not main.protected_from_damage() and not _is_client(main) and main.mode == "play" and not p.motion.downed:
 		main.run.hp -= dmg
 		if main.run.hp <= 0:
 			main._die("drowned")

@@ -474,10 +474,9 @@ func _update_cold(delta: float) -> void :
 	if exposure.frostbitten() and not _frostbite_warned:
 		game.ui.toast("Frostbite. Get indoors or to a fire", Color(0.7, 0.85, 1.0))
 	_frostbite_warned = exposure.frostbitten()
-	if hp <= 0:
+	if hp <= 0 or game.protected_from_damage():
 		return
-	if not game.debug_god:
-		game.run.hp -= hp
+	game.run.hp -= hp
 	game.ui.hurt_flash()
 	if game.run.hp <= 0:
 		game._die("cold")
@@ -493,11 +492,10 @@ func _update_lightning(delta: float) -> void :
 	_flash_t = 0.0
 	var d: float = game.player.position.distance_to(strike.point)
 	_thunder.append({"t": thunder_delay(d), "db": 2.0})
-	if not strike.hit:
+	if not strike.hit or game.protected_from_damage():
 		return
 
-	if not game.debug_god:
-		game.run.hp -= WeatherLightning.damage(game.run)
+	game.run.hp -= WeatherLightning.damage(game.run)
 	game.player.avatar.hurt()
 	game.ui.hurt_flash()
 	stun_t = WeatherLightning.STUN

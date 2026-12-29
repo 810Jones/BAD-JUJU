@@ -1524,7 +1524,8 @@ func _update_hud() -> void :
 		"clock": "%d:%02d to %s" % [int(cycle.length() - cycle.t) / 60, int(cycle.length() - cycle.t) % 60, "dawn" if cycle.phase == "night" else "night"], 
 		"hp": run.hp, "max_hp": _max_hp(), "hunger": run.hunger, "money": profile.coins, 
 		"day": run.day, "clip": _clip(), "reserve": _reserve(), "reloading_flag": 1 if run.reloading > 0 else 0, 
-		"weight": Carry.weight(run), "weight_limit": Carry.LIMIT, 
+		"weight": Carry.weight(run), "weight_limit": Carry.LIMIT,
+		"recovery_left":respawn_grace,
 		"level": profile.level(), "xp": profile.xp - Profile.xp_to_reach(profile.level()), 
 		"xp_next": Profile.xp_to_reach(profile.level() + 1) - Profile.xp_to_reach(profile.level()), "food": LootFlow.edible_count(run), 
 		"medicine": run.medicine + Carry.count(run, "bandages"), 
@@ -1704,6 +1705,7 @@ func _on_start() -> void :
 
 
 func _enter_play() -> void :
+	respawn_grace=clampf(float(run.get("recovery_left",0.)),0.,RESPAWN_GRACE)
 	run["pine_map"] = true
 	_show_region(Ravine.active(run))
 	_drop_warehouse()
@@ -1837,7 +1839,7 @@ func _update_survival(delta: float) -> void :
 					_attack(z, z.impact_point())
 					break
 	run.hunger = maxf(0, run.hunger - delta * HUNGER_PER_SECOND)
-	if run.hunger <= 0:
+	if run.hunger <= 0 and not protected_from_damage():
 		run.hp -= delta * STARVE_HP_PER_SECOND * Difficulty.hazard_mult(run)
 		if run.hp <= 0:
 			_die("starved")
@@ -1873,11 +1875,9 @@ func _update_survival(delta: float) -> void :
 
 	if not sheltered and world != null and world.map_zones != null:
 		world.map_zones.tick_gas(self, delta)
+	if protected_from_damage():return
 	if player.in_dead_zone:
-
-
-		if not debug_god:
-			run.hp -= delta * burn * Difficulty.hazard_mult(run)
+		run.hp -= delta * burn * Difficulty.hazard_mult(run)
 		rad_tick -= delta
 		if rad_tick <= 0:
 			rad_tick = 1.0
@@ -1889,8 +1889,7 @@ func _update_survival(delta: float) -> void :
 		rad_tick -= delta
 		if rad_tick <= 0:
 			rad_tick = World.RADIATION_TICK
-			if not debug_god:
-				run.hp -= World.RADIATION_DAMAGE
+			run.hp -= World.RADIATION_DAMAGE
 			ui.hurt_flash()
 			if run.hp <= 0:
 				_die("radiation")
@@ -1981,6 +1980,14 @@ func _update_zombies(delta: float) -> void :
 		if mode == "play" and game_paused_for_story():
 			continue
 
+		# A fresh wave can spawn while the survivor gets up. Give the
+		# player space before pursuit resumes, even on the first objective.
+		if (mode=="play" and respawn_grace>RESPAWN_GRACE-RECOVERY_HEAD_START
+				and not z.dead and z.position.distance_squared_to(player.position)<RESPAWN_CLEAR_RADIUS*RESPAWN_CLEAR_RADIUS
+				and _prey_player(z.position)==player):
+			_cancel_windup(z)
+			z.play("walk",0.)
+			continue
 		if not night and mode == "play" and not z.dead and z.has_meta("roam"):
 			var state: = Roamers.tick(z, delta, pp, nav_map, NEST_WAKE_RANGE)
 			if state == "notice":
@@ -2015,7 +2022,7 @@ func _update_zombies(delta: float) -> void :
 				elif AttackRules.connects(z.position, pp, reach) and not debug_god:
 					var victim: = _prey_player(z.position)
 					_hurt_player(victim, Difficulty.zombie_dmg(z.t.player_dmg * _fog_mult(), run))
-					if victim == player:
+					if victim == player and not protected_from_damage():
 						ui.hurt_flash()
 						if run.hp <= 0:
 							_die(_attack_cause())
@@ -4130,6 +4137,7 @@ func _save_run(interrupted: = false) -> void :
 	if has_meta("riding_lift"): return
 	if run_save_locked or run.is_empty() or mode != "play":
 		return
+	run.recovery_left=respawn_grace
 	run.phase = cycle.phase
 	run.phase_t = cycle.t
 	run.phase_frac = cycle.frac()
@@ -4227,8 +4235,8 @@ func _attack_cause() -> String:
 
 
 func _spit_land() -> void :
-	if not debug_god:
-		_hurt(Difficulty.zombie_dmg(Zombie.TYPES.spitter.player_dmg, run))
+	if protected_from_damage():return
+	_hurt(Difficulty.zombie_dmg(Zombie.TYPES.spitter.player_dmg, run))
 	ui.hurt_flash()
 	if run.hp <= 0:
 		_die(_attack_cause())
@@ -4758,10 +4766,12 @@ func _on_buy(id: String) -> void :
 	print("shop: bought %s coins=%d" % [id, profile.coins])
 
 
+func protected_from_damage()->bool:
+	return debug_god or respawn_grace>0.
+
 func _hurt(dmg: float) -> void :
 	if game_paused_for_story(): return
-	if respawn_grace > 0:
-		return
+	if protected_from_damage():return
 	player.avatar.hurt()
 	var soak: = minf(run.armor, dmg * 0.5)
 	run.armor -= soak
@@ -4828,7 +4838,7 @@ func _on_burst(pos: Vector3, radius: float, dmg: int, kind: String) -> void :
 		if kind == "grenade" and not z.dead and z.type != "boss":
 			z.position += d.normalized() * 2.0
 	var pd: = Vector3(player.position.x - pos.x, 0, player.position.z - pos.z).length()
-	if pd < radius * 0.6 and not debug_god:
+	if pd < radius * 0.6 and not protected_from_damage():
 		_hurt(dmg * 0.5 if kind == "grenade" else 1.0)
 		ui.hurt_flash()
 
@@ -4877,6 +4887,7 @@ const BAG_PICKUP_RANGE: = 2.0
 const NEST_WAKE_RANGE: = 25.0
 
 const RESPAWN_GRACE: = 12.0
+const RECOVERY_HEAD_START:=5.0
 const RESPAWN_CLEAR_RADIUS: = 18.0
 
 
@@ -5103,13 +5114,43 @@ func _update_markers() -> void :
 
 
 
+func _cancel_windup(z:Zombie)->void:
+	z.windup_t=0.
+	z.attack_cd=maxf(z.attack_cd,.8)
+	if z.attack_ring:z.attack_ring.visible=false
+
+func _make_recovery_space()->void:
+	var nav:=get_world_3d().navigation_map
+	var index:=0
+	for z in zombies.duplicate():
+		if not is_instance_valid(z) or z.dead or z.position.distance_to(player.position)>=RESPAWN_CLEAR_RADIUS:continue
+		if not z.has_meta("forest_wave"):
+			zombies.erase(z)
+			z.queue_free()
+			continue
+		# Mission enemies can carry unique state, including a wounded boss.
+		# Reposition the same actor using a reachable point on this floor.
+		_cancel_windup(z)
+		z.path.clear()
+		z.path_timer=0.
+		index+=1
+		for i in 12:
+			var angle:=index*2.399963+i*TAU/12.
+			var guess:=player.position+Vector3.RIGHT.rotated(Vector3.UP,angle)*15.
+			var point:=NavigationServer3D.map_get_closest_point(nav,guess)
+			if absf(point.y-player.position.y)>4. or point.distance_to(player.position)<10.:continue
+			if point.distance_to(guess)>5.:continue
+			var path:=NavigationServer3D.map_get_path(nav,player.position,point,true)
+			if path.is_empty() or path[-1].distance_to(point)>1.:continue
+			z.position=point
+			z.reset_physics_interpolation()
+			break
+
 func _respawn(cause: String) -> void :
 	var at: = _outside_pos()
 	_drop_warehouse()
 	var items: = DeathBag.pack(run)
-	if DeathBag.is_empty_bag(items) and not run.bag.is_empty():
-		at = Vector3(run.bag.pos[0], 0, run.bag.pos[1])
-	else:
+	if not DeathBag.is_empty_bag(items):
 		if not run.bag.is_empty():
 			items = DeathBag.merge(run.bag.items, items)
 		run.bag = {"pos": [at.x, at.z], "items": items, "left": DeathBag.HARD_LIFETIME}
@@ -5133,11 +5174,10 @@ func _respawn(cause: String) -> void :
 	if has_node("MarshStory") and Marsh.contains(at):
 		player.position = _free_forest_point(Marsh.spot(Marsh.CAMP))
 	player.position = world.on_terrain(player.position)
-	# A previous wave can remain at camp after death. Keep the wake-up point playable.
-	for z in zombies.duplicate():
-		if z and is_instance_valid(z) and z.position.distance_to(player.position) < RESPAWN_CLEAR_RADIUS:
-			zombies.erase(z)
-			z.queue_free()
+	player.velocity=Vector3.ZERO
+	player.fall_speed=0.
+	player.reset_physics_interpolation()
+	_make_recovery_space()
 	player.rotation = Vector3(0, PI / 2, 0)
 	_frame_camera("play")
 	camera.position = cam_pos
@@ -5146,15 +5186,15 @@ func _respawn(cause: String) -> void :
 	if run.has("forest_story"): run.forest_story.watch=0
 	_place_bag()
 	_update_markers()
-	ui.flash_banner("You regained consciousness")
-	ui.toast("Your gear is where you fell%s" % (". You lost $%d" % lost if lost > 0 else ""))
+	# The health bar already shows the remaining protection time.
+	if lost>0:ui.toast("Lost $%d"%lost)
 	_save_run()
 	_update_hud()
-	print("respawn: cause=%s bag=(%.0f, %.0f) lost=%d" % [cause, at.x, at.z, lost])
+	print("respawn: cause=%s gear=%s lost=%d" % [cause,run.bag.get("pos",[]),lost])
 
 
 func _update_run_props(delta: float) -> void :
-	respawn_grace -= delta
+	respawn_grace=maxf(0.,respawn_grace-delta)
 	if not run.bag.is_empty():
 		if not is_instance_valid(bag_node): _place_bag()
 		if player.position.distance_to(bag_node.position) < BAG_PICKUP_RANGE:

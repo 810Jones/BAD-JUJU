@@ -149,6 +149,7 @@ class Vitals extends Control:
 	var spirit := 100.0
 	var armor := 0.0
 	var trail := 100.0
+	var recovery_seconds:=0
 	var calm := false
 
 	func _init() -> void:
@@ -173,10 +174,15 @@ class Vitals extends Control:
 		var w := size.x - x - num_w - pad
 		var y1 := size.y * 0.32
 		var y2 := size.y * 0.74
-		var life := PlayHud.LIFE.lightened(0.35 * pulse)
+		var life := Color("65ccec") if recovery_seconds>0 else PlayHud.LIFE.lightened(0.35 * pulse)
 		_icon("heart", Vector2(pad, y1 - ico * 0.5), ico, life.lightened(0.15))
 		_icon("spirit", Vector2(pad + 1, y2 - ico * 0.45), ico * 0.9, PlayHud.SPIRIT)
 		_bar(Rect2(x, y1 - big * 0.28, w, big * 0.56), hp / max_hp, life, trail / max_hp)
+		if recovery_seconds>0:
+			var text:="Protected %ds"%recovery_seconds
+			var at:=Vector2(x,y1+4.)
+			draw_string_outline(PlayHud.FONT,at,text,HORIZONTAL_ALIGNMENT_CENTER,w,12,3,Color("0a1722"))
+			draw_string(PlayHud.FONT,at,text,HORIZONTAL_ALIGNMENT_CENTER,w,12,PlayHud.TEXT)
 		if armor > 0.0:
 			draw_rect(Rect2(x, y1 - big * 0.28 - 3, w * clampf(armor / 100.0, 0, 1), 2), Color(0.75, 0.87, 0.95))
 		_bar(Rect2(x, y2 - big * 0.16, w, big * 0.32), spirit / 100.0, PlayHud.SPIRIT if spirit >= 30.0 else PlayHud.WARN)
@@ -453,6 +459,7 @@ func _from_tray(what: Signal) -> void:
 func set_data(data: Dictionary) -> void:
 	d = data
 	vitals.hp = float(d.hp)
+	vitals.recovery_seconds=ceili(float(d.get("recovery_left",0.)))
 	vitals.max_hp = maxf(1.0, float(d.get("max_hp", 100.0)))
 	vitals.spirit = float(d.hunger)
 	vitals.armor = float(d.get("armor", 0.0))

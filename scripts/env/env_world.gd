@@ -155,7 +155,7 @@ func update(delta: float) -> void :
 		st = "dry" if depth<.05 else ("wade" if depth<EnvWater.SWIM_DEPTH else "swim")
 	_set_water(st,depth)
 	var hurt: = EnvWater.tick_breath(breath, st == "under", delta)
-	if hurt > 0.0 and not game.debug_god:
+	if hurt > 0.0 and not game.protected_from_damage():
 		game.run.hp -= hurt * Difficulty.hazard_mult(game.run)
 		_hurt_t -= delta
 		if _hurt_t <= 0.0:
