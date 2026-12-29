@@ -275,7 +275,7 @@ func grow() -> void:
 	for i in range(0,rows.size(),5):
 		var key:String = TREES[int(rows[i])]
 		var p := Vector2(rows[i+1],rows[i+2])
-		if Marsh.cleared(p): continue
+		if Marsh.cleared(p) or Places.cleared(p): continue
 		var size := rows[i+3]
 		var at := Vector3(p.x,height(p)-.1,p.y)
 		groups[key].append(Transform3D(Basis(Vector3.UP,rows[i+4]).scaled(Vector3.ONE*size),at))

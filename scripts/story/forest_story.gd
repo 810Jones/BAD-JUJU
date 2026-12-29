@@ -66,6 +66,11 @@ static func attach(game: Node) -> void :
 		existing.fade.visible=false
 		game.remove_meta("forest_lock")
 		game.remove_meta("forest_cam")
+		# A loaded game always starts outdoors.
+		game.remove_meta("jones_lab")
+		game.remove_meta("school_drain")
+		existing.lab.visible=false
+		existing.drain.visible=false
 		if StoryState.has_watch(game.run): existing._begin_after_opening()
 		return
 	ensure(game.run)

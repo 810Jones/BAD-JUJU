@@ -156,7 +156,7 @@ func leave(to_swamp:bool) -> void:
 	game.cycle.running=true
 	game.ui.minimap.visible=true
 	if to_swamp: _place(game.world.on_terrain(Marsh.spot(Marsh.OUTFALL)),-PI/2)
-	else: _place(game._free_forest_point(ForestStory.SCHOOL+Vector3(0,0,2.5)),0.0)
+	else: _place(game._free_forest_point(ForestStory.SCHOOL),0.0)
 	game.audio.play("splash" if to_swamp else "store_door",game.player.position,-6.0)
 
 func prompt() -> String:

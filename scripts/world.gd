@@ -183,6 +183,9 @@ func _build_pine_forest(on_step: Callable) -> void:
 	var marsh := Marsh.new()
 	terrain.add_child(marsh)
 	marsh.build(self)
+	var places := Places.new()
+	terrain.add_child(places)
+	await places.build(self)
 	var ravine := preload("res://way/farangi.tscn").instantiate()
 	ravine.position = ravine.OFFSET
 	add_child(ravine)
@@ -218,7 +221,7 @@ func _build_pine_forest(on_step: Callable) -> void:
 		nav.cell_height = .25
 		nav.agent_radius = .5
 		nav.agent_max_climb = .5
-		nav.agent_max_slope = 50.0
+		nav.agent_max_slope = 46.0   # keeps the infected on the trails instead of the steep shortcuts
 		nav.filter_baking_aabb = AABB(terrain.position+Vector3(-126,-6,4),Vector3(530,140,464))
 		nav_region.bake_navigation_mesh(true)
 		await nav_region.bake_finished

@@ -26,6 +26,7 @@ func check() -> void:
 	root.add_child(game)
 	while not game._town_ready: await process_frame
 	game.set_process(false)
+	game.run.school_passed=true   # the swamp opens once the school is drained
 	body=Player.new()
 	root.add_child(body)
 	body.floor_max_angle=game.player.floor_max_angle
@@ -33,7 +34,8 @@ func check() -> void:
 	await physics_frame
 	for m in Land.info.places:
 		var at:Vector3=Land.place(m.name)
-		if game.world.on_terrain(at,0).distance_to(at)>.1: fail("the ground at %s is not where the map says" % m.name)
+		var above:float = 2.0 if m.name=="Rope Bridge" else .1   # the bridge stands over the ford
+		if game.world.on_terrain(at,0).distance_to(at)>above: fail("the ground at %s is not where the map says" % m.name)
 	var only := -1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--legs="): only=int(a.substr(7))
@@ -42,6 +44,7 @@ func check() -> void:
 		body.position=spot(ROUND[i][0])
 		for j in range(1,ROUND[i].size()): await leg(ROUND[i][j-1],ROUND[i][j])
 	if only<0 or only==3: await ravine()
+	if only<0 or only==3: await reach()
 	if only<0 or only>3: await edges(only-4)
 	print("PASS the whole map can be walked" if bad==0 else "FAIL %d" % bad)
 	quit(mini(bad,1))
@@ -100,6 +103,24 @@ func ravine() -> void:
 			for i in 240: step(Vector2.RIGHT.rotated(turn*TAU/8),R.contains_point)
 			if body.position.y>PineForestBase.MAP_OFFSET.y+38: fail("climbed out of the ravine at %s" % (body.position-PineForestBase.MAP_OFFSET))
 	print("ok   ravine, start to the lair")
+
+# Every crate that was set down at a place, and the inside of every cabin, has a way in.
+func reach() -> void:
+	var goals := {}
+	for m in game.world.get_children():
+		if m is LootMarker: goals["crate at %s" % (m.position-PineForestBase.MAP_OFFSET).round()]=m.position
+	for house in game.world.get_node("WayThrough/Places").get_children():
+		if house is Building: goals["cabin at %s" % house.position.round()]=house.to_global(Vector3(2.4,.2,1.2))
+	var nav:RID = game.get_world_3d().navigation_map
+	for label in goals:
+		var path := PineForestBase.route(nav,spot("Rope Bridge"),goals[label])
+		if label.begins_with("cabin"):
+			# Walk the last stretch, in through the door.
+			body.position=game.world.on_terrain(path[maxi(0,path.size()-12)])
+			for i in 3: await physics_frame
+			if not await follow(path.slice(-11),open): fail("stuck at %s on the way into the %s" % [(body.position-PineForestBase.MAP_OFFSET).snapped(Vector3.ONE*.1),label])
+		if path.is_empty() or path[-1].distance_to(goals[label])>1.7: fail("no way to the %s, stops at %s" % [label,(path[-1]-PineForestBase.MAP_OFFSET).round() if path.size() else "nothing"])
+	print("ok   %d crates and cabins can be reached" % goals.size())
 
 # Push outward from every named place, sliding along whatever stops the player.
 func edges(part:int) -> void:

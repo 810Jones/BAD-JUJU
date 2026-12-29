@@ -1,0 +1,513 @@
+class_name Places
+extends SetPiece
+# Everything that stands at the named places outside the swamp: the temple, the ranger
+# station, the parking lot, the ruins, the meadow, the boathouse, the logging camp, the
+# campsites, both crossings and the benches. Then the rocks, undergrowth and falls spray
+# between them. Models are finished CC0 pieces, listed in way/SOURCES.md.
+# After moving anything solid here, run tools/map/bake.gd again.
+
+const PICKUP = preload("res://way/frontier/wrecked-pickup.glb")
+const CAB = preload("res://way/frontier/burnt-truck-cab.glb")
+const BARREL = preload("res://assets/cc0/models/barrel_03/barrel_03_1k.gltf")
+const WORKBENCH = preload("res://way/frontier/salvage-workbench.glb")
+const URBAN := "res://assets/env/models/urban/"
+const Pack := preload("res://scripts/env/td3_dressing.gd")
+const Farangi := preload("res://way/farangi.gd")
+
+const TEMPLE := Vector2(58,276)
+const RANGERS := Vector2(268.3,295.5)
+const LOT := Vector2(387,308)
+const RUINS := Vector2(182,340)
+const MEADOW := Vector2(242,388)
+const BOATHOUSE := Vector2(297,392)
+const LOGGING := Vector2(140,406)
+const SITE_1 := Vector2(262,352)
+const SITE_2 := Vector2(200,434)
+const BRIDGE := [Vector2(240.2,258.6),Vector2(255.0,247.2)]
+const LOG := [Vector2(132.2,256.6),Vector2(149.6,245.7)]
+# Kept free of scattered trees, rocks and plants: map x, z, radius
+const CLEAR := [Vector3(58,276,12),Vector3(268.3,295.5,7),Vector3(278,298,8),Vector3(387,308,14),Vector3(182,340,12),Vector3(297,392,7),Vector3(317,396,10),Vector3(140,406,11),Vector3(262,352,7),Vector3(200,434,7),Vector3(248,253,10),Vector3(141,251,10)]
+
+var world:World
+var _smoke:Array[Sprite3D] = []
+var _time := 0.0
+
+static func cleared(p:Vector2) -> bool:
+	for c in CLEAR:
+		if p.distance_to(Vector2(c.x,c.y))<c.z: return true
+	return false
+
+func build(host:World) -> void:
+	world=host
+	name="Places"
+	_temple()
+	await _ranger_station()
+	_parking_lot()
+	_ruins()
+	await _boathouse()
+	await _logging_camp()
+	_campsite(SITE_1,[Vector2(-6.3,-5.2),.95],Vector2(-2.6,-5.6),[Vector2(-.6,-6.6),Vector2(-1.2,-4.1),Vector2(-4,-7)],Vector2(1.6,6.2),Vector2(-7.6,-2.0))
+	_campsite(SITE_2,[Vector2(-3.4,-5.4),.35],Vector2(1.2,-4.4),[Vector2(2.9,-5.4),Vector2(2.6,-3.0),Vector2(0,-6)],Vector2(-2.4,4.6),Vector2(-5.6,-3.9))
+	_tent(SITE_2+Vector2(3.6,5.0),3.5,Color("5d6a4b"))
+	_bridge()
+	_fallen_log()
+	_benches()
+	_grow()
+	_spray()
+
+func _ground(p:Vector2, up:=0.0) -> Vector3:
+	return _at(p,Land.height(p)+up)
+
+# One finished mesh from the scanned models, solid by a simple outer shape.
+func _piece(mesh:Mesh, at:Vector3, basis:Basis, solid:=true, seen:=80.0) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh=mesh
+	node.transform=Transform3D(basis,at)
+	node.visibility_range_end=seen
+	add_child(node)
+	if solid: _shape(_hull(mesh),node.transform)
+	return node
+
+static var _hulls := {}
+static func _hull(mesh:Mesh) -> Shape3D:
+	if not _hulls.has(mesh): _hulls[mesh]=mesh.create_convex_shape(true,true)
+	return _hulls[mesh]
+
+func _scan(id:String, p:Vector2, yaw:float, size:=1.0, solid:=true, up:=0.0) -> MeshInstance3D:
+	return _piece(EnvPBR.model(id),_ground(p,up),Basis(Vector3.UP,yaw).scaled(Vector3.ONE*size),solid,60)
+
+func _urban(id:String, p:Vector2, yaw:float, size:float, solid:=true, up:=0.0) -> Node3D:
+	return _solid_model(URBAN+id+".glb",p,Land.height(p)+up,yaw,size,solid)
+
+func _crate(p:Vector2, yaw:float, tier:="common", up:=0.0) -> void:
+	world.set_down_crate(_ground(p,up),yaw,tier)
+
+# --- buildings ------------------------------------------------------------------
+
+# A finished house plan on a stone footing, so it sits level where the ground falls away.
+const FLOOR := .2
+
+func _house(p:Vector2, yaw:float, floor:float) -> Building:
+	var house := Building.new()
+	house.plan=EnvPlans.plan("shack")
+	house.position=_at(p,floor)
+	house.rotation.y=yaw
+	add_child(house)
+	await house.build()
+	await house.bake_meshes()
+	for part in house.find_children("*","GeometryInstance3D",true,false):
+		part.visibility_range_end=110
+	# The doorways are narrower than the paths' grid, so join the rooms by hand.
+	for way in [[Vector3(-1.8,0,4.4),Vector3(-1.8,FLOOR,1.7)],[Vector3(5.4,0,1.5),Vector3(2.7,FLOOR,1.5)],[Vector3(-.4,FLOOR,1.2),Vector3(2.3,FLOOR,1.2)]]:
+		var link := NavigationLink3D.new()
+		link.start_position=way[0]
+		link.end_position=way[1]
+		house.add_child(link)
+	for body in house.find_children("*","StaticBody3D",true,false): body.add_to_group(World.NAV_GROUP)
+	var footing := BoxMesh.new()
+	footing.size=Vector3(8.3,2.6,6.3)
+	var stone := MeshInstance3D.new()
+	stone.mesh=footing
+	stone.material_override=_stone(Vector3(3,1.2,1))
+	stone.transform=Transform3D(Basis(Vector3.UP,yaw),_at(p,floor-1.27))
+	add_child(stone)
+	var solid := BoxShape3D.new()
+	solid.size=footing.size
+	_shape(solid,stone.transform,true)
+	_lamp(_at(p,floor)+Basis(Vector3.UP,yaw)*Vector3(-1.2,2.1,0),8,1.5)
+	return house
+
+static var _stones := {}
+func _stone(repeat:Vector3) -> StandardMaterial3D:
+	if _stones.has(repeat): return _stones[repeat]
+	var mat := TempleKit.mat("mossy_rock",.8).duplicate() as StandardMaterial3D
+	mat.uv1_scale=repeat
+	_stones[repeat]=mat
+	return mat
+
+func _ranger_station() -> void:
+	# The front door looks east over the camp where chapters 5 to 7 happen.
+	var floor := Land.height(Vector2(271.5,296))
+	await _house(RANGERS,PI/2,floor)
+	_sign(Vector2(272.4,290.4),1.1,"RANGER STATION")
+	_urban("detail-bench",Vector2(272.3,300.4),-PI/2,2.4)
+	_prop(BARREL,Vector2(272.3,291.9),Land.height(Vector2(272.3,291.9)),Basis())
+	_scan("metal_jerrycan_green",Vector2(273.0,292.5),.4)
+	_crate(Vector2(267.2,294.2),.2,"common",maxf(0,floor+.12-Land.height(Vector2(267.2,294.2))))
+
+func _sign(p:Vector2, yaw:float, words:String) -> void:
+	var turn := Basis(Vector3.UP,yaw)
+	var planks := EnvPBR.material("res://assets/env/pbr/acg_planks040/")
+	for part in [[Vector3(1.9,.62,.07),Vector3(0,1.35,0)],[Vector3(.1,1.75,.1),Vector3(-.8,.85,-.06)],[Vector3(.1,1.75,.1),Vector3(.8,.85,-.06)]]:
+		var box := BoxMesh.new()
+		box.size=part[0]
+		var node := MeshInstance3D.new()
+		node.mesh=box
+		node.material_override=planks
+		node.transform=Transform3D(turn,_ground(p)+turn*part[1])
+		node.visibility_range_end=70
+		add_child(node)
+	var label := Label3D.new()
+	label.text=words
+	label.font_size=52
+	label.pixel_size=.0042
+	label.modulate=Color("efe3c2")
+	label.outline_modulate=Color("1c140c")
+	label.transform=Transform3D(turn,_ground(p)+turn*Vector3(0,1.35,.045))
+	label.visibility_range_end=30
+	add_child(label)
+	var solid := BoxShape3D.new()
+	solid.size=Vector3(1.9,1.8,.2)
+	_shape(solid,Transform3D(turn,_ground(p)+Vector3.UP*.9))
+
+func _temple() -> void:
+	var ruin := MapTemple.new(true)
+	ruin.position=_ground(TEMPLE)
+	add_child(ruin)
+	for body in ruin.find_children("*","StaticBody3D",true,false):
+		body.add_to_group(World.NAV_GROUP)
+		# The paved floor carries people just as the ground does.
+		body.collision_layer=1|PineForestBase.GROUND
+	# The seven rings of the marsh, cut into the temple floor.
+	Marsh.rings(self,_ground(TEMPLE+Vector2(1.4,4.4),.09),4.2)
+	_lamp(_ground(TEMPLE+Vector2(0,-1.6),2.6),10,1.6,Color("ffb15a"))
+	_crate(TEMPLE+Vector2(-5.4,5.6),.3,"rare",.06)
+	_crate(TEMPLE+Vector2(6.2,-3.0),1.9,"common",.06)
+
+func _parking_lot() -> void:
+	var tar := StandardMaterial3D.new()
+	tar.albedo_texture=load("res://assets/cc0/materials/asphalt_02/diff.jpg")
+	tar.albedo_color=Color(.62,.62,.6)
+	tar.normal_enabled=true
+	tar.normal_texture=load("res://assets/cc0/materials/asphalt_02/nor_gl.jpg")
+	tar.uv1_scale=Vector3(7,5,1)
+	tar.roughness=.95
+	var plane := PlaneMesh.new()
+	plane.size=Vector2(23,15)
+	var lot := _surface("Asphalt",plane,tar)
+	lot.position=_ground(LOT,.05)
+	var white := StandardMaterial3D.new()
+	white.albedo_color=Color(.72,.71,.64)
+	white.roughness=1
+	var bay := PlaneMesh.new()
+	bay.size=Vector2(.13,5)
+	for i in 8:
+		var stripe := _surface("Bay",bay,white)
+		stripe.position=_ground(LOT+Vector2(-9.6+i*2.9,4.6),.065)
+		stripe.visibility_range_end=60
+	_prop(PICKUP,LOT+Vector2(-2.3,4.6),Land.height(LOT),Basis(Vector3.UP,.06))
+	_prop(PICKUP,LOT+Vector2(6.4,4.3),Land.height(LOT),Basis(Vector3.UP,PI-.1))
+	_prop(CAB,LOT+Vector2(7.2,-4.4),Land.height(LOT),Basis(Vector3.UP,2.2))
+	for i in 5: _urban("detail-barrier-strong-damaged",LOT+Vector2(12.4,-6+i*3.0),PI/2+[.06,-.1,.0,.14,-.05][i],2.3)
+	_urban("detail-dumpster-closed",LOT+Vector2(2.4,-6.6),0,2.4)
+	_prop(BARREL,LOT+Vector2(-.2,-6.7),Land.height(LOT),Basis())
+	_prop(BARREL,LOT+Vector2(-1.0,-6.5),Land.height(LOT),Basis(Vector3.UP,1))
+	_sign(Vector2(376.4,300.6),PI/2+.3,"ROAD'S END")
+	_crate(LOT+Vector2(4.3,-6.3),.2)
+	_crate(LOT+Vector2(3.6,5.6),1.4)
+
+func _ruins() -> void:
+	var skins := {}
+	# Broken walls around an open court. The salvage in the middle stays easy to reach.
+	for row in [["ruin_wall","montaigle_ruins_01",Vector2(0,-10.6),.0,.62,-2.2],["ruin_wall","montaigle_ruins_01",Vector2(-11.4,3.4),PI/2+.15,.42,-1.6],["ruin_wall","montaigle_ruins_01",Vector2(11.2,3.0),-PI/2+.2,.36,-1.5]]:
+		var mesh:Mesh = Plants._meshes("res://way/places/%s.glb" % row[0])[0].mesh
+		if not skins.has(row[1]):
+			var mat := StandardMaterial3D.new()
+			mat.albedo_texture=load("res://assets/env/pine_forest/%s_diff.jpg" % row[1])
+			mat.roughness=.95
+			skins[row[1]]=mat
+		var box := mesh.get_aabb()
+		var turn := Basis(Vector3.UP,row[3]).scaled(Vector3.ONE*row[4])
+		var foot := Vector3(box.get_center().x,box.position.y,box.get_center().z)
+		var node := MeshInstance3D.new()
+		node.mesh=mesh
+		node.material_override=skins[row[1]]
+		node.transform=Transform3D(turn,_at(RUINS+row[2],Land.height(RUINS)+row[5])-turn*foot)
+		node.visibility_range_end=100
+		add_child(node)
+		_body(node.transform*mesh.get_faces())
+	for row in [[Vector2(-5.6,-3.4),.4,1.3],[Vector2(5.4,-5.0),2.0,1.7],[Vector2(6.0,7.6),4.4,1.2],[Vector2(-4.6,8.4),1.1,1.5]]:
+		_piece(EnvPolyhaven.mesh("rock_b",1),_ground(RUINS+row[0],-.12),Basis(Vector3.UP,row[1]).scaled(Vector3.ONE*row[2]))
+	_crate(RUINS+Vector2(-5.0,-5.2),.8,"rare")
+
+func _boathouse() -> void:
+	# The lake cabin, and the roofed jetty with its boats in front of it.
+	await _house(BOATHOUSE,PI/2,Land.height(BOATHOUSE+Vector2(3.4,0))+.02)
+	_deck(_at(Vector2(309.0,396.0),11.05),_at(Vector2(324.75,396.0),11.05),false)
+	_deck(_at(Vector2(319.4,396.0),11.05),_at(Vector2(335.1,396.0),11.05),true)
+	for row in [[Vector2(316.6,392.3),1.3],[Vector2(326.4,392.0),1.9],[Vector2(312.9,400.4),.5]]:
+		var level := maxf(10.0,Land.height(row[0]))
+		weather(_solid_model("res://assets/env/models/pirate/boat-row-small.glb",row[0],level-.12,row[1],1.1),Color(.34,.46,.52))
+	_sign(Vector2(306.8,399.2),PI/2,"MIRROR LAKE")
+	_prop(BARREL,Vector2(301.6,388.6),Land.height(Vector2(301.6,388.6)),Basis())
+	_urban("pallet",Vector2(301.4,396.6),.3,1.2)
+	_crate(Vector2(301.4,396.6),.4,"common",.18)
+
+func _logging_camp() -> void:
+	await _house(LOGGING+Vector2(-5.2,-3.4),.35,Land.height(LOGGING)+.02)
+	# Felled trunks stacked beside the cutting ground.
+	var trunk := EnvPolyhaven.mesh("dead_tree",1)
+	for pile in [[Vector2(6.8,-3.2),PI/2+.12],[Vector2(6.6,5.4),PI/2-.16]]:
+		var turn := Basis(Vector3.UP,pile[1])
+		var base := _ground(LOGGING+pile[0])
+		for i in 6:
+			var row := Vector3(0,.05 if i<3 else .62 if i<5 else 1.18,[-.74,0.,.74,-.37,.37,0.][i])
+			var node := _piece(trunk,base+turn*row,turn*Basis(Vector3.RIGHT,i*1.3)*Basis.from_scale(Vector3(1.75,2.1,2.1)),false,90)
+			node.position-=node.basis*Vector3(0,.153,0)-Vector3.UP*.32
+		var bulk := BoxShape3D.new()
+		bulk.size=Vector3(5.6,1.5,2.2)
+		_shape(bulk,Transform3D(turn,base+Vector3.UP*.75))
+	for row in [[Vector2(.6,6.8),.95],[Vector2(-4.6,6.6),1.1],[Vector2(-8.2,3.2),.85],[Vector2(2.6,-7.6),1.05],[Vector2(-1.8,8.8),.8]]:
+		_scan("tree_stump_01",LOGGING+row[0],row[1]*7,row[1])
+	_prop(WORKBENCH,LOGGING+Vector2(-1.0,-5.6),Land.height(LOGGING),Basis())
+	_prop(PICKUP,LOGGING+Vector2(1.6,3.2),Land.height(LOGGING),Basis(Vector3.UP,1.9))
+	_urban("pallet",LOGGING+Vector2(2.6,-3.8),.2,1.5)
+	for i in 3: _urban("planks",LOGGING+Vector2(2.6,-3.8),.2+i*.12,1.5,false,.22+i*.14)
+	_prop(BARREL,LOGGING+Vector2(.6,-5.4),Land.height(LOGGING),Basis())
+	_prop(load("res://way/frontier/campfire-ring.glb"),LOGGING+Vector2(-2.8,1.8),Land.height(LOGGING)+.1,Basis(),false)
+	_scan("folding_wooden_stool",LOGGING+Vector2(-4.4,2.6),1.2,1,false)
+	_sign(LOGGING+Vector2(8.6,1.0),-PI/2,"LOGGING CAMP")
+	_crate(LOGGING+Vector2(-.4,-7.4),.1)
+	_crate(LOGGING+Vector2(4.0,8.4),2.2)
+
+# --- camps ------------------------------------------------------------------------
+
+func _tent(p:Vector2, yaw:float, cloth:Color) -> void:
+	var mesh:Mesh = load("res://way/places/tent.obj")
+	var box := mesh.get_aabb()
+	var turn := Basis(Vector3.UP,yaw).scaled(Vector3.ONE*1.05)
+	var node := MeshInstance3D.new()
+	node.mesh=mesh
+	node.transform=Transform3D(turn,_ground(p)-turn*Vector3(box.get_center().x,box.position.y+.03,box.get_center().z))
+	node.visibility_range_end=90
+	for i in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(i) as StandardMaterial3D
+		if not mat: continue
+		mat=mat.duplicate()
+		# The canvas comes bright orange. Fade it like the rest of the park.
+		if mat.albedo_color.r>.4: mat.albedo_color=cloth*lerpf(.75,1.1,mat.albedo_color.g)
+		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+		mat.roughness=1
+		mat.metallic_specular=.1
+		node.set_surface_override_material(i,mat)
+	add_child(node)
+	_body(node.transform*mesh.get_faces())
+
+func _campsite(site:Vector2, tent:Array, fire:Vector2, seats:Array, log_at:Vector2, crate:Vector2) -> void:
+	_tent(site+tent[0],tent[1],Color("8a7350"))
+	_scan("stone_fire_pit",site+fire,.6,.9,false,.1)
+	for i in seats.size():
+		if i<2: _scan("folding_wooden_stool",site+seats[i],i*2.1,1.1,false)
+		else: _scan("old_military_crate",site+seats[i],.7,.7)
+	_scan("dead_tree_trunk_02",site+log_at,.3,.8,true,.1)
+	_scan("metal_jerrycan_green",site+seats[2]+Vector2(.9,.5),.9)
+	_crate(site+crate,tent[1])
+
+# --- crossings ----------------------------------------------------------------------
+
+func _bridge() -> void:
+	var mesh:Mesh = load("res://way/places/rope_bridge.obj")
+	var skin := StandardMaterial3D.new()
+	skin.albedo_texture=load("res://way/places/rope_bridge.png")
+	skin.roughness=.95
+	skin.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var from := _ground(BRIDGE[0],.12)
+	var to := _ground(BRIDGE[1],.12)
+	# Two spans meet on a rock in midstream.
+	var middle := (from+to)*.5+Vector3.UP*.1
+	_piece(EnvPolyhaven.mesh("rock_b",1),_ground(Vector2(middle.x,middle.z),-.3),Basis(Vector3.UP,.7).scaled(Vector3(1.9,1.6,2.6)))
+	for span in [[from,middle],[middle,to]]:
+		var a:Vector3 = span[0]
+		var b:Vector3 = span[1]
+		var along := (b-a).normalized()
+		var side := Vector3.UP.cross(along).normalized()
+		var turn := Basis(side,along.cross(side),along)
+		var reach := a.distance_to(b)/8.2
+		var node := MeshInstance3D.new()
+		node.mesh=mesh
+		node.material_override=skin
+		node.transform=Transform3D(turn*Basis.from_scale(Vector3(1.25,1.1,reach)),(a+b)*.5)
+		node.visibility_range_end=130
+		add_child(node)
+		# One smooth walking strip along the sagging planks, and the two ropes.
+		var strip := PackedVector3Array()
+		for i in 8:
+			var row := []
+			for k in 2:
+				var t := float(i+k)/8.0
+				var y := SAG.sample(t)
+				for x in [-1.0,1.0]: row.append(node.transform*Vector3(x*.95,y,lerpf(-4.35,4.35,t)))
+			strip.append_array(PackedVector3Array([row[0],row[1],row[2],row[1],row[3],row[2],row[0],row[2],row[1],row[1],row[2],row[3]]))
+		_body(strip,true)
+		for x in [-1.0,1.0]:
+			var rope := BoxShape3D.new()
+			rope.size=Vector3(.1,1.5,8.2*reach)
+			_shape(rope,Transform3D(turn,(a+b)*.5+turn*Vector3(x*1.2,.5,0)))
+
+# Height of the bridge's planks from one end to the other, in the model's own units.
+class SAG:
+	static func sample(t:float) -> float:
+		return lerpf(-.02,-.36,1.0-pow(absf(t*2.0-1.0),1.7))
+
+func _fallen_log() -> void:
+	var a := _at(LOG[0],Land.height(LOG[0])+.12)
+	var b := _at(LOG[1],Land.height(LOG[1])+.12)
+	var along := (b-a).normalized()
+	var side := along.cross(Vector3.UP).normalized()
+	var turn := Basis(along,side.cross(along),side)
+	var mesh := EnvPolyhaven.mesh("dead_tree",0)
+	var length := a.distance_to(b)+1.2
+	var node := _piece(mesh,Vector3.ZERO,turn*Basis.from_scale(Vector3(length/3.2,3.7,4.4)),false,120)
+	node.position=(a+b)*.5-turn*Vector3(0,.303*3.7-.14,0)
+	var top := BoxShape3D.new()
+	top.size=Vector3(length,.9,1.15)
+	_shape(top,Transform3D(turn,(a+b)*.5-turn*Vector3(0,.45,0)),true)
+
+func _benches() -> void:
+	for label:String in Land.info.bench_view:
+		var view:Array = Land.info.bench_view[label]
+		for place in Land.info.places:
+			if place.name!=label: continue
+			var look := Vector2(view[0],view[1]).normalized()
+			var p := Vector2(place.x,place.z)-look*.6
+			_urban("detail-bench",p,atan2(-look.x,-look.y),2.6)
+
+# --- rocks and undergrowth ---------------------------------------------------------------
+
+var _near_trail := {}
+
+func _mark_trails() -> void:
+	for key in Land.trails:
+		var line:PackedVector2Array = Land.trails[key]
+		for i in range(1,line.size()):
+			for k in 4:
+				var p := line[i-1].lerp(line[i],k/4.0)
+				for x in range(-2,3):
+					for z in range(-2,3): _near_trail[Vector2i(p.round())+Vector2i(x,z)]=true
+
+static func _fit(rng:RandomNumberGenerator, at:Vector3, up:Vector3, height:float, box:AABB) -> Transform3D:
+	var basis := (Basis(Quaternion(Vector3.UP,up))*Basis(Vector3.UP,rng.randf()*TAU)).scaled(Vector3.ONE*(height/box.size.y))
+	var foot := box.get_center()
+	foot.y=box.position.y
+	return Transform3D(basis,at-basis*foot-up*height*.08)
+
+func _grow() -> void:
+	_mark_trails()
+	var rng := RandomNumberGenerator.new()
+	rng.seed=5521
+	var meshes := {}
+	for id in ["prairie_flower","field_grass","small_rock","moss_rock"]:
+		var mesh:Mesh = Pack._bake(id).mesh
+		var mat := mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+		mat.albedo_color={"field_grass":Color(.62,.69,.48),"moss_rock":Color(.55,.58,.52)}.get(id,Color(.84,.82,.71))
+		mat.metallic_specular=.12
+		mesh.surface_set_material(0,mat)
+		meshes[id]=mesh
+	for id in ["fern","grass","roots","rock_a","rock_b","dead_tree"]: meshes[id]=EnvPolyhaven.mesh(id,1)
+	var groups := {}
+	var boxes := {}
+	for id in meshes:
+		groups[id]=[]
+		boxes[id]=meshes[id].get_aabb()
+	var leaves := {"ElephantEar":[],"TropicFern01":[]}
+	var blocks := StaticBody3D.new()
+	blocks.name="Rocks"
+	blocks.collision_mask=0
+	blocks.add_to_group(World.NAV_GROUP)
+	add_child(blocks)
+	var area := Rect2(-10,8,412,440)
+	for i in 52000:
+		var p := area.position+Vector2(rng.randf()*area.size.x,rng.randf()*area.size.y)
+		var roll := rng.randf()
+		var tall := rng.randf()
+		if Land.swamp(p)>.3 or not Geometry2D.is_point_in_polygon(p,Land.edge) or Land.ravine_distance(p)<3: continue
+		if cleared(p) or Marsh.cleared(p) or p.distance_to(Vector2(62,398))<15 or p.distance_to(MEADOW)<15: continue
+		var y := Land.height(p)
+		var level := Land._read(Land.levels,p)
+		if level>y-.15 and level<200: continue
+		var steep := Land.grade(p)
+		var trail := _near_trail.has(Vector2i(p.round()))
+		var up := Vector3(Land.height(p-Vector2(.5,0))-Land.height(p+Vector2(.5,0)),1,Land.height(p-Vector2(0,.5))-Land.height(p+Vector2(0,.5))).normalized()
+		var at := _at(p,y)
+		if steep>1.5: continue
+		var high := y>40 or Land.burned(p)>.4
+		if roll<.026 and not trail and steep<1.1:
+			var id := "rock_a" if roll<.015 else "rock_b"
+			var size := lerpf(.35,1.5,tall*tall)
+			var xf := _fit(rng,at,up,size,boxes[id])
+			groups[id].append(xf)
+			if size>.45:
+				var shape := CollisionShape3D.new()
+				shape.shape=_hull(meshes[id])
+				shape.transform=xf
+				blocks.add_child(shape)
+		elif roll<.13: groups["small_rock" if high or roll<.09 else "moss_rock"].append(_fit(rng,at,up,lerpf(.08,.3,tall),boxes.small_rock if high or roll<.09 else boxes.moss_rock))
+		elif trail: continue
+		elif roll<.2: groups.roots.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*lerpf(.8,1.7,tall)),at-Vector3.UP*.025))
+		elif high:
+			if roll<.212 and steep<.6: groups.dead_tree.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*lerpf(.8,1.3,tall)),at-Vector3.UP*.04))
+			elif roll<.34 and Land.burned(p)<.3: groups.field_grass.append(_fit(rng,at,up,lerpf(.35,.7,tall),boxes.field_grass))
+		elif Land.jungle(p)>.5:
+			if roll<.44: leaves["ElephantEar" if roll<.32 else "TropicFern01"].append(_stand(p,y,rng.randf()*TAU,lerpf(.55,1.05,tall)))
+			else: groups.fern.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*lerpf(2.2,4.4,tall)),at))
+		elif roll<.62: groups.fern.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*lerpf(2,4,tall)),at))
+		elif roll<.9: groups.field_grass.append(_fit(rng,at,up,lerpf(.4,.8,tall),boxes.field_grass))
+		elif roll<.93: groups.prairie_flower.append(_fit(rng,at,up,lerpf(.35,.6,tall),boxes.prairie_flower))
+	_meadow(rng,groups,boxes)
+	var seen := {"prairie_flower":34,"field_grass":24,"small_rock":18,"moss_rock":22,"fern":20,"grass":12,"roots":12,"rock_a":42,"rock_b":42,"dead_tree":34}
+	for id in groups: EnvPolyhaven.cells(self,meshes[id],groups[id],"Low_"+id,0,seen[id],24)
+	for species in leaves:
+		for part in Plants._meshes("res://way/"+species+".glb"):
+			var list := []
+			for xf:Transform3D in leaves[species]: list.append(xf*part.xf)
+			EnvPolyhaven.cells(self,part.mesh,list,"Low_"+species,0,24,24)
+	_near_trail.clear()
+
+# Livadi: drifts of flowers in tall grass, thinning toward the trees.
+func _meadow(rng:RandomNumberGenerator, groups:Dictionary, boxes:Dictionary) -> void:
+	var drifts := []
+	for i in 13: drifts.append(MEADOW+Vector2.from_angle(rng.randf()*TAU)*sqrt(rng.randf())*13)
+	for i in 2600:
+		var p := MEADOW+Vector2.from_angle(rng.randf()*TAU)*sqrt(rng.randf())*19
+		var thin := 1.-smoothstep(12.,19.,p.distance_to(MEADOW))
+		var near := INF
+		for d:Vector2 in drifts: near=minf(near,d.distance_to(p))
+		if _near_trail.has(Vector2i(p.round())) and rng.randf()<.8: continue
+		var at := _ground(p)
+		if rng.randf()<thin*(.08+.75*(1.-smoothstep(1.,4.2,near))): groups.prairie_flower.append(_fit(rng,at,Vector3.UP,rng.randf_range(.4,.85),boxes.prairie_flower))
+		elif rng.randf()<.55*thin: groups.field_grass.append(_fit(rng,at,Vector3.UP,rng.randf_range(.5,1.0),boxes.field_grass))
+		elif rng.randf()<.35*thin: groups.grass.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.9,1.8)),at-Vector3.UP*.02))
+	for row in [[Vector2(-9,6),.8,.5],[Vector2(8,8.6),1.0,2.0],[Vector2(10.6,-5),.7,4.0]]:
+		_piece(EnvPolyhaven.mesh("rock_a",1),_ground(MEADOW+row[0],-.1),Basis(Vector3.UP,row[2]).scaled(Vector3.ONE*row[1]*1.6))
+	_crate(MEADOW+Vector2(9.4,7.4),2.0)
+
+# --- falls ----------------------------------------------------------------------------------
+
+# Slow drifting mist at the foot of each fall. Cards only, so phones can draw it.
+func _spray() -> void:
+	var puff := preload("res://way/particles/smoke_04.png")
+	# Where, how wide a card, how many, how far apart.
+	for row in [[Vector2(200.5,100),7.0,6,4.6],[Vector2(119,153),4.0,3,1.6],[Vector2(203,196),3.2,3,1.6],[Vector2(348.4,419),3.4,3,1.6]]:
+		for i in row[2]:
+			var card := Sprite3D.new()
+			card.texture=puff
+			card.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+			card.pixel_size=row[1]/puff.get_width()
+			card.modulate=Color(.88,.94,.96,.62)
+			card.transparent=true
+			var p:Vector2 = row[0]+Vector2(i*row[3],(i%2)*1.2)
+			var level := Land._read(Land.levels,p)
+			card.position=_at(p,maxf(Land.height(p),level if level>-20 and level<200 else -99.0)+row[1]*.22)
+			card.visibility_range_end=170
+			Farangi.particle_material(card)
+			card.set_meta("rest",card.position)
+			add_child(card)
+			_smoke.append(card)
+
+func _process(delta:float) -> void:
+	_time+=delta
+	for i in _smoke.size():
+		var card := _smoke[i]
+		var rest:Vector3 = card.get_meta("rest")
+		card.position=rest+Vector3(sin(_time*.35+i*1.7)*.8,sin(_time*.5+i*2.3)*.45,cos(_time*.3+i)*.6)
+		card.scale=Vector3.ONE*(1.0+.16*sin(_time*.7+i*1.1))
