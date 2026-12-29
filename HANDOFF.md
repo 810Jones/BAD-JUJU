@@ -1,7 +1,8 @@
 # Bad Juju 2.2: where things are
 
 2.2 is complete on the branch `claude/project-thread-ve3fp0`. Everything that was being built on other
-branches is in it, so start new work from this branch.
+branches is in it, so start new work from this branch. The other
+`claude/` branches are finished or replaced; do not build on them or merge them.
 
 A new game starts by the burnt truck in the ravine, runs through ten chapters, the school, the drained
 way into the swamp and seven swamp steps, and ends there. It is one continuous map.
@@ -16,6 +17,7 @@ way into the swamp and seven swamp steps, and ends there. It is one continuous m
 | Clothes, and adding more | `tools/wardrobe/README.md` |
 | Building the browser version and putting it on the demo site | `tools/web/PUBLISH.md` |
 | Testing on a real Android phone | `tools/web/PHONE-TEST.md` |
+| Finding more free models | `docs/CC0_ASSET_GUIDE.md` |
 | Where every model and picture came from | `credits.json`, `way/SOURCES.md` |
 
 ## Rules that are easy to break

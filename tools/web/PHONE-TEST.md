@@ -18,8 +18,8 @@ templates. Nothing here touches the live site. Only test and report: do not chan
 
    The console is readable through http://localhost:9222/json, or chrome://inspect on the computer.
 
-3. Speed. Hold the phone sideways and press Play. The game visits the menu, the bunker, fourteen
-   places and a night fight by itself, about three minutes, and prints a `TOUR` line for each to the
+3. Speed. Hold the phone sideways and press Play. The game visits the menu, the start, the bunker, twelve
+   places and a night fight by itself, about three minutes, and prints 16 `TOUR` lines to the
    console, then `TOUR done`. Take a screenshot at each place (`adb exec-out screencap -p > name.png`).
    During it, note memory with `adb shell dumpsys meminfo com.android.chrome` and heat with
    `adb shell dumpsys battery`.
