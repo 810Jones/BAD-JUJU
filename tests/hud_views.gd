@@ -7,7 +7,7 @@ const SIZES := {
 	"phone":[Vector2i(844,390),2.0,true],
 	"upright":[Vector2i(390,844),2.0,true],
 }
-const STATES := ["tutorial","walk","fight","more","prompt"]
+const STATES := ["tutorial","walk","fight","more","prompt","night","lab","difficulty"]
 var game:Node
 var out:=""
 var problems:=0
@@ -28,6 +28,8 @@ func shoot() -> void:
 	game=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	while not game._town_ready: await process_frame
+	# Outside a browser the title picture comes back over the game until about six seconds in.
+	await create_timer(7.0).timeout
 	game._push_into_forest()
 	await create_timer(1.1).timeout
 	game._start_from_difficulty()
@@ -37,7 +39,7 @@ func shoot() -> void:
 	if root.size_changed.is_connected(fit._apply): root.size_changed.disconnect(fit._apply)
 	for state in STATES:
 		if only.size()>0 and not state in only: continue
-		_state(state)
+		await _state(state)
 		for label in SIZES:
 			if state=="more" and label=="desktop": continue
 			var row:Array=SIZES[label]
@@ -46,7 +48,7 @@ func shoot() -> void:
 			root.size=Vector2i(Vector2(row[0])*row[1])
 			root.content_scale_size=row[0]
 			game.ui.apply_options(game.profile.settings)
-			game.ui.show_screen("play")
+			if state!="difficulty": game.ui.show_screen("play")
 			game.ui.set("more_open",state=="more")
 			for i in 70:
 				_hold(state)
@@ -75,6 +77,15 @@ func _state(state:String) -> void:
 		run.forest_story.food_truck_known=true
 		game.player.position=game._free_forest_point(ForestStory.FOOD_TRUCK+Vector3(0,0,4))
 		game.ui.play_hud.set_notice("test","Tonight: a horde from the north",PlayHud.WARN)
+	if state=="night": game.cycle.start_night()
+	if state=="lab":
+		game.cycle.start_day()
+		story.lab.enter()
+	if state=="difficulty":
+		story.lab.leave()
+		game._enter_menu()
+		game._push_into_forest()
+		await create_timer(2.5).timeout
 	if state=="fight":
 		run.hunger=42
 		run.pistol_owned=true
@@ -84,6 +95,7 @@ func _state(state:String) -> void:
 		run.molotovs=2
 
 func _hold(state:String) -> void:
+	if state=="difficulty": return
 	game.run.hp=24.0 if state=="fight" else 88.0
 	game._update_hud()
 	if state=="prompt": game.ui.toast("Picked up 2 wood and 1 scrap")

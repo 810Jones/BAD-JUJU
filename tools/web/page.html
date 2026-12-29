@@ -90,7 +90,9 @@ play.onclick = () => {
 	play.hidden = true;
 	bar.hidden = false;
 	total = FILES['index.wasm'].bytes + FILES[pack].bytes;
-	new Engine({args: [], canvas: document.getElementById('canvas'), canvasResizePolicy: 2, executable: 'index', mainPack: pack, experimentalVK: true, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.wasm': FILES['index.wasm'].size, [pack]: FILES[pack].size}}).startGame().catch(fail);
+	// Speed test on a phone plugged into this computer; see PHONE-TEST.md.
+	const tour = location.hostname === 'localhost' && location.search === '?tour';
+	new Engine({args: tour ? ['--', '--phone-tour'] : [], canvas: document.getElementById('canvas'), canvasResizePolicy: 2, executable: 'index', mainPack: pack, experimentalVK: true, focusCanvas: true, gdextensionLibs: [], fileSizes: {'index.wasm': FILES['index.wasm'].size, [pack]: FILES[pack].size}}).startGame().catch(fail);
 };
 }
 </script>

@@ -230,8 +230,9 @@ const MENU_SHAKE_AMP: = 0.15
 
 # The clearing by the river where the menu and the character screen stand.
 const MENU_SITE := PineForestBase.MAP_OFFSET + Vector3(226,0,214)
-const BARREN_EYE := PineForestBase.MAP_OFFSET + Vector3(336,72.2,214)
-const BARREN_LOOK := PineForestBase.MAP_OFFSET + Vector3(326,69,196)
+# The difficulty screen looks at the place where a new game starts.
+const START_EYE := PineForestBase.MAP_OFFSET + Vector3(372,32.5,108)
+const START_LOOK := PineForestBase.MAP_OFFSET + Vector3(352,31.6,134)
 var menu_shake := 0.0
 var menu_kick_done: = false
 var menu_push_t: = -1.0
@@ -388,6 +389,7 @@ func _ready() -> void :
 
 
 
+	if PhoneTour.wanted(): add_child(PhoneTour.new())
 	world = World.new()
 	add_child(world)
 	get_viewport().size_changed.connect(_on_resize)
@@ -1400,8 +1402,8 @@ func _frame_camera(which: String) -> void :
 	var p: = player.position if player else Vector3.ZERO
 	if which == "menu" and menu_deep:
 		var drift := sin(elapsed * 0.16) * 0.17
-		cam_pos = BARREN_EYE + Vector3(drift, 0, 0)
-		cam_target = BARREN_LOOK
+		cam_pos = START_EYE + Vector3(drift, 0, 0)
+		cam_target = START_LOOK
 	elif which == "menu" and menu_forest and _menu_forest_view():
 		var drift_f: = Vector3(0, sin(elapsed * 0.09) * 0.03, 0) + menu_right * cos(elapsed * 0.11) * 0.05
 		drift_f -= menu_fwd * 0.06 * menu_cam_kick * menu_cam_kick
@@ -1544,6 +1546,7 @@ func _update_hud() -> void :
 
 func _enter_create() -> void :
 	mode = "create"
+	(ui.look_save.get_meta("title") as Label).text = "Begin"
 	player.visible = true
 	world.set_menu_breach(false)
 	player.apply_look(profile.look)
@@ -1576,6 +1579,7 @@ func _enter_create_in_run() -> void :
 	if mode != "play" or run.is_empty():
 		return
 	create_in_run = true
+	(ui.look_save.get_meta("title") as Label).text = "Save"
 	_create_return = [player.position, player.rotation]
 	if cycle:
 		cycle.running = false
@@ -3817,6 +3821,7 @@ func _push_into_forest() -> void :
 		fade.queue_free()
 		return
 	menu_deep = true
+	if world.has_node("Farangi"): world.get_node("Farangi").visible = true
 	light_state = "deep_night"
 	if weather and weather.has_method("set_menu_sky"):
 		weather.set_menu_sky("deep_night")
