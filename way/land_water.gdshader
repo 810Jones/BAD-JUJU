@@ -35,18 +35,18 @@ void fragment(){
 	vec3 n=normalize(NORMAL+(VIEW_MATRIX*vec4(rip.x,0.,rip.y,0.)).xyz);
 	NORMAL=n;
 	float deep=smoothstep(0.,1.1,under);
-	vec3 color=mix(mix(vec3(.11,.27,.27),vec3(.035,.16,.20),deep),mix(vec3(.17,.23,.14),vec3(.06,.10,.07),smoothstep(.4,.95,under)),marsh);
+	vec3 color=mix(mix(vec3(.085,.18,.16),vec3(.032,.115,.135),deep),mix(vec3(.17,.23,.14),vec3(.06,.10,.07),smoothstep(.4,.95,under)),marsh);
 	vec3 r=normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,n));
 	vec3 sky=textureLod(panorama,vec2(atan(r.x,-r.z)/TAU+.5,acos(clamp(r.y,-1.,1.))/PI),2.).rgb;
 	float grazing=pow(1.-clamp(dot(VIEW,n),0.,1.),3.);
-	color=mix(color,sky/(vec3(1.)+sky),(.08+.44*grazing)*(1.-marsh*.6));
+	color=mix(color,sky/(vec3(1.)+sky),(.09+.32*grazing)*(1.-marsh*.6));
 	ALPHA=clamp(mix(.45,.86,deep)+marsh*.12+grazing*.15,0.,1.)*smoothstep(-.02,.10,under);
 	ROUGHNESS=mix(.15,.42,marsh);
 	float rush=smoothstep(.28,1.3,drop);
 	if(rush>.001){
 		vec2 uv=vec2(spot.x+spot.z*.35,spot.y-spot.z*.2+TIME*5.);
 		float foam=.55*texture(spray,uv/vec2(.83,19.)).r+.5*texture(spray,(uv+vec2(.7,TIME*2.))/vec2(1.71,31.)).r+.45*texture(spray,(uv+vec2(3.1,TIME))/vec2(5.3,13.)).r;
-		color=mix(color,vec3(.62,.70,.72),rush*clamp(.35+foam,0.,1.));
+		color=mix(color,vec3(.41,.47,.48),rush*clamp(.18+foam*.86,0.,.94));
 		ALPHA=mix(ALPHA,.95,rush);
 	}
 	ALBEDO=color;

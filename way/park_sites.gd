@@ -21,6 +21,7 @@ func stock(world:Node3D) -> void:
 	_prop(world,BENCH,"CampBench",ForestStory.CAMP+Vector3(4.2,0,3.6),-2.2)
 	var school:=_prop(world,BUILDING,"AbandonedSchool",SCHOOL,0,SCHOOL_SCALE)
 	school.position.y+=.08
+	SetPiece.weather(school,Color(.59,.61,.56))
 	_tower(world)
 	_helicopter(world)
 
@@ -104,7 +105,27 @@ func _helicopter(world:Node3D) -> void:
 	add_child(wreck)
 	var hull:=Node3D.new()
 	wreck.add_child(hull)
-	var mesh:=LootPropKit.add_glb_model(hull,HELICOPTER,Color("3a3328"),10.0)
+	var mesh:=LootPropKit.add_glb_model(hull,HELICOPTER,Color("b69b7a"),10.0)
+	# The wreck has separate paint, glass and iron surfaces without a
+	# common UV layout. Project the existing worn metal in model space.
+	for i in mesh.mesh.get_surface_count():
+		var base:=mesh.get_active_material(i) as StandardMaterial3D
+		if not base:continue
+		var skin:=base.duplicate() as StandardMaterial3D
+		if base.albedo_color.b>base.albedo_color.r*1.3:
+			skin.albedo_color=Color("243e49")
+			skin.roughness=.31
+			skin.metallic=.18
+		else:
+			skin.albedo_texture=preload("res://assets/cc0/materials/Metal032/diff.jpg")
+			skin.normal_enabled=true
+			skin.normal_texture=preload("res://assets/cc0/materials/Metal032/nor_gl.jpg")
+			skin.uv1_triplanar=true
+			skin.uv1_scale=Vector3.ONE*2.6/mesh.mesh.get_aabb().size.length()
+			skin.albedo_color=Color("bd7242") if base.albedo_color.r>base.albedo_color.g*1.4 else Color("77726a")
+			skin.roughness=.76
+			skin.metallic=.27
+		mesh.set_surface_override_material(i,skin)
 	hull.rotation=Vector3(.05,.25,.35)
 	LootPropKit.sit_on_ground(hull)
 	var body:=LootPropKit.add_model_body(hull,mesh,.55)

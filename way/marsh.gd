@@ -126,11 +126,57 @@ func _plants() -> void:
 		var y := Land.height(p)
 		if y>-.25 and y<.75: groups["ElephantEar" if rng.randf()<.5 else "TropicFern01"].append(_stand(p,y,rng.randf()*TAU,rng.randf_range(.6,1.1)))
 		elif y<-.4 and y>-1.2 and rng.randf()<.09: lilies[i%2].append(p)
+	# The mission clearing reserves walking space. Fringe only the outer
+	# bank of the hub, leaving all three landings and the southern ford open.
+	var roots:=[]
+	var shoreline:=RandomNumberGenerator.new()
+	shoreline.seed=88471
+	for i in 360:
+		var angle:=shoreline.randf()*TAU
+		var p:=HUB+Vector2.RIGHT.rotated(angle)*shoreline.randf_range(6.,13.)
+		if absf(p.x-HUB.x)<2. or absf(p.y-HUB.y)<2.3:continue
+		var y:=Land.height(p)
+		if y<-.48 or y>.94:continue
+		if y<-.13:
+			if i%3==0:lilies[i%2].append(p)
+		elif i%4==0:
+			roots.append(_stand(p,y-.09,angle,shoreline.randf_range(1.,2.)))
+		else:
+			groups["TropicFern01" if i%3 else "ElephantEar"].append(_stand(p,y-.08,angle,shoreline.randf_range(.48,.98)))
+	# At the remaining clearings, lower plants frame the clues without
+	# concealing them. Keep a clear channel leading away from the drain.
+	var low:=[]
+	for center:Vector2 in [END,DRUM,TRUCK,MOUTH]:
+		for i in 230:
+			var angle:=shoreline.randf()*TAU
+			var p:=center+Vector2.RIGHT.rotated(angle)*shoreline.randf_range(3.6,12.)
+			if center==MOUTH and (p.x>MOUTH.x or absf(p.y-MOUTH.y)<2.4):continue
+			if center==END and p.distance_to(END+Vector2(-2,-3.5))<4.2:continue
+			var y:=Land.height(p)
+			if y<-.12 or y>1.2 or Land.grade(p)>.86:continue
+			if i%4==0:
+				roots.append(_stand(p,y-.09,angle,shoreline.randf_range(.65,1.5)))
+			else:
+				low.append(_stand(p,y-.025,angle,shoreline.randf_range(1.2,3.)))
+	EnvPolyhaven.cells(self,EnvPolyhaven.mesh("fern",1),low,"MarshFern",0,26,18)
+	EnvPolyhaven.cells(self,EnvPolyhaven.mesh("roots",1),roots,"MarshRoots",0,32,18)
 	for species in groups:
 		for part in Plants._meshes("res://way/"+species+".glb"):
 			var list := []
-			for xf:Transform3D in groups[species]: list.append(xf*part.xf)
-			EnvPolyhaven.cells(self,part.mesh,list,species,0,26,16)
+			for xf:Transform3D in groups[species]:
+				var pos:=Vector2(xf.origin.x,xf.origin.z)
+				if pos.distance_to(Geometry2D.get_closest_point_to_segment(pos,DRUM,DRUM+Vector2(6,9)))<1.9:continue
+				list.append(xf*part.xf)
+			var mesh:Mesh=part.mesh.duplicate()
+			for i in mesh.get_surface_count():
+				var mat:=mesh.surface_get_material(i) as BaseMaterial3D
+				if not mat:continue
+				mat=mat.duplicate()
+				mat.albedo_color*=Color(.68,.75,.58)
+				mat.metallic=0.
+				mat.roughness=.91
+				mesh.surface_set_material(i,mat)
+			EnvPolyhaven.cells(self,mesh,list,species,0,37,18)
 	# The lily pads from the first swamp. The supplied leaves are fully metallic,
 	# which turns black on this water.
 	for k in 2:

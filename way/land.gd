@@ -150,8 +150,13 @@ func build() -> void:
 	for key in ["forest_ground_04","forest_leaves_04","mossy_rock","rocky_trail"]:
 		soil.set_shader_parameter(key,load(EnvPolyhaven.TEX+"terrain_"+key+"_diff.jpg"))
 	soil.set_shader_parameter("rock_detail",load(EnvPolyhaven.TEX+"terrain_rocky_trail_nor_gl.jpg"))
+	for surface in ["burned_ground_01","snow_02"]:
+		for layer in ["diff","nor_gl"]:
+			var asset:String=surface+"_"+layer
+			soil.set_shader_parameter(asset,load("res://way/soil/"+asset+".jpg"))
 	soil.set_shader_parameter("grass",preload("res://way/soil/grass_ground_diff.jpg"))
 	soil.set_shader_parameter("mud",preload("res://way/soil/mud_cracked_dry_riverbed_002_diff.jpg"))
+	soil.set_shader_parameter("cliff_normal",preload("res://assets/cc0/materials/rock_wall/nor_gl.jpg"))
 	soil.set_shader_parameter("cliff",preload("res://assets/cc0/materials/rock_wall/diff.jpg"))
 	water.shader=preload("res://way/land_water.gdshader")
 	water.set_shader_parameter("panorama",EnvPolyhaven.sky_texture())
@@ -263,6 +268,74 @@ func _solid() -> void:
 const Plants := preload("res://scripts/menu/menu_shrubs.gd")
 const TREES := ["pine","fir","dead","CecropiaTree01","Banana01","Bamboo01"]
 
+# Mipmaps thin out the twig atlases well before a tree reaches its
+# distance cutoff. Keep more of the photographed needles at distance.
+# Use private materials so the menu trees retain their existing settings.
+func _canopy(key:String,lod:int)->Mesh:
+	var source:=EnvPBR.impostor("fir_a" if key=="fir" else "fir_b",.47,1.0) if lod==3 else EnvPolyhaven.mesh(PineForestBase.MODELS[key],lod)
+	var tree:=source.duplicate() as Mesh
+	for i in tree.get_surface_count():
+		var original:=tree.surface_get_material(i) as StandardMaterial3D
+		if not original or original.transparency!=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:continue
+		var leaves:=original.duplicate() as StandardMaterial3D
+		leaves.alpha_scissor_threshold=[.4,.27,.19,.21][lod]
+		leaves.albedo_color=Color(.68,.77,.67) if lod<3 else Color(.64,.73,.69)
+		leaves.metallic_specular=.09
+		tree.surface_set_material(i,leaves)
+	return tree
+
+# Younger firs grow in pockets around established trees, leaving the
+# meadow, high ground and the three-metre trail shoulders unobstructed.
+func _young_firs(rows:PackedFloat32Array,trunks:StaticBody3D)->void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=8853
+	var occupied:={}
+	for i in range(0,rows.size(),5):
+		occupied[Vector2i(floori(rows[i+1]/2.),floori(rows[i+2]/2.))]=true
+	var young:=[]
+	var mesh:=EnvPBR.tree("fir_b","fir",Color(.82,.88,.79)).duplicate() as Mesh
+	for i in mesh.get_surface_count():
+		var mat:=mesh.surface_get_material(i) as BaseMaterial3D
+		if mat and mat.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+			mat=mat.duplicate()
+			mat.alpha_scissor_threshold=.26
+			mesh.surface_set_material(i,mat)
+	var box:=mesh.get_aabb()
+	var distant:=[]
+	for i in range(0,rows.size(),5):
+		if rows[i]>1. or rng.randf()>.7:continue
+		var tree:=Vector2(rows[i+1],rows[i+2])
+		if height(tree)>48 or swamp(tree)>.15 or burned(tree)>.2 or jungle(tree)>.5:continue
+		for j in 2:
+			var p:=tree+Vector2.RIGHT.rotated(rows[i+4]+j*1.6)*rng.randf_range(2.6,4.5)
+			var cell:=Vector2i((p/2.).floor())
+			if occupied.has(cell) or Marsh.cleared(p) or Places.cleared(p) or grade(p)>.7:continue
+			if p.distance_to(Places.MEADOW)<22. or p.distance_to(Vector2(62,398))<20.:continue
+			if not Geometry2D.is_point_in_polygon(p,edge) or ravine_distance(p)<24:continue
+			var y:=height(p)
+			if _read(levels,p)>y-1. or y<3.:continue
+			var clear:=true
+			for d in [Vector2.ZERO,Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
+				if _tone(p+d*1.8,0)>.03:
+					clear=false
+					break
+			if not clear:continue
+			for m in info.places:
+				if p.distance_to(Vector2(m.x,m.z))<maxf(m.level_radius+3.,8.):
+					clear=false
+					break
+			if not clear:continue
+			occupied[cell]=true
+			var h:=rng.randf_range(3.1,7.8)
+			var base:=Vector3(p.x,y-.16,p.y)
+			var turn:=Basis(Vector3.UP,rng.randf()*TAU)
+			var scale_by:=h/box.size.y
+			young.append(Transform3D(turn.scaled(Vector3.ONE*scale_by),base-Vector3.UP*box.position.y*scale_by))
+			distant.append(Transform3D(turn.scaled(Vector3.ONE*h),base))
+			PineForestBase._trunk(trunks,base,h)
+	EnvPolyhaven.cells(self,mesh,young,"YoungFir",0,21,14,true)
+	EnvPolyhaven.cells(self,EnvPBR.impostor("fir_b",.64,1.,Color(.67,.76,.63)),distant,"YoungFirFar",21,96,14)
+
 func grow() -> void:
 	var rows := FileAccess.get_file_as_bytes(DIR+"trees.bin").to_float32_array()
 	var groups := {}
@@ -280,18 +353,35 @@ func grow() -> void:
 		var at := Vector3(p.x,height(p)-.1,p.y)
 		groups[key].append(Transform3D(Basis(Vector3.UP,rows[i+4]).scaled(Vector3.ONE*size),at))
 		if not key in ["Banana01","Bamboo01"]: PineForestBase._trunk(trunks,at,size if key in ["pine","fir"] else 12.0)
+	_young_firs(rows,trunks)
 	for key in ["pine","fir"]:
 		for lod in [1,2,3]:
-			var mesh := EnvPBR.impostor("fir_a" if key=="fir" else "fir_b",.47,1.0) if lod==3 else EnvPolyhaven.mesh(PineForestBase.MODELS[key],lod)
+			var mesh := _canopy(key,lod)
 			var fitted := []
-			for xf:Transform3D in groups[key]: fitted.append(xf.scaled_local(Vector3.ONE/mesh.get_aabb().size.y))
+			var height_scale:=1./mesh.get_aabb().size.y
+			for xf:Transform3D in groups[key]:
+				var width_scale:=1.28 if key=="fir" else 1.15
+				fitted.append(xf.scaled_local(Vector3(width_scale,1.,width_scale)*height_scale))
 			EnvPolyhaven.cells(self,mesh,fitted,"PH_"+key+str(lod),[0,0,16,36][lod],[0,16,36,170][lod],24 if lod==3 else 16,lod==1)
-	EnvPolyhaven.cells(self,EnvPolyhaven.mesh("dead_tree",1),groups.dead,"PH_dead",0,110,24)
+	# The old slot put a 30 cm high fallen branch on an upright trunk
+	# collider. Retain the bark and bare limbs of the imported fir instead.
+	var snag:=EnvPBR.tree("fir_b","fir",Color(.41,.36,.32)).duplicate() as ArrayMesh
+	for surface in range(snag.get_surface_count()-1,-1,-1):
+		var bark:=snag.surface_get_material(surface) as BaseMaterial3D
+		if bark and bark.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+			snag.surface_remove(surface)
+	EnvPolyhaven.cells(self,snag,groups.dead,"PH_dead",0,110,24,true)
 	for species in ["CecropiaTree01","Banana01","Bamboo01"]:
 		for part in Plants._meshes("res://way/"+species+".glb"):
-			var mesh:Mesh = part.mesh
+			var mesh:Mesh = part.mesh.duplicate()
 			for i in mesh.get_surface_count():
 				var mat := mesh.surface_get_material(i) as StandardMaterial3D
+				if mat:
+					mat=mat.duplicate()
+					mat.albedo_color*=Color(.66,.71,.58)
+					mat.metallic=0.
+					mat.metallic_specular=.16
+					mesh.surface_set_material(i,mat)
 				if mat and mat.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA:
 					mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 					mat.alpha_scissor_threshold=.42

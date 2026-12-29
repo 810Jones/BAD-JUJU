@@ -95,6 +95,7 @@ func _house(p:Vector2, yaw:float, floor:float) -> Building:
 	add_child(house)
 	await house.build()
 	await house.bake_meshes()
+	age_cabin(house)
 	for part in house.find_children("*","GeometryInstance3D",true,false):
 		part.visibility_range_end=110
 	# The doorways are narrower than the paths' grid, so join the rooms by hand.
@@ -120,7 +121,7 @@ func _house(p:Vector2, yaw:float, floor:float) -> Building:
 static var _stones := {}
 func _stone(repeat:Vector3) -> StandardMaterial3D:
 	if _stones.has(repeat): return _stones[repeat]
-	var mat := TempleKit.mat("mossy_rock",.8).duplicate() as StandardMaterial3D
+	var mat := TempleKit.mat("mossy_rock",.54,Color(.81,.77,.7)).duplicate() as StandardMaterial3D
 	mat.uv1_scale=repeat
 	_stones[repeat]=mat
 	return mat
@@ -137,7 +138,8 @@ func _ranger_station() -> void:
 
 func _sign(p:Vector2, yaw:float, words:String) -> void:
 	var turn := Basis(Vector3.UP,yaw)
-	var planks := EnvPBR.material("res://assets/env/pbr/acg_planks040/")
+	var planks := EnvPBR.material("res://assets/env/pbr/acg_planks040/").duplicate() as StandardMaterial3D
+	planks.albedo_color=Color(.51,.46,.4)
 	for part in [[Vector3(1.9,.62,.07),Vector3(0,1.35,0)],[Vector3(.1,1.75,.1),Vector3(-.8,.85,-.06)],[Vector3(.1,1.75,.1),Vector3(.8,.85,-.06)]]:
 		var box := BoxMesh.new()
 		box.size=part[0]
@@ -187,7 +189,7 @@ func _parking_lot() -> void:
 	var lot := _surface("Asphalt",plane,tar)
 	lot.position=_ground(LOT,.05)
 	var white := StandardMaterial3D.new()
-	white.albedo_color=Color(.72,.71,.64)
+	white.albedo_color=Color(.44,.42,.35)
 	white.roughness=1
 	var bay := PlaneMesh.new()
 	bay.size=Vector2(.13,5)
@@ -215,6 +217,7 @@ func _ruins() -> void:
 			var mat := StandardMaterial3D.new()
 			mat.albedo_texture=load("res://assets/env/pine_forest/%s_diff.jpg" % row[1])
 			mat.roughness=.95
+			mat.albedo_color=Color(.7,.68,.61)
 			skins[row[1]]=mat
 		var box := mesh.get_aabb()
 		var turn := Basis(Vector3.UP,row[3]).scaled(Vector3.ONE*row[4])
@@ -391,6 +394,117 @@ static func _fit(rng:RandomNumberGenerator, at:Vector3, up:Vector3, height:float
 	foot.y=box.position.y
 	return Transform3D(basis,at-basis*foot-up*height*.08)
 
+# Fit the Pine Forest scans against inaccessible cut faces. Keep the
+# outcrops above the floor and below the walkable rim. The ground remains
+# the collision surface. No rocks are scattered across the ravine route.
+func _outcrops(meshes:Dictionary,groups:Dictionary,boxes:Dictionary)->void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=27413
+	var batches:={"rock_a":[],"rock_b":[]}
+	for i in 7500:
+		var p:=Vector2(rng.randf_range(301.,392.),rng.randf_range(93.,222.))
+		var y:=Land.height(p)
+		if y>66. or Land.ravine_distance(p)>23.:continue
+		if y<30.3 and Land.grade(p)<.6 and Land.ravine_distance(p)>8.:
+			var foot:=_at(p,y)
+			if rng.randf()<.78:
+				groups.small_rock.append(_fit(rng,foot,Vector3.UP,rng.randf_range(.11,.39),boxes.small_rock))
+			else:
+				groups.roots.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*1.7),foot-Vector3.UP*.025))
+		if y<33. or Land.grade(p)<3.:continue
+		var normal:=Vector3(Land.height(p-Vector2(.5,0))-Land.height(p+Vector2(.5,0)),1.,Land.height(p-Vector2(0,.5))-Land.height(p+Vector2(0,.5))).normalized()
+		var id:="rock_a" if rng.randf()<.56 else "rock_b"
+		var box:AABB=meshes[id].get_aabb()
+		var scale_by:=minf(rng.randf_range(3.2,8.2),minf(y-30.,70.-y))
+		var align:=Basis(Quaternion(Vector3.UP,normal))*Basis(Vector3.UP,rng.randf()*TAU)
+		var basis:=align.scaled_local(Vector3(1.,.59,.87)*scale_by/box.size.y)
+		var at:=_at(p,y)-normal*scale_by*.18
+		batches[id].append(Transform3D(basis,at-basis*box.get_center()))
+	var mat:=ShaderMaterial.new()
+	mat.shader=preload("res://way/ledge.gdshader")
+	mat.set_shader_parameter("cliff",preload("res://assets/cc0/materials/rock_wall/diff.jpg"))
+	mat.set_shader_parameter("detail",preload("res://assets/cc0/materials/rock_wall/nor_gl.jpg"))
+	mat.set_shader_parameter("origin",PineForestBase.MAP_OFFSET)
+	for id in batches:
+		var ledge:Mesh=meshes[id].duplicate()
+		for i in ledge.get_surface_count():ledge.surface_set_material(i,mat)
+		EnvPolyhaven.cells(self,ledge,batches[id],"Ledge_"+id,0,82,22,true)
+
+# Group the existing low plants around trunks. Keep gaps along trails and
+# leave the meadow, dry heights, shops and quest clearings open.
+func _understory(groups:Dictionary,boxes:Dictionary)->void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=33157
+	var rows:=FileAccess.get_file_as_bytes(Land.DIR+"trees.bin").to_float32_array()
+	for i in range(0,rows.size(),5):
+		if rows[i]>1 or rng.randf()>.68:continue
+		var tree:=Vector2(rows[i+1],rows[i+2])
+		if Land.height(tree)>47 or Land.burned(tree)>.24 or Land.swamp(tree)>.25:continue
+		var center:=tree+Vector2.RIGHT.rotated(rows[i+4])*1.2
+		for j in 5:
+			var p:=center+Vector2(rng.randf_range(-1.35,1.35),rng.randf_range(-1.35,1.35))
+			if _near_trail.has(Vector2i(p.round())) or cleared(p) or Marsh.cleared(p) or p.distance_to(MEADOW)<15:continue
+			var y:=Land.height(p)
+			if Land._read(Land.levels,p)>y-.08 or Land.grade(p)>.76:continue
+			var at:=_at(p,y-.04)
+			if j<3:
+				var rot:=Basis(Vector3.UP,rng.randf()*TAU)
+				groups.fern.append(Transform3D(rot.scaled(Vector3.ONE*rng.randf_range(2.1,4.7)),at))
+			else:
+				groups.field_grass.append(_fit(rng,at,Vector3.UP,rng.randf_range(.33,.73),boxes.field_grass))
+
+# Work from the imported water samples so the plants follow the actual
+# bank. Leave the bridge landings, fords and mission entrances open.
+func _banks(groups:Dictionary,boxes:Dictionary)->void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=47233
+	for z in range(62,451,2):
+		for x in range(22,397,2):
+			var p:=Vector2(x,z)
+			var k:=(z-int(Land.corner.y))*Land.width+x-int(Land.corner.x)
+			var water:=Land.levels[k]
+			if water< -50. or absf(Land.heights[k]-water)>1.:continue
+			for j in 4:
+				var q:=p+Vector2(rng.randf_range(-1.7,1.7),rng.randf_range(-1.7,1.7))
+				if _near_trail.has(Vector2i(q.round())) or Marsh.cleared(q) or Land.grade(q)>.85:continue
+				if cleared(q) and q.distance_to(Vector2(248,253))>10.:continue
+				if Geometry2D.get_closest_point_to_segment(q,BRIDGE[0],BRIDGE[1]).distance_to(q)<2.:continue
+				var y:=Land.height(q)
+				if y<water-.08 or y>water+1.05:continue
+				var at:=_at(q,y)
+				if j==0:
+					groups.moss_rock.append(_fit(rng,at,Vector3.UP,rng.randf_range(.16,.39),boxes.moss_rock))
+				elif j==1 and y>water:
+					groups.fern.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(2.,4.)),at-Vector3.UP*.04))
+				else:
+					groups.field_grass.append(_fit(rng,at,Vector3.UP,rng.randf_range(.33,.86),boxes.field_grass))
+
+# Weathered edges around the hard surfaces. Placement follows the outside
+# of each footprint, keeping the asphalt, thresholds and loot clear.
+func _verges(groups:Dictionary,boxes:Dictionary)->void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=12731
+	for border:Vector4 in [Vector4(387,308,11.65,7.7),Vector4(182,340,12.3,10.9),Vector4(268.3,295.5,3.45,4.4),Vector4(297,392,3.55,4.45)]:
+		for j in 52:
+			var axis:=Vector2.RIGHT if j%2==0 else Vector2.DOWN
+			var side:=1. if j%4<2 else -1.
+			if border.x==268.3 and axis.x>0 and side>0:continue
+			if border.x==297 and axis.x>0 and side>0:continue
+			var extent:=Vector2(border.z,border.w)
+			var base:=Vector2(border.x,border.y)+(axis*side+axis.orthogonal()*rng.randf_range(-1.,1.))*extent
+			for i in 4:
+				var p:=base+axis*side*rng.randf_range(.08,1.6)+axis.orthogonal()*rng.randf_range(-.74,.74)
+				if _near_trail.has(Vector2i(p.round())):continue
+				var y:=Land.height(p)
+				if Land._read(Land.levels,p)>y-.15 or Land.grade(p)>.66:continue
+				var at:=_at(p,y)
+				if i==0:
+					groups.moss_rock.append(_fit(rng,at,Vector3.UP,rng.randf_range(.09,.32),boxes.moss_rock))
+				elif i==1:
+					groups.fern.append(_stand(p,y-.04,rng.randf()*TAU,rng.randf_range(1.5,3.2)))
+				else:
+					groups.field_grass.append(_fit(rng,at,Vector3.UP,rng.randf_range(.22,.62),boxes.field_grass))
+
 func _grow() -> void:
 	_mark_trails()
 	var rng := RandomNumberGenerator.new()
@@ -453,7 +567,24 @@ func _grow() -> void:
 		elif roll<.62: groups.fern.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*lerpf(2,4,tall)),at))
 		elif roll<.9: groups.field_grass.append(_fit(rng,at,up,lerpf(.4,.8,tall),boxes.field_grass))
 		elif roll<.93: groups.prairie_flower.append(_fit(rng,at,up,lerpf(.35,.6,tall),boxes.prairie_flower))
+	# Reclaim the perimeter of the abandoned school without hiding the door.
+	var verge:=RandomNumberGenerator.new()
+	verge.seed=94311
+	for i in 230:
+		var p:=Vector2(62,398)+Vector2.RIGHT.rotated(verge.randf()*TAU)*verge.randf_range(10.,17.5)
+		if absf(p.x-62.)<12.8 and absf(p.y-398.)<7.8:continue
+		if _near_trail.has(Vector2i(p.round())) or (p.y>398 and absf(p.x-58.85)<3.):continue
+		var y:=Land.height(p)
+		if Land._read(Land.levels,p)>y-.1 or Land.grade(p)>.8:continue
+		if i%4==0:
+			leaves["ElephantEar" if i%8==0 else "TropicFern01"].append(_stand(p,y-.08,verge.randf()*TAU,verge.randf_range(.7,1.25)))
+		else:
+			groups.fern.append(_stand(p,y-.05,verge.randf()*TAU,verge.randf_range(1.6,4.)))
 	_meadow(rng,groups,boxes)
+	_outcrops(meshes,groups,boxes)
+	_understory(groups,boxes)
+	_banks(groups,boxes)
+	_verges(groups,boxes)
 	var seen := {"prairie_flower":34,"field_grass":24,"small_rock":18,"moss_rock":22,"fern":20,"grass":12,"roots":12,"rock_a":42,"rock_b":42,"dead_tree":34}
 	for id in groups: EnvPolyhaven.cells(self,meshes[id],groups[id],"Low_"+id,0,seen[id],24)
 	for species in leaves:

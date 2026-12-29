@@ -112,6 +112,7 @@ func _gate_house() -> void:
 	house.position=_at(HOUSE)
 	add_child(house)
 	await house.build()
+	SetPiece.age_cabin(house)
 	for body in house.find_children("*","StaticBody3D",true,false):
 		body.add_to_group(World.NAV_GROUP)
 	# The house is hundreds of separate parts. Far away, draw only what shows its outline.

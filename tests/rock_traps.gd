@@ -23,11 +23,18 @@ func check() -> void:
 	game.set_process(false)
 	await physics_frame
 	var rocks:=[]
-	for shape in game.world.find_child("Trunks",true,false).get_children():
+	# The continuous map keeps its solid boulders under Places/Rocks.
+	# Trunks contains only tree cylinders and would silently check zero rocks.
+	var places:=game.world.find_child("Places",true,false) as Places
+	if not places or not places.has_node("Rocks"):
+		printerr("FAIL missing landscape rock collisions")
+		quit(2)
+		return
+	for shape in places.get_node("Rocks").get_children():
 		if shape.shape is ConvexPolygonShape3D: rocks.append(shape.global_position)
 	if rocks.is_empty():
-		print("PASS no rocks on the map yet")
-		quit()
+		printerr("FAIL no convex rock shapes found")
+		quit(2)
 		return
 	var body:=Player.new()
 	root.add_child(body)
@@ -39,6 +46,7 @@ func check() -> void:
 			var at:Vector3=game.world.on_terrain(rocks[i]+Vector3(.6,0,0).rotated(Vector3.UP,TAU*side/3+i),1.6)
 			if not PineForestBase.contains(at): continue
 			_rest(body,at)
+			for frame in 3:await physics_frame
 			for k in 45: body.move(Vector2(.06,0),STEP)
 			var settled:=body.position
 			checked+=1

@@ -132,3 +132,10 @@ The cascade uses the western reach of Poly Haven's existing Pine Forest river me
 - [Low Poly Camping Assets](https://opengameart.org/content/low-poly-camping-assets), OpenGameArt, CC0. The tent. Its canvas colours are faded in the game.
 - Montaigle ruins from Poly Haven's Pine Forest, CC0. `way/places/ruin_wall.glb` is `montaigle_ruins_01.obj` reduced from 29,342 to 11,149 triangles with gltfpack.
 - Poly Haven stools, fire pit, crates, trunks and stumps, the 3TD jetty, flowers and rocks, and the weathered bench, barrier, dumpster and pallet were already in the project.
+
+## Continuous landscape materials and vegetation
+
+- Poly Haven, [Snow 02](https://polyhaven.com/a/snow_02) and [Burned Ground 01](https://polyhaven.com/a/burned_ground_01), [CC0](https://polyhaven.com/license). The files in `way/soil/` are the publisher's 1K JPG diffuse and OpenGL normal maps. Harim blends snow into exposed rock by slope. The burn scar blends ash into the trail above the ravine.
+- The ravine ledges use the existing Pine Forest rock scans and the same rock wall color and normal maps as the surrounding cliff. Young firs use the existing `assets/env/trees/fir_b` model and its matching distant image. The tree positions and navigation bake are deterministic.
+- Bank and school vegetation reuse the existing Poly Haven ferns and roots, 3TD field grass, stones, elephant ears and tropical ferns. The timber surfaces use the original 3TD hut and jetty textures with lower reflectivity. The school retains the Tevy model and textures.
+- The Fallen Bird keeps its original helicopter geometry. Worn paint and metal use the existing ambientCG Metal032 diffuse and normal maps. The bare trees in the burn and swamp retain the fir model's original bark and branch geometry with the leaf surface omitted.

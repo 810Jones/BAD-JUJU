@@ -103,6 +103,8 @@ func uphill() -> void:
 func ravine() -> void:
 	var R=preload("res://way/farangi.gd")
 	body.position=game.world.on_terrain(R.WRECK)
+	# As in edges(), synchronize the capsule after a long test relocation.
+	for frame in 3:await physics_frame
 	for site in [R.SUPPLY,R.EVAC,R.MEDICAL,R.LAIR]:
 		var goal:Vector3=game.world.on_terrain(site)
 		var path:=PineForestBase.route(game.get_world_3d().navigation_map,body.position,goal)
@@ -111,6 +113,7 @@ func ravine() -> void:
 	for site in [R.WRECK,R.SUPPLY,R.EVAC,R.MEDICAL,R.LAIR]:
 		for turn in 8:
 			body.position=game.world.on_terrain(site)
+			for frame in 3:await physics_frame
 			for i in 240: step(Vector2.RIGHT.rotated(turn*TAU/8),R.contains_point)
 			if body.position.y>PineForestBase.MAP_OFFSET.y+38: fail("climbed out of the ravine at %s" % (body.position-PineForestBase.MAP_OFFSET))
 	print("ok   ravine, start to the lair")
