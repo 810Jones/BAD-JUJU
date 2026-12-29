@@ -1,18 +1,19 @@
 extends SceneTree
-# Plays the ten chapters from a new game to the final cutscene. The driver only
+# Plays the ten chapters, the school, the storm drain and the swamp, from a new game to the end. The driver only
 # does what a player can do: walk, swing the bat, press the interact button, pick
 # dialogue options, eat and heal. It never moves the player or edits the story.
 #
 # XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --headless --fixed-fps 60 --path . --script res://tests/story_playthrough.gd
 # Add "-- --seed=N" to vary spawns and combat. "--from=N" is a shortcut for working
 # on a later chapter: it starts chapter N (5 or higher) where chapter N-1 ended.
+# 11 starts after the last chapter, on the way to the school.
 
 const LIMIT := 5400.0
 
 class Driver extends DebugBot:
 	const LAB_LIFT := [Vector2(1,7.29),Vector2(5.94,7.28)]
 	# Dialogue choices that move the story on. Anything else is small talk.
-	const FORWARD := ["Take the watch","I'll clear the camp.","I can take it from here.","Let's get you back.","Stay on this frequency.","Lookout","Ride to Burned Heights","Read roster","Read ledger","Inspect flood valve","Descend to B2","Descend to B3","Return outside","Keep exploring"]
+	const FORWARD := ["Take the watch","I'll clear the camp.","I can take it from here.","Let's get you back.","Stay on this frequency.","Lookout","Ride to Burned Heights","Read roster","Read ledger","Open flood valve","Wade into the drain","Take the supplies","Take the note","Take the seal stone","Set the stone","Stay safe, Mara.","Descend to B2","Descend to B3","Return outside","Keep exploring"]
 	var story:Node
 	var chapter := -1
 	var chapter_at := 0.0
@@ -26,6 +27,7 @@ class Driver extends DebugBot:
 	var log_t := 0.0
 	var failed := ""
 	var times := {}
+	var swamp := -1
 	var snag_t := 8.0
 	var snag_at := Vector3.INF
 
@@ -82,9 +84,22 @@ class Driver extends DebugBot:
 		if g.has_meta("jones_lab"):
 			_lab(delta)
 			return
+		if g.has_meta("school_drain"):
+			if story.drain.prompt()=="Wade out to the swamp" and press<=0:
+				press=1
+				note("press: Wade out to the swamp")
+				g._interact()
+			dir=Vector2(clampf(SchoolDrain.ORIGIN.x-at.x,-1,1),1)
+			return
 		if _brawl(delta): return
 		var prompt:String=story._prompt()
-		if prompt!="" and prompt not in ["Talk to Lusth","Enter food truck gun shop","Ride mine lift"] and (prompt!="Enter abandoned school" or st.step=="complete") and press<=0:
+		if prompt=="" and g.has_node("MarshStory"):
+			prompt=g.get_node("MarshStory").prompt()
+			var step:int=g.run.marsh.step
+			if step!=swamp:
+				note("swamp step %d of 7" % (step+1))
+				swamp=step
+		if prompt!="" and prompt not in ["Talk to Lusth","Enter food truck gun shop","Ride mine lift","Enter the storm drain","Talk to Mara"] and (prompt!="Enter abandoned school" or (st.step=="complete" and not g.run.get("school_passed",false))) and press<=0:
 			if prompt!="Enter Jones’s lair" or g.run.get("lift_open",false):
 				note("press: "+prompt)
 				press=.6
@@ -97,7 +112,7 @@ class Driver extends DebugBot:
 		press=.5
 		var options:Array=story.choice_box.get_children()
 		for b in options:
-			if b.text in FORWARD and not (b.text=="Return outside" and options.any(func(o):return o.text.begins_with("Descend") or o.text.begins_with("Read") or o.text.begins_with("Inspect"))):
+			if b.text in FORWARD and not (b.text=="Return outside" and options.any(func(o):return o.text.begins_with("Descend") or o.text.begins_with("Read") or o.text.begins_with("Open flood") or o.text.begins_with("Wade"))):
 				note("say: "+b.text)
 				b.pressed.emit()
 				return
@@ -117,7 +132,7 @@ class Driver extends DebugBot:
 		for z in g.zombies:
 			if z.dead: continue
 			var d:float=z.position.distance_to(g.player.position)
-			var seek:=22.0 if z.get_meta("forest_wave",-1)==chapter else 5.0
+			var seek:=22.0 if z.get_meta("forest_wave",-1) in [chapter,MarshStory.WAVE] else 5.0
 			if d<seek and d<near:
 				near=d
 				foe=z
@@ -256,7 +271,7 @@ func play() -> void:
 		printerr("FAIL chapter %d: %s" % [driver.chapter+1,driver.failed])
 		quit(1)
 		return
-	print("PASS story played from "+("the ravine" if from<5 else "chapter %d" % from)+" to the demo ending, %d deaths" % driver.stats.deaths)
+	print("PASS story played from "+("the ravine" if from<5 else "chapter %d" % from)+" to the end of the swamp, %d deaths" % driver.stats.deaths)
 	quit()
 
 func _skip_to(game:Node,chapter:int) -> void:

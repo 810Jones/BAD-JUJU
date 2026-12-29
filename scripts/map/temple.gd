@@ -29,10 +29,15 @@ var levels: Array[Node3D] = []
 var _rng: = RandomNumberGenerator.new()
 
 
-func _init() -> void :
+# On the player map only the ruin above ground stands. Its stairs are walled over.
+var surface_only: = false
+
+func _init(only_surface: = false) -> void :
+	surface_only = only_surface
 	_rng.seed = 4417
 	set_meta("piece", "temple")
 	_build_surface()
+	if surface_only: return
 	for k in range(1, LEVEL_Y.size()):
 		_build_chamber(k)
 	_build_far_proxy()
@@ -99,16 +104,17 @@ func _build_surface() -> void :
 	var moss: = TempleKit.Batch.new()
 	var y0: float = LEVEL_Y[0]
 
-	TempleKit.slab(floor_b, sb, - HALF, SHAFT_X0, - HALF, HALF, y0 - SLAB, y0, STRIP_A)
+	TempleKit.slab(floor_b, sb, - HALF, SHAFT_X0, - HALF, HALF, y0 - SLAB, y0, Rect2() if surface_only else STRIP_A)
 
-	TempleKit.slab(floor_b, sb, SHAFT_X0, SHAFT_X1, - SHAFT_Z, SHAFT_Z, y0 - SLAB, y0, SHAFT_HOLE)
+	TempleKit.slab(floor_b, sb, SHAFT_X0, SHAFT_X1, - SHAFT_Z, SHAFT_Z, y0 - SLAB, y0, Rect2() if surface_only else SHAFT_HOLE)
 	TempleKit.slab(floor_b, sb, SHAFT_X0, HALF, - HALF, - SHAFT_Z, y0 - SLAB, y0)
 	TempleKit.slab(floor_b, sb, SHAFT_X0, HALF, SHAFT_Z, HALF, y0 - SLAB, y0)
-	var hz0: float = SHAFT_HOLE.position.y
-	var hz1: float = SHAFT_HOLE.end.y
-	TempleKit.solid(floor_b, sb, Vector3(SHAFT_X0 - 0.15, y0 + 0.3, (hz0 + hz1) * 0.5), Vector3(0.3, 0.6, hz1 - hz0))
-	TempleKit.solid(floor_b, sb, Vector3(SHAFT_HOLE.end.x + 0.15, y0 + 0.3, (hz0 + hz1) * 0.5), Vector3(0.3, 0.6, hz1 - hz0))
-	TempleKit.solid(floor_b, sb, Vector3((SHAFT_X0 + SHAFT_HOLE.end.x) * 0.5, y0 + 0.3, hz0 - 0.15), Vector3(SHAFT_HOLE.size.x + 0.6, 0.6, 0.3))
+	if not surface_only:
+		var hz0: float = SHAFT_HOLE.position.y
+		var hz1: float = SHAFT_HOLE.end.y
+		TempleKit.solid(floor_b, sb, Vector3(SHAFT_X0 - 0.15, y0 + 0.3, (hz0 + hz1) * 0.5), Vector3(0.3, 0.6, hz1 - hz0))
+		TempleKit.solid(floor_b, sb, Vector3(SHAFT_HOLE.end.x + 0.15, y0 + 0.3, (hz0 + hz1) * 0.5), Vector3(0.3, 0.6, hz1 - hz0))
+		TempleKit.solid(floor_b, sb, Vector3((SHAFT_X0 + SHAFT_HOLE.end.x) * 0.5, y0 + 0.3, hz0 - 0.15), Vector3(SHAFT_HOLE.size.x + 0.6, 0.6, 0.3))
 
 	var walls: Array = [
 		[-8.0, -3.0, -8.0, -7.2, 3.2], [-3.0, 3.0, -8.0, -7.2, 4.0], [3.0, 8.0, -8.0, -7.2, 2.4], 
@@ -164,11 +170,11 @@ func _build_surface() -> void :
 	TempleKit.solid(stone, sb, Vector3(5.0, y0 + 1.5, 6.45), Vector3(0.6, 3.0, 0.6))
 	stone.box(Vector3(5.0, y0 + 3.3, 4.75), Vector3(0.8, 0.6, 4.2))
 	TempleKit.vines(moss, _rng, Vector3(5.4, 0, 2.9), Vector3(5.4, 0, 6.6), y0 + 3.0, 1.6, Vector3(1, 0, 0), 9)
-	_hole_rails(stone, sb, 0)
+	if not surface_only: _hole_rails(stone, sb, 0)
 
 	for i in 22:
 		var mp: = Vector3(_rng.randf_range(-7.0, 7.0), y0 + 0.015, _rng.randf_range(-7.0, 7.0))
-		if STRIP_A.grow(0.3).has_point(Vector2(mp.x, mp.z)) or SHAFT_HOLE.grow(0.4).has_point(Vector2(mp.x, mp.z)):
+		if not surface_only and STRIP_A.grow(0.3).has_point(Vector2(mp.x, mp.z)) or not surface_only and SHAFT_HOLE.grow(0.4).has_point(Vector2(mp.x, mp.z)):
 			continue
 		moss.box(mp, Vector3(_rng.randf_range(0.8, 2.4), 0.03, _rng.randf_range(0.8, 2.4)), Basis(Vector3.UP, _rng.randf() * TAU))
 	TempleKit.instance(lv, "Stone", stone, TempleKit.mat("mossy_rock", LIGHT[0]), 0.0, NEAR_END)

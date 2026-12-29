@@ -1,8 +1,8 @@
-# The map: how it is made, and what is left to dress
+# The map: how it is made and where everything is
 
 Brandonn's player map is now one continuous ground: Harim, the Burned Heights and the ravine
-inside them, the pine forest, the jungle and the swamp. Shapes, heights and positions are done.
-Dressing is not.
+inside them, the pine forest, the jungle and the swamp. Ground, places and
+story are all in and can be walked and played from start to end.
 
 ## Coordinates
 Map point = `x` east, `z` south, height above the swamp, all in metres, the same numbers as
@@ -52,26 +52,35 @@ markers will walk through the new thing:
 | Above Bolan (332, 424) | Army survey sign |
 | School (62, 398) | The school. It is not on the picture; it stands at the jungle's edge beside the swamp, with a waist-deep channel from its bank to the swamp at (20, 408) |
 
-## Needs dressing
-Level and empty: Naos temple, Kfar stilt village, Vythos, Xylo logging camp, Horvot ruins, Livadi
-meadow, Agam boathouse, both campsites, the Telos parking lot, the ranger station building, the
-rope bridge, the fallen log, the ten benches (`bench_view` in `land.json` says which way each one
-looks), rocks, undergrowth, flowers and falls spray. Trees are the models already in the game,
-scattered by region from `way/map/trees.bin`.
+## The places
+| Where | What stands there | Code |
+|---|---|---|
+| Naos | The temple ruin above ground, seven rings on its floor. Its stairs down are walled over | `Places._temple` |
+| Fylakas | Ranger cabin you can walk into, facing the camp | `_ranger_station` |
+| Telos | Cracked parking lot, wrecks, barriers at the road's end | `_parking_lot` |
+| Horvot | Broken stone walls around an open court with the salvage | `_ruins` |
+| Livadi | Flower drifts in tall grass | `_meadow` |
+| Agam | Cabin, roofed jetty and rowing boats | `_boathouse` |
+| Xylo | Cabin, log stacks, stumps, workbench | `_logging_camp` |
+| Campsites | Tents, fire pit, stools, supplies | `_campsite` |
+| Rope Bridge, Fallen Log | Both can be crossed; the ford beside each still works | `_bridge`, `_fallen_log` |
+| Benches | One at each spot in `bench_view` in `land.json` | `_benches` |
+| Kfar, Vythos and the rest of the swamp | Stilt village, survey truck, drum island, the Drowned End | `way/marsh.gd` |
 
-The earlier dressing of the smaller map (falls banks, meadow, jetty, undergrowth) was tied to
-ground that no longer exists, so it was taken out. It is all in commit `2003f5f`: `way/harim.gd`,
-`way/mapal.gd`, `way/park_habitats.gd`, `scripts/map/pine_forest_base.gd`. The models are still here.
+`way/places.gd` holds the first eleven rows and scatters rocks, plants and falls spray. `way/set_piece.gd`
+has the shared tools for setting models down. `CLEAR` in both files keeps trees and plants out of the
+places. Anything solid that moves needs `tools/map/bake.gd` run again.
 
 ## The swamp
-It can be walked now, knee deep between the islands. Brandonn's plan is that draining the school
-reveals it. `SWAMP_NEEDS_SCHOOL` at the top of `way/land.gd` shuts it until `run.school_passed` is
-set; nothing sets that yet, so it stays `false` until the drain is built. The seven story steps in
-draft pull request 3 use the old marsh and have to be moved here.
+Shut until the school is finished: `SWAMP_NEEDS_SCHOOL` in `way/land.gd` checks `run.school_passed`.
+On the school's third level down the valve drains the flooded rooms to the waist
+(`way/school_drain.gd`), and the storm drain leads out to the swamp at (25, 407). The seven story steps
+are in `way/marsh_story.gd`. The game ends after the last one.
 
 ## Checks
 All need `XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX)`.
-- `tests/walk_map.gd` walks a player to every named place and pushes them at the edges
+- `tests/walk_map.gd` walks a player to every named place, into every cabin, checks every crate, and pushes them at the edges
+- `tests/swamp.gd` is the way in through the drain, saving and waking up there
 - `tests/farangi.gd`, `tests/clothing_stores.gd`, `tests/story_playthrough.gd`
 - `tests/landscape_views.gd` takes pictures; `-- above` is the whole map
 - `tests/draw_load.gd` counts what is drawn on phone settings

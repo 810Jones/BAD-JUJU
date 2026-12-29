@@ -94,7 +94,8 @@ static func _xz_ok(a: Variant) -> bool:
 
 
 static func _in_world(x: float, z: float) -> Array:
-	var wr: Rect2 = Expansions.WORLD
+	# The old world, plus the whole player map west of it.
+	var wr: Rect2 = Expansions.WORLD.merge(Rect2(PineForestBase.MAP_OFFSET.x-136,PineForestBase.MAP_OFFSET.z-24,553,505))
 	return [clampf(x, wr.position.x, wr.end.x), clampf(z, wr.position.y, wr.end.y)]
 
 

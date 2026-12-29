@@ -318,7 +318,7 @@ def pad(x, z, h, r, blend=6.0):
     k = ss(r+blend, r, d)*ss(-1, 2, water_d if r > 4 or blend > 6 else water_d+3)
     g = g*(1-k)+h*k
 for n, r in PADS.items():
-    x, h, z = PLACES[n]; pad(x, z, h, r, 14.0 if n == 'South woods' else 6.0 if r > 4 else 3.0)
+    x, h, z = PLACES[n]; pad(x, z, h, r, 14.0 if n == 'South woods' else 9.0 if n == 'North park clearing' else 6.0 if r > 4 else 3.0)
 pad(332, 424, 11.8, 6)      # story: the Army survey sign above the sinkhole
 pad(plan.SCHOOL[0], plan.SCHOOL[2], plan.SCHOOL[1], 17, 7)
 # the drain's mouth: a waist-deep cut from the school's bank into the swamp

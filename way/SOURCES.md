@@ -123,3 +123,12 @@ The existing [3TD Starter Pack 1](https://opengameart.org/content/3td-starter-pa
 ## Mapal and the overlook
 
 The cascade uses the western reach of Poly Haven's existing Pine Forest river mesh. The reach is rotated, stretched through the lower bend and fitted to ambientCG Terrain 002. The imported mountain vertices supply both the visible bed and the ground collision. Poly Haven rock scans, roots, ferns and mossy rock maps dress the banks. The moving whitewater uses the luminance of Kenney's CC0 Particle Pack smoke_04. These are the same sources linked above.
+
+## Places on the full map
+
+`way/places.gd` sets these down. Everything is CC0.
+
+- [Wooden Bridge](https://opengameart.org/content/wooden-bridge-0), OpenGameArt, CC0. The rope bridge, `way/places/rope_bridge.obj`, unchanged.
+- [Low Poly Camping Assets](https://opengameart.org/content/low-poly-camping-assets), OpenGameArt, CC0. The tent. Its canvas colours are faded in the game.
+- Montaigle ruins from Poly Haven's Pine Forest, CC0. `way/places/ruin_wall.glb` is `montaigle_ruins_01.obj` reduced from 29,342 to 11,149 triangles with gltfpack.
+- Poly Haven stools, fire pit, crates, trunks and stumps, the 3TD jetty, flowers and rocks, and the weathered bench, barrier, dumpster and pallet were already in the project.

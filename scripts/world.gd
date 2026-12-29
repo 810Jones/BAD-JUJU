@@ -180,6 +180,12 @@ func _build_pine_forest(on_step: Callable) -> void:
 	west = WestValley.new()
 	terrain.add_child(west)
 	await west.build(self)
+	var marsh := Marsh.new()
+	terrain.add_child(marsh)
+	marsh.build(self)
+	var places := Places.new()
+	terrain.add_child(places)
+	await places.build(self)
 	var ravine := preload("res://way/farangi.tscn").instantiate()
 	ravine.position = ravine.OFFSET
 	add_child(ravine)
@@ -215,7 +221,7 @@ func _build_pine_forest(on_step: Callable) -> void:
 		nav.cell_height = .25
 		nav.agent_radius = .5
 		nav.agent_max_climb = .5
-		nav.agent_max_slope = 50.0
+		nav.agent_max_slope = 46.0   # keeps the infected on the trails instead of the steep shortcuts
 		nav.filter_baking_aabb = AABB(terrain.position+Vector3(-126,-6,4),Vector3(530,140,464))
 		nav_region.bake_navigation_mesh(true)
 		await nav_region.bake_finished
@@ -231,6 +237,22 @@ func _build_pine_forest(on_step: Callable) -> void:
 	bake_ms = Time.get_ticks_msec() - start
 	print("load: map ready in %d ms" % bake_ms)
 	on_step.call("Ready", 1.0)
+
+# A searchable crate at a map point with its height, for finished places.
+func set_down_crate(at:Vector3, yaw:float, tier:="common") -> LootMarker:
+	var m := LootMarker.new()
+	m.tier=tier
+	m.theme="forest"
+	m.position=PineForestBase.MAP_OFFSET+at
+	add_child(m)
+	m.set_theme("forest")
+	var prop := LootFlow.gear_crate()
+	prop.position=m.position
+	prop.rotation.y=yaw
+	prop.set_meta("full_scale",1.0)
+	add_child(prop)
+	m.prop=prop
+	return m
 
 const MAP_PATHS := "res://way/map/paths.res"
 

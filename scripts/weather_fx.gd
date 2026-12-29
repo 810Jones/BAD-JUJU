@@ -283,7 +283,7 @@ func update(delta: float) -> void :
 	L = _overcast(L)
 	_update_visibility(delta, L)
 	_update_campfires(delta)
-	if not game.has_meta("jones_lab"):
+	if not game.indoors():
 		_update_cold(delta)
 		_update_lightning(delta)
 	_update_precip(delta)
@@ -306,7 +306,7 @@ func update(delta: float) -> void :
 			game.audio.play("thunder", null, _thunder[i].db, 0.1)
 			_thunder.remove_at(i)
 
-	sun.visible=not game.has_meta("jones_lab")
+	sun.visible=not game.indoors()
 	var flash: = flash_level(_flash_t, game.ui.reduced_flash)
 	_sun_base += (L.sun - _sun_base) * k
 	sun.light_energy = _sun_base + 5.0 * flash
@@ -422,7 +422,7 @@ func _update_visibility(delta: float, L: Dictionary) -> void :
 			_fog_tint = _fog_tint.lerp(Color("928e84")*daylight,pass_fog)
 	var k: = minf(1.0, delta * (5.0 if pass_fog>.3 else 1.5))
 	env.fog_density = lerpf(0.9, 1.0, 1.0 - _vis)
-	if game.mode=="play" and game.world.pine_soil and not game.has_meta("jones_lab") and not preload("res://way/farangi.gd").active(game.run):
+	if game.mode=="play" and game.world.pine_soil and not game.indoors() and not preload("res://way/farangi.gd").active(game.run):
 		env.fog_enabled=true
 		env.fog_density=1.
 		landscape_sky(L.sun,_vis*(1.-pass_fog))
@@ -439,7 +439,7 @@ func is_raining() -> bool:
 
 
 func _update_precip(delta: float) -> void :
-	if game.has_meta("jones_lab") or game.mode != "play" or game.run.is_empty():
+	if game.indoors() or game.mode != "play" or game.run.is_empty():
 		precip = {"kind": "", "level": 0.0, "stage": "", "storm": false, "wind": 0.0}
 	else:
 		precip = Season.precip(game.run.day, game.cycle.phase, game.cycle.frac())
@@ -769,7 +769,7 @@ static func seasonal_leaves(src: Image, season: String) -> Image:
 
 var cinders:Array[Sprite3D]=[]
 func _update_ash() -> void:
-	var outdoors:bool=game.mode=="play" and not game.has_meta("jones_lab") and not game.has_meta("riding_lift")
+	var outdoors:bool=game.mode=="play" and not game.indoors() and not game.has_meta("riding_lift")
 	var active:bool=outdoors and (PineForestBase.on_heights(game.player.position) or preload("res://way/farangi.gd").active(game.run))
 	if active and cinders.is_empty():
 		for i in 46:
