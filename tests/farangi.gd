@@ -63,10 +63,20 @@ func test():
 			if not z.dead and z.get_meta("forest_wave",-1)==1:game._damage_zombie(z,999,z.position)
 		if game.run.forest_story.chapter==2:break
 	for site in [R.SUPPLY,R.MEDICAL,R.LAIR]:
+		var previous_capacity:=Carry.capacity(game.run)
+		if site!=R.LAIR:
+			var room:=previous_capacity-Carry.weight(game.run)
+			if room<0:quit(23);return
+			Carry.add_item(game.run,"nails",room)
 		game.player.position=game.world.on_terrain(site)
 		print("CHECK action ",story._prompt()," ",game.run.forest_story.chapter)
 		game._interact()
 		await process_frame
+		if site!=R.LAIR:
+			var expected:=previous_capacity+(6 if site==R.SUPPLY else 4)
+			if Carry.capacity(game.run)!=expected or Carry.weight(game.run)>expected:quit(24);return
+			if Carry.capacity(Profile.read_with_backup(game.run_path).run)!=expected:quit(25);return
+			print("PASS full pack at ",site," now ",Carry.weight(game.run),"/",expected)
 	if story._dialogue_kind!="jones_departure":quit(2);return
 	if game.run.forest_story.get("lift_parts",0)!=2: quit(6);return
 	story._finish_jones_departure()

@@ -1196,7 +1196,7 @@ func _advance(st:Dictionary) -> void:
 		game.profile.coins += payout
 		if game.bot:
 			game.bot.record("missions", payout)
-		game.ui.toast("%s complete • +$%d" % [TITLES[i], payout])
+		game.ui.toast("%s complete • +$%d" % [TITLES[i], payout] + (" · Medic pouch +4" if i==2 else ""))
 		game._update_hud()
 		if i == 5:
 			st.generator_unlocked = true
@@ -1230,7 +1230,7 @@ func _search() -> bool:
 		2:
 			if Ravine.active(game.run):
 				st.lift_parts = n+1
-				game.ui.toast("Lift relay recovered • 1/2" if n==0 else "Lift fuse recovered • 2/2")
+				game.ui.toast("Lift relay · Ration pouch +6 capacity" if n==0 else "Lift fuse · Medic pouch +4 capacity")
 			if n == 0: game.run.food += 3
 			else:
 				game.run.medicine += 2

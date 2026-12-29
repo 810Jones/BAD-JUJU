@@ -87,14 +87,14 @@ class Driver extends DebugBot:
 			var balance:int=g.profile.coins
 			var weight:=Carry.weight(g.run)
 			g.ui.loot_fit_btn.pressed.emit()
-			if Carry.weight(g.run)>maxi(weight,Carry.LIMIT):
+			if Carry.weight(g.run)>maxi(weight,Carry.capacity(g.run)):
 				failed="Take what fits exceeded pack capacity"
 				return
 			if is_instance_valid(g.loot.open_loot):
 				full_stops+=1
 				g.ui.loot_leave_btn.pressed.emit()
 			if name!="" or balance!=g.profile.coins:
-				note("Search %s +$%d, carrying %d/%d"%[name if name!="" else "drop",g.profile.coins-balance,Carry.weight(g.run),Carry.LIMIT])
+				note("Search %s +$%d, carrying %d/%d"%[name if name!="" else "drop",g.profile.coins-balance,Carry.weight(g.run),Carry.capacity(g.run)])
 			return
 		var at:Vector3=g.player.position
 		if last!=Vector3.INF and last.distance_to(at)<3: walked+=last.distance_to(at)
@@ -135,7 +135,13 @@ class Driver extends DebugBot:
 			if prompt!="Enter Jones’s lair" or g.run.get("lift_open",false):
 				note("press: "+prompt)
 				press=.6
+				var truck:=prompt in ["Search supply truck","Search medical truck"]
+				var within_limit:=truck and Carry.weight(g.run)<=Carry.capacity(g.run)
 				g._interact()
+				if truck:
+					note("Truck supplies packed %d/%d"%[Carry.weight(g.run),Carry.capacity(g.run)])
+					if within_limit and Carry.weight(g.run)>Carry.capacity(g.run):
+						failed="Required truck supplies overloaded the player"
 				return
 		_walk(delta)
 

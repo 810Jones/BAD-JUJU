@@ -77,3 +77,18 @@ successful outdoor transaction. Workbenches and indoor shops do not offer orders
 Run tools/check.sh for the trading regression. It uses an isolated save and sets
 the post-rescue chapter directly. For release testing, also play through the rescue,
 trade, reload, and return the next day on a physical phone.
+
+## Backpack progression
+
+A new run starts with 30 carrying capacity. Discovering 1, 3, 6, 10 and 15
+different named supply locations adds six each time. The Bag shows progress.
+Reopening another crate at the same location or waiting for a refill cannot
+earn a second upgrade. Loading a previous save credits its searched locations.
+
+Chapter three adds six capacity at the supply truck and four at the medical
+truck. This covers the required supplies even with a full pack. The maximum
+with both trucks and all exploration milestones is 70.
+
+Use tests/park_loot.gd for milestones and tests/farangi.gd for full-pack
+truck searches. Append `-- --scavenge` to the isolated story playthrough
+command to exercise Take what fits along the route and log cash and weight.

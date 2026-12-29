@@ -1525,7 +1525,7 @@ func _update_hud() -> void :
 		"clock": "%d:%02d to %s" % [int(cycle.length() - cycle.t) / 60, int(cycle.length() - cycle.t) % 60, "dawn" if cycle.phase == "night" else "night"], 
 		"hp": run.hp, "max_hp": _max_hp(), "hunger": run.hunger, "money": profile.coins, 
 		"day": run.day, "clip": _clip(), "reserve": _reserve(), "reloading_flag": 1 if run.reloading > 0 else 0, 
-		"weight": Carry.weight(run), "weight_limit": Carry.LIMIT,
+		"weight": Carry.weight(run), "weight_limit": Carry.capacity(run),
 		"recovery_left":respawn_grace,
 		"level": profile.level(), "xp": profile.xp - Profile.xp_to_reach(profile.level()), 
 		"xp_next": Profile.xp_to_reach(profile.level() + 1) - Profile.xp_to_reach(profile.level()), "food": LootFlow.edible_count(run), 
@@ -3056,7 +3056,7 @@ func _update_player(delta: float) -> void :
 	if Input.is_key_pressed(KEY_CTRL): world_dir*=0.44
 	if bot:
 		world_dir = Vector3(bot.dir.x, 0, bot.dir.y)
-	player.speed_mult = Carry.speed_factor(Carry.weight(run)) * weather.move_factor(player.position) * (env_world.move_factor(player.position) if env_world else 1.0)
+	player.speed_mult = Carry.speed_factor(Carry.weight(run),Carry.capacity(run)) * weather.move_factor(player.position) * (env_world.move_factor(player.position) if env_world else 1.0)
 	if coop != null and coop.is_networked() and coop.role == CoopSession.Role.HOST:
 		coop.set_local_input(Vector2(world_dir.x, world_dir.z), _fire_held())
 	var previous := player.position
@@ -6094,7 +6094,7 @@ func _coop_client_input(delta: float) -> void :
 	coop.set_local_input(Vector2(world_dir.x, world_dir.z), _fire_held(), AnimHooks.input_extras(self))
 	if coop_test and _coop_test_phase == "client_move":
 		coop.set_local_input(Vector2(1, 0), false)
-	player.speed_mult = Carry.speed_factor(Carry.weight(run)) * (env_world.move_factor(player.position) if env_world else 1.0)
+	player.speed_mult = Carry.speed_factor(Carry.weight(run),Carry.capacity(run)) * (env_world.move_factor(player.position) if env_world else 1.0)
 	AnimHooks.drive_local(self, player.move(Vector2(world_dir.x, world_dir.z), delta), delta)
 
 

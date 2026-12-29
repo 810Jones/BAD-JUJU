@@ -56,6 +56,8 @@ func _update_loot() -> void :
 					finds.append(LootTable.find("medicine",1,"uncommon"))
 				if game.profile.add_xp(100): game._on_level_up()
 			if not m.cache_name.is_empty():
+				if Carry.discover(game.run,m.cache_name):
+					game.ui.toast("Pack upgraded · Capacity %d (+%d)"%[Carry.capacity(game.run),Carry.PACK_GAIN])
 				if game.run.has("forest_story"):game.run.forest_story.found_cache=true
 				LootTable.provision_cache(finds,m.cache_name,m.searched_day<0,m.tier=="rare")
 			m.contents = finds
@@ -85,7 +87,7 @@ func _show_loot() -> void :
 		else:detail+=" · weight %d"%fw
 		rows.append({"text": _find_name(f), "sub":detail,
 			"color": LootTable.RARITY_COLORS[f.rarity]})
-	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, "Carrying %d/%d" % [w, Carry.LIMIT], w > Carry.LIMIT, false, LootTable.CACHE_NOTES.get(open_loot.cache_name,""))
+	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, "Carrying %d/%d" % [w, Carry.capacity(game.run)], w > Carry.capacity(game.run), false, LootTable.CACHE_NOTES.get(open_loot.cache_name,""))
 
 
 func _loot_title(m: LootMarker, tier: = "common") -> String:
@@ -281,8 +283,8 @@ func _show_bag() -> void :
 		rows.append({"text":text,"sub":"Tap to drop · "+detail,"color":Color.WHITE})
 	if rows.is_empty():
 		rows.append({"text": "Nothing to drop", "sub": "", "color": Color("a39785")})
-	game.ui.show_loot("Bag", rows, "Carrying %d/%d · warmth %d/%d" % [w, Carry.LIMIT, Clothing.warmth(game.run), Clothing.max_warmth()], 
-		w > Carry.LIMIT, true)
+	game.ui.show_loot("Bag", rows, "Carrying %d/%d · warmth %d/%d" % [w, Carry.capacity(game.run), Clothing.warmth(game.run), Clothing.max_warmth()],
+		w > Carry.capacity(game.run), true, Carry.pack_progress(game.run))
 
 
 
@@ -403,7 +405,7 @@ static func _fits(run:Dictionary,f:Dictionary,quantity:int)->bool:
 	var part:=f.duplicate()
 	part.amount=quantity
 	_store_item(preview,part)
-	return Carry.weight(preview)<=maxi(Carry.LIMIT,Carry.weight(run))
+	return Carry.weight(preview)<=maxi(Carry.capacity(run),Carry.weight(run))
 
 static func fitting_count(run:Dictionary,f:Dictionary)->int:
 	if f.item=="cash":return int(f.amount)
@@ -650,6 +652,7 @@ func _restore_loot_state() -> void :
 	BaseRepair.show_pieces(game.world.barricade_pieces, BaseRepair.hp(game.run))
 	for m: LootMarker in markers:
 		m.searched_day = int(game.run.loot_searched.get(LootTable.key(m.position), -1))
+		if m.searched_day>=0:Carry.discover(game.run,m.cache_name)
 		m.restore_cache(game.run)
 		if m.searched_day>=0 and m.cache_name!="" and game.run.get("supply_pin","")==LootTable.key(m.position):
 			game.ui.minimap.supply_target=m.position

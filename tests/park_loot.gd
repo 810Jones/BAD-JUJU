@@ -7,6 +7,12 @@ func _initialize()->void:
 	check.call_deferred()
 
 func check()->void:
+	var pack:={}
+	if Carry.capacity(pack)!=30 or Carry.discover(pack,""):quit(37);return
+	for i in range(1,17):
+		if Carry.discover(pack,str(i))!=(i in [1,3,6,10,15]):quit(38);return
+		if Carry.discover(pack,str(i)):quit(39);return
+	if Carry.capacity(pack)!=60 or Carry.speed_factor(60,Carry.capacity(pack))!=1.0 or Carry.speed_factor(61,Carry.capacity(pack))>=1.0:quit(40);return
 	for old in [0,1,2,6,7]:
 		var saved:={"forest_story":{"tutorial_stage":old}}
 		var expected_stage:int=old if old<2 else old+2
@@ -49,6 +55,7 @@ func check()->void:
 	flow._update_loot()
 	var key:=LootTable.key(target.position)
 	var discovered:Dictionary=Profile.read_with_backup(game.run_path)
+	if Carry.capacity(discovered.run)!=36:quit(41);return
 	var first_roll:=target.contents.duplicate(true)
 	target.restore_cache(discovered.get("run",{}))
 	if target.contents!=first_roll:quit(28);return
@@ -93,6 +100,9 @@ func check()->void:
 	flow._restore_loot_state()
 	if game.ui.minimap.supply_target!=target.position:quit(24);return
 	if target.contents!=rest:quit(9);return
+	game.run.erase("supply_sites")
+	flow._restore_loot_state()
+	if Carry.capacity(game.run)!=36:quit(42);return
 	flow._update_loot()
 	flow._take_all_loot()
 	var empty:Dictionary=Profile.read_with_backup(game.run_path)
@@ -108,6 +118,8 @@ func check()->void:
 	LootTable.provision_cache(refill,target.cache_name,false,true)
 	flow._update_loot()
 	if target.contents!=refill:quit(11);return
+	if Carry.capacity(game.run)!=36:quit(43);return
+	print("PASS pack milestones, save migration, repeat searches and refill")
 	# Two free units. The rare medicine wins over common food, cash is
 	# weightless, and exactly two of five doses should fit.
 	game.run.food=0
@@ -119,14 +131,14 @@ func check()->void:
 	game.run.melee_owned=[]
 	game.run.pistol_owned=false
 	game.run.worn={}
-	game.run.items.nails=Carry.LIMIT-Carry.weight(game.run)-2
+	game.run.items.nails=Carry.capacity(game.run)-Carry.weight(game.run)-2
 	target.contents=[LootTable.find("food",1,"common"),LootTable.find("medicine",5,"rare"),LootTable.find("cash",17,"common")]
 	var coins:int=game.profile.coins
 	game.ui.loot_fit.emit()
 	if game.profile.coins!=coins+17 or game.run.medicine!=2 or game.run.food!=0:quit(16);return
-	if Carry.weight(game.run)!=Carry.LIMIT or target.contents.size()!=2 or target.contents.back().amount!=3:quit(17);return
+	if Carry.weight(game.run)!=Carry.capacity(game.run) or target.contents.size()!=2 or target.contents.back().amount!=3:quit(17);return
 	game.ui.loot_fit.emit()
-	if game.profile.coins!=coins+17 or Carry.weight(game.run)!=Carry.LIMIT:quit(18);return
+	if game.profile.coins!=coins+17 or Carry.weight(game.run)!=Carry.capacity(game.run):quit(18);return
 	if not game._load_run():quit(31);return
 	flow._restore_loot_state()
 	if game.run.medicine!=2 or target.contents.size()!=2 or target.contents.back().amount!=3:quit(32);return

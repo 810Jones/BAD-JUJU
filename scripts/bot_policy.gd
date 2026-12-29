@@ -126,7 +126,7 @@ static func purchase(profile: Profile, run: Dictionary) -> String:
 				clothing += Carry.item_weight(id) * int(loadout.items[id])
 		var supply_room: = maxi(0, 2 - int(loadout.food) - Carry.count(loadout, "water")) * Carry.item_weight("food")
 		supply_room += maxi(0, 2 - int(loadout.medicine) - Carry.count(loadout, "bandages")) * Carry.item_weight("medicine")
-		return Carry.weight(loadout) + supply_room + maxi(0, clothing_budget(loadout) - clothing) <= Carry.LIMIT
+		return Carry.weight(loadout) + supply_room + maxi(0, clothing_budget(loadout) - clothing) <= Carry.capacity(loadout)
 	var cash: = profile.coins
 	var projected: = run.duplicate(true)
 	if owned.is_empty() and cash >= ShopStock.ITEMS.pistol.price:
@@ -210,7 +210,7 @@ static func want_find(run: Dictionary, find: Dictionary) -> bool:
 	var id: String = find.item
 	if id == "cash":
 		return true
-	if Carry.weight(run) + Carry.find_weight(find) > Carry.LIMIT - 2:
+	if Carry.weight(run) + Carry.find_weight(find) > Carry.capacity(run) - 2:
 		return false
 	match id:
 		"wood", "scrap", "nails":

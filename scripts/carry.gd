@@ -5,6 +5,37 @@ class_name Carry
 const ROUNDS_PER_WEIGHT: = 20
 const LIMIT: = 30
 
+const PACK_MILESTONES := [1,3,6,10,15]
+const PACK_GAIN := 6
+
+static func capacity(run:Dictionary)->int:
+	var sites:int=run.get("supply_sites",{}).size()
+	# The two mandatory truck searches grant storage for their rewards.
+	# Derive it from progress so reloads and older saves receive it exactly once.
+	var story:Dictionary=run.get("forest_story",{})
+	var chapter:=int(story.get("chapter",0))
+	var limit:=LIMIT
+	if chapter>2:limit+=10
+	elif chapter==2 and int(story.get("count",0))>0:limit+=6
+	for target in PACK_MILESTONES:
+		if sites<target:break
+		limit+=PACK_GAIN
+	return limit
+
+static func discover(run:Dictionary,site:String)->bool:
+	if site.is_empty():return false
+	if not run.has("supply_sites"):run.supply_sites={}
+	if run.supply_sites.has(site):return false
+	run.supply_sites[site]=true
+	return run.supply_sites.size() in PACK_MILESTONES
+
+static func pack_progress(run:Dictionary)->String:
+	var sites:int=run.get("supply_sites",{}).size()
+	for target in PACK_MILESTONES:
+		if sites<target:return "Supply locations %d/%d · Next pack +%d"%[sites,target,PACK_GAIN]
+	return "Pack fully upgraded · Capacity %d"%capacity(run)
+
+
 const OVERLOAD_SPEED: = 0.25
 
 
@@ -37,8 +68,8 @@ static func item_weight(id: String) -> int:
 	return LootTable.ITEMS[id].weight if LootTable.ITEMS.has(id) else 5
 
 
-static func speed_factor(w: int) -> float:
-	return 1.0 if w <= LIMIT else OVERLOAD_SPEED
+static func speed_factor(w: int, limit:int=LIMIT) -> float:
+	return 1.0 if w <= limit else OVERLOAD_SPEED
 
 
 
