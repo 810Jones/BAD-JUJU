@@ -37,6 +37,7 @@ signal emote_chosen(id: int)
 signal sprint_pressed
 signal loot_take(index: int)
 signal loot_take_all
+signal loot_fit
 signal loot_close
 signal bag_pressed
 signal host_loopback_pressed
@@ -140,8 +141,11 @@ const C_ACTIVE: = Color("42534b")
 var root: Control
 var loot_panel: PanelContainer
 var loot_title: Label
+var loot_note: Label
+var loot_scroll: ScrollContainer
 var loot_rows: VBoxContainer
 var loot_weight: Label
+var loot_fit_btn: Button
 var loot_all_btn: Button
 var loot_leave_btn: Button
 var audio: GameAudio
@@ -829,12 +833,24 @@ func _build_loot_panel() -> void :
 	v.add_theme_constant_override("separation", 8)
 	loot_title = _label("", 18)
 	v.add_child(loot_title)
+	loot_note=_label("",13,C_MUTED)
+	loot_note.custom_minimum_size.x=268
+	loot_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(loot_note)
 	loot_rows = VBoxContainer.new()
 	loot_rows.add_theme_constant_override("separation", 6)
-	v.add_child(loot_rows)
+	loot_scroll=ScrollContainer.new()
+	loot_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	loot_rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	loot_scroll.add_child(loot_rows)
+	v.add_child(loot_scroll)
+	root.resized.connect(_size_loot)
 	loot_weight = _label("", 12, C_MUTED)
 	v.add_child(loot_weight)
 	var h: = HBoxContainer.new()
+	loot_fit_btn=_button("Take what fits")
+	loot_fit_btn.pressed.connect(func():loot_fit.emit())
+	v.add_child(loot_fit_btn)
 	loot_all_btn = _button("Take all")
 	loot_all_btn.pressed.connect( func(): loot_take_all.emit())
 	h.add_child(loot_all_btn)
@@ -849,11 +865,22 @@ func _build_loot_panel() -> void :
 
 
 
-func show_loot(title: String, rows: Array, weight_text: String, over: bool, bag: = false) -> void :
+func _size_loot()->void:
+	loot_scroll.custom_minimum_size.y=clampf(root.size.y-174.-(54. if loot_fit_btn.visible else 0.)-(52. if loot_note.visible else 0.),64.,360.)
+	loot_panel.reset_size()
+	loot_panel.position=Vector2(root.size.x-loot_panel.size.x-12.,(root.size.y-loot_panel.size.y)*.5)
+
+func show_loot(title: String, rows: Array, weight_text: String, over: bool, bag: = false, note: = "") -> void :
+	loot_note.text=note
+	loot_note.visible=not note.is_empty()
+	if not loot_panel.visible or loot_title.text!=title:loot_scroll.scroll_vertical=0
+	_size_loot()
 	loot_title.text = title
 	loot_all_btn.visible = not bag
+	loot_fit_btn.visible = not bag
 	(loot_leave_btn.get_meta("title") as Label).text = "Close" if bag else "Leave"
 	for c in loot_rows.get_children():
+		loot_rows.remove_child(c)
 		c.queue_free()
 	for i in rows.size():
 		var r: Dictionary = rows[i]
@@ -866,6 +893,7 @@ func show_loot(title: String, rows: Array, weight_text: String, over: bool, bag:
 
 	loot_panel.move_to_front()
 	loot_panel.visible = true
+	_size_loot.call_deferred()
 
 
 func hide_loot() -> void :

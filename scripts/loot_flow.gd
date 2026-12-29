@@ -7,6 +7,7 @@ extends Node
 var game: Node3D
 var loot_rng: = RandomNumberGenerator.new()
 var open_loot: LootMarker
+var dismissed: LootMarker
 var bag_open: = false
 var bag_keys: Array = []
 var loot_area: = ""
@@ -23,8 +24,11 @@ func _update_loot() -> void :
 		_clear_ground_loot()
 	if open_loot and ( not is_instance_valid(open_loot) or open_loot.position.distance_to(game.player.position) > 2.5):
 		_close_loot()
+	if is_instance_valid(dismissed) and dismissed.position.distance_to(game.player.position)>1.9:
+		dismissed=null
+	if bag_open or is_instance_valid(open_loot):return
 	for m: LootMarker in _loot_markers():
-		if m == open_loot or m.position.distance_to(game.player.position) > 1.6:
+		if m == dismissed or m.position.distance_to(game.player.position) > 1.6:
 			continue
 		if m.tier != "pile" and m.is_full(game.run.day):
 			m.search_tier = LootTable.search_tier(m.tier, MapLayout.area_at(m.position), Difficulty.loot_tier_bonus(game.run))
@@ -43,15 +47,16 @@ func _update_loot() -> void :
 					finds.append(LootTable.find("medicine",1,"uncommon"))
 				if game.profile.add_xp(100): game._on_level_up()
 				game.profile.save()
+			if not m.cache_name.is_empty():
+				LootTable.provision_cache(finds,m.cache_name,m.searched_day<0,m.tier=="rare")
 			m.contents = finds
 			m.set_searched(game.run.day)
+			m.remember_cache(game.run)
 			if m.tier != "drop" and m.tier != "boss":
 				game.run.loot_searched[LootTable.key(m.position)] = game.run.day
 			game.audio.play("ui_click", null, -6, 0.05)
 		elif m.contents.is_empty():
 			continue
-		if bag_open:
-			return
 		open_loot = m
 		_show_loot()
 		return
@@ -62,18 +67,23 @@ func _show_loot() -> void :
 	var rows: = []
 	for f in open_loot.contents:
 		var fw: = Carry.find_weight(f)
-		rows.append({"text": _find_name(f), "sub": "%s · weight %d" % [f.rarity.capitalize(), fw] + (" · overload" if w + fw > Carry.LIMIT else ""), 
+		rows.append({"text": _find_name(f), "sub": "%s · weight %d" % [f.rarity.capitalize(), fw] + (" · overload" if fitting_count(game.run,f)<int(f.amount) else ""),
 			"color": LootTable.RARITY_COLORS[f.rarity]})
-	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, "Carrying %d/%d" % [w, Carry.LIMIT], w > Carry.LIMIT)
+	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, "Carrying %d/%d" % [w, Carry.LIMIT], w > Carry.LIMIT, false, LootTable.CACHE_NOTES.get(open_loot.cache_name,""))
 
 
 func _loot_title(m: LootMarker, tier: = "common") -> String:
 	if m.tier in ["drop", "boss", "pile"]:
 		return {"drop": "Zombie drop", "boss": "Boss drop", "pile": "Dropped items"}[m.tier]
+	if not m.cache_name.is_empty(): return m.cache_name
 	if m.theme == "stash":
 		return "Hidden stash"
 	return "Search · hot zone" if tier == "rare" else "Search"
 
+
+func leave_loot() -> void:
+	if is_instance_valid(open_loot): dismissed=open_loot
+	_close_loot()
 
 func _close_loot() -> void :
 	if is_instance_valid(open_loot) and open_loot.contents.is_empty() and _is_ground_loot(open_loot):
@@ -226,10 +236,11 @@ func _pile_near_player() -> LootMarker:
 
 
 func _take_loot(i: int) -> void :
-	if not is_instance_valid(open_loot) or i >= open_loot.contents.size():
+	if not is_instance_valid(open_loot) or i < 0 or i >= open_loot.contents.size():
 		return
 	var f: Dictionary = open_loot.contents.pop_at(i)
 	_apply_find(f)
+	open_loot.remember_cache(game.run)
 	if game.player and game.player.get("avatar"):
 		game.player.avatar.pickup_anim()
 	game.ui.toast(_find_name(f), LootTable.RARITY_COLORS[f.rarity])
@@ -244,9 +255,67 @@ func _take_loot(i: int) -> void :
 		_show_loot()
 
 
-func _take_all_loot() -> void :
-	while is_instance_valid(open_loot) and not open_loot.contents.is_empty():
-		_take_loot(0)
+func _take_all_loot() -> void:
+	_collect(false)
+
+func take_what_fits() -> void:
+	_collect(true)
+
+# Preview just the inventory. Never grant profile money or mutate a nested
+# array on the live run while testing how much of a stack fits.
+static func _fits(run:Dictionary,f:Dictionary,quantity:int)->bool:
+	var preview:=run.duplicate()
+	for key in ["items","ammo","attachments","guns","clips","melee_owned"]:
+		if run.has(key):preview[key]=run[key].duplicate()
+	var part:=f.duplicate()
+	part.amount=quantity
+	_store_item(preview,part)
+	return Carry.weight(preview)<=maxi(Carry.LIMIT,Carry.weight(run))
+
+static func fitting_count(run:Dictionary,f:Dictionary)->int:
+	if f.item=="cash":return int(f.amount)
+	var low:=0
+	var high:=int(f.amount)
+	while low<high:
+		var mid:=(low+high+1)>>1
+		if _fits(run,f,mid):low=mid
+		else:high=mid-1
+	return low
+
+static func _priority(f:Dictionary)->int:
+	return 4 if f.item=="cash" else LootTable.RARITIES.find(f.rarity)
+
+func _collect(limited:bool) -> void:
+	if not is_instance_valid(open_loot) or open_loot.contents.is_empty():return
+	var count:=0
+	var best:=0
+	var cash:=0
+	var pending:=open_loot.contents.duplicate()
+	if limited:pending.sort_custom(func(a,b):return _priority(a)>_priority(b))
+	for stack in pending:
+		var amount:=fitting_count(game.run,stack) if limited else int(stack.amount)
+		if amount<=0:continue
+		var f:Dictionary=stack.duplicate()
+		f.amount=amount
+		if amount==int(stack.amount):open_loot.contents.erase(stack)
+		else:stack.amount-=amount
+		_apply_find(f)
+		count+=1
+		best=maxi(best,LootTable.RARITIES.find(f.rarity))
+		if f.item=="cash":cash+=int(f.amount)
+	if count==0:
+		game.ui.toast("No room. Drop an item from your bag.")
+		return
+	open_loot.remember_cache(game.run)
+	if open_loot.contents.is_empty():_close_loot()
+	else:_show_loot()
+	if game.player and game.player.get("avatar"):game.player.avatar.pickup_anim()
+	if best>=2 and game.get("audio")!=null:game.audio.play("rare_find",null,-6 if best==2 else -2)
+	var summary:="%d finds" % count if count>1 else "1 find"
+	if cash>0:summary+=" · +$%d" % cash
+	game.ui.toast(summary,LootTable.RARITY_COLORS[LootTable.RARITIES[best]])
+	game.profile.save()
+	game._update_hud()
 
 
 func _find_name(f: Dictionary) -> String:
@@ -255,39 +324,41 @@ func _find_name(f: Dictionary) -> String:
 
 
 func _apply_find(f: Dictionary) -> void :
+	if f.item=="cash":
+		game.profile.coins+=int(f.amount)
+		if game.bot:game.bot.record("loot",f.amount)
+		return
+	_store_item(game.run,f)
+
+static func _store_item(run:Dictionary,f:Dictionary)->void:
 	if f.item.begins_with("ammo_") and f.kind == "ammo":
 		var type: String = f.item.trim_prefix("ammo_")
-		game.run.ammo[type] = int(game.run.ammo.get(type, 0)) + int(f.amount)
+		run.ammo[type] = int(run.ammo.get(type, 0)) + int(f.amount)
 		return
 	if ShopStock.GUNS.has(f.item):
-		_apply_gun_find(f)
+		_apply_gun_find(run,f)
 		return
 	match f.item:
-		"cash":
-			game.profile.coins += f.amount
-			if game.bot:
-				game.bot.record("loot", f.amount)
 		"ammo":
-			game.run.ammo_reserve += f.amount
+			run.ammo_reserve += f.amount
 		"scope", "light":
-			if not game.run.has("attachments"):
-				game.run.attachments = {}
-			game.run.attachments[f.item] = true
+			if not run.has("attachments"):
+				run.attachments = {}
+			run.attachments[f.item] = true
 		"smoke_bomb":
-			game.run.smoke_bombs = int(game.run.get("smoke_bombs", 0)) + maxi(1, int(f.amount))
+			run.smoke_bombs = int(run.get("smoke_bombs", 0)) + maxi(1, int(f.amount))
 		"cover":
-			Carry.add_item(game.run, "cover", maxi(1, int(f.amount)))
+			Carry.add_item(run, "cover", maxi(1, int(f.amount)))
 		_:
 			if f.kind == "weapon":
 
-				game.run.melee_owned.append(f.item)
+				run.melee_owned.append(f.item)
 			else:
-				Carry.add_item(game.run, f.item, f.amount)
+				Carry.add_item(run, f.item, f.amount)
 
 
 
-func _apply_gun_find(f: Dictionary) -> void :
-	var run: Dictionary = game.run
+static func _apply_gun_find(run: Dictionary, f: Dictionary) -> void :
 	var id: String = f.item
 	if not run.has("guns"):
 		run.guns = []
@@ -431,6 +502,7 @@ func _repair_barricade() -> void :
 
 
 func _restore_loot_state() -> void :
+	dismissed=null
 	if open_loot:
 		_close_loot()
 	for m: LootMarker in _loot_markers():
@@ -442,5 +514,5 @@ func _restore_loot_state() -> void :
 	BaseRepair.show_pieces(game.world.barricade_pieces, BaseRepair.hp(game.run))
 	for m: LootMarker in markers:
 		m.searched_day = int(game.run.loot_searched.get(LootTable.key(m.position), -1))
-		m.contents = []
+		m.restore_cache(game.run)
 		m._refresh(game.run.day)

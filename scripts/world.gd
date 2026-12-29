@@ -244,6 +244,7 @@ func set_down_crate(at:Vector3, yaw:float, tier:="common") -> LootMarker:
 	m.tier=tier
 	m.theme="forest"
 	m.position=PineForestBase.MAP_OFFSET+at
+	m.cache_name=Land.area_name(m.position)
 	add_child(m)
 	m.set_theme("forest")
 	var prop := LootFlow.gear_crate()

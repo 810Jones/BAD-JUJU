@@ -6,6 +6,7 @@ const REFILL_DAYS: = 3
 @export var tier: = "common"
 
 @export var theme: = "shelf"
+var cache_name := ""
 var searched_day: = -1
 var prop: Node3D
 
@@ -51,6 +52,30 @@ func set_searched(day: int) -> void :
 
 func _refresh(day: int) -> void :
 	if glow:
-		glow.visible = is_full(day)
+		glow.visible = is_full(day) or (cache_name != "" and not contents.is_empty())
 	if prop:
 		prop.scale = Vector3.ONE * prop.get_meta("full_scale") * (1.0 if is_full(day) else 0.7)
+
+# Only fixed park crates retain their unclaimed rolls. Loose drops stay transient.
+func remember_cache(run:Dictionary) -> void:
+	if cache_name.is_empty(): return
+	if not run.has("park_caches"): run.park_caches={}
+	var key:=LootTable.key(position)
+	if contents.is_empty():
+		run.park_caches.erase(key)
+	else:
+		run.park_caches[key]={"tier":search_tier,"day":searched_day,"items":contents.duplicate(true)}
+	_refresh(int(run.day))
+
+func restore_cache(run:Dictionary) -> void:
+	contents=[]
+	if cache_name.is_empty() or is_full(int(run.day)): return
+	var entry:Dictionary=run.get("park_caches",{}).get(LootTable.key(position),{})
+	if int(entry.get("day",-1))!=searched_day:return
+	search_tier=str(entry.get("tier",tier))
+	for item in entry.get("items",[]):
+		if item is Dictionary and LootTable.ITEMS.has(item.get("item","")) and item.get("rarity","") in LootTable.RARITIES:
+			var f:Dictionary=item.duplicate(true)
+			f.amount=int(f.get("amount",1))
+			f.kind=LootTable.ITEMS[f.item].kind
+			contents.append(f)

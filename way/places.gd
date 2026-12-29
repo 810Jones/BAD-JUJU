@@ -244,7 +244,7 @@ func _boathouse() -> void:
 	_sign(Vector2(306.8,399.2),PI/2,"MIRROR LAKE")
 	_prop(BARREL,Vector2(301.6,388.6),Land.height(Vector2(301.6,388.6)),Basis())
 	_urban("pallet",Vector2(301.4,396.6),.3,1.2)
-	_crate(Vector2(301.4,396.6),.4,"common",.18)
+	world.set_down_crate(_ground(Vector2(301.4,396.6),.18),.4).cache_name="Mirror Lake"
 
 func _logging_camp() -> void:
 	await _house(LOGGING+Vector2(-5.2,-3.4),.35,Land.height(LOGGING)+.02)

@@ -36,6 +36,15 @@ static func place(world: Node3D) -> Array:
 			m.prop.queue_free()
 			m.prop = null
 		m.set_theme(slot.theme)
+		if slot.theme=="forest" and m.cache_name.is_empty():
+			m.cache_name=Land.area_name(m.position)
+			const Ravine=preload("res://way/farangi.gd")
+			if Ravine.contains_point(m.position):
+				m.cache_name="The Ravine"
+				for point in [Ravine.WRECK,Ravine.SUPPLY,Ravine.EVAC,Ravine.MEDICAL]:
+					if m.position.distance_to(point)<7.:
+						m.cache_name={Ravine.WRECK:"Wreck supplies",Ravine.SUPPLY:"Supply convoy",Ravine.EVAC:"Evacuation kit",Ravine.MEDICAL:"Field hospital"}[point]
+						break
 		placed.append(m)
 		if not outdoors:
 			continue

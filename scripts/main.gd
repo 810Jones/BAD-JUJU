@@ -408,7 +408,8 @@ func _ready() -> void :
 	shop_ui.setup(ui)
 	ui.loot_take.connect( func(i): loot._drop_item(i) if loot.bag_open else loot._take_loot(i))
 	ui.loot_take_all.connect(loot._take_all_loot)
-	ui.loot_close.connect(loot._close_loot)
+	ui.loot_fit.connect(loot.take_what_fits)
+	ui.loot_close.connect(loot.leave_loot)
 	ui.bag_pressed.connect( func(): loot._close_loot() if loot.bag_open else loot._show_bag())
 	mission_ui = MissionUI.new()
 	ui.root.add_child(mission_ui)
@@ -4009,7 +4010,7 @@ func _on_back() -> void :
 		machine.close_panel()
 		return
 	if ui.current == "play" and loot and (loot.bag_open or is_instance_valid(loot.open_loot)):
-		loot._close_loot()
+		loot.leave_loot()
 		return
 	match ui.current:
 		"play":

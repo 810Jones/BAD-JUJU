@@ -268,3 +268,42 @@ static func migrate_run(run: Dictionary) -> void :
 			items.scrap = int(items.get("scrap", 0)) + n
 		run.erase("materials")
 	run.items = items
+
+# Guarantee a useful local supply in addition to the randomized search.
+const CACHE_NOTES := {
+	"Wreck supplies":"Ammo in the pickup crate farther down the ravine.",
+	"Supply convoy":"Look for the radio mast. Evac left food there.",
+	"Evacuation kit":"Medical supplies by the next wreck, toward the cave.",
+	"Field hospital":"The bunker entrance is just beyond this truck.",
+	"Ranger Station":"Check the vehicles east of here for spare fuel.",
+	"Road's End":"Rangers kept medicine west of the parking lot.",
+	"Old Logging Camp":"Campers left food southeast of the logging camp.",
+	"Flower Meadow":"Check the boathouse to the east for clean water.",
+	"Mirror Lake":"Look for bandages in the meadow to the west.",
+	"The Broken Walls":"The temple northwest of here still holds valuables."
+}
+
+const LOCAL_SUPPLIES := {
+	"Wreck supplies":["bandages",2], "Supply convoy":["ammo",8],
+	"Evacuation kit":["food",2], "Field hospital":["medicine",2],
+	"The Ravine":["water",2], "Burned Heights":["fuel",1],
+	"Harim":["gloves",1], "The Jungle":["medicine",1],
+	"Mine Shaft":["scrap",3], "The Fallen Bird":["circuit_board",1],
+	"Gun Trailer":["ammo",10], "The Overlook":["water",2],
+	"The Great Falls":["water",2], "Rope Bridge":["nails",3],
+	"Clan of the Mother Tree":["food",2], "Foggy Pass":["scarf",1],
+	"Fallen Log":["wood",2], "Pine Forest":["bandages",2],
+	"Ranger Station":["medicine",2], "Road's End":["fuel",1],
+	"Temple of Seven Rings":["necklace",1], "The Broken Walls":["ring",1],
+	"Old Logging Camp":["nails",5], "Mirror Lake":["water",3],
+	"Flower Meadow":["bandages",3], "Campsite":["food",2],
+	"Stilt Village":["medicine",2], "The Drowned End":["circuit_board",1],
+	"The Swamp":["bandages",3], "Abandoned School":["medicine",2]
+}
+
+static func provision_cache(finds:Array,site:String,first:bool,rare:bool)->void:
+	var supply:Array=LOCAL_SUPPLIES.get(site,["bandages",2])
+	var valuable:bool=ITEMS[supply[0]].value>=40
+	finds.append(find(supply[0],supply[1],"rare" if valuable else "uncommon"))
+	if first:
+		finds.push_front(find("cash",100 if rare else 40,"rare" if rare else "uncommon"))

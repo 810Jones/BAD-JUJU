@@ -25,7 +25,8 @@ else
 180 play_hud
 180 wardrobe
 180 lab_walk
-180 swamp'
+180 swamp
+180 park_loot'
 fi
 
 one() {
