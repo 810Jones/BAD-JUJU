@@ -170,7 +170,29 @@ func check()->void:
 	flow._update_loot()
 	game.player.position=target.position
 	flow._update_loot()
+	if flow.open_loot!=null or flow._nearby_cache()!=target:quit(61);return
+	game.ui.bag_pressed.emit()
+	if not game.ui.storage_btn.visible:quit(63);return
+	game.ui.storage_btn.pressed.emit()
+	if flow.open_loot!=target or not flow.storage_open:quit(64);return
+	game.ui.storage_btn.pressed.emit()
+	if flow.open_loot!=target or flow.storage_open:quit(65);return
+	game.ui.loot_close.emit()
+	# Making room and returning lets the player resume immediately.
+	game.run.items.nails-=1
+	game.player.position=target.position+Vector3.RIGHT*3.
+	flow._update_loot()
+	game.player.position=target.position
+	flow._update_loot()
 	if flow.open_loot!=target:quit(36);return
+	game.run.items.nails+=1
+	game.ui.loot_leave_btn.pressed.emit()
+	game.player.position=target.position+Vector3.RIGHT*9.
+	flow._update_loot()
+	game.player.position=target.position
+	flow._update_loot()
+	if flow.open_loot!=target:quit(62);return
+	print("PASS full-pack cache waits for room or a new visit and stays accessible from Bag")
 	game.run.items.ring=2
 	game.ui.storage_btn.pressed.emit()
 	if not flow.storage_open or game.ui.loot_all_btn.visible or game.ui.cache_toggle_btn.visible:quit(44);return

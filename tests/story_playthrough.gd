@@ -83,7 +83,10 @@ class Driver extends DebugBot:
 				return
 			previous_search[stamp]=simulated
 			var name:String=marker.cache_name
-			if name!="":caches_opened[LootTable.key(marker.position)]=name
+			if name!="":
+				var location:=LootTable.key(marker.position)
+				caches_opened[location]=name
+				name+=" ["+location+"]"
 			var balance:int=g.profile.coins
 			var weight:=Carry.weight(g.run)
 			g.ui.loot_fit_btn.pressed.emit()

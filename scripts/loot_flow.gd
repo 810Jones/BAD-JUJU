@@ -7,7 +7,8 @@ extends Node
 var game: Node3D
 var loot_rng: = RandomNumberGenerator.new()
 var open_loot: LootMarker
-var dismissed:Array[LootMarker]=[]
+# Marker -> spare capacity when nothing fit, or null for a normal dismissal.
+var dismissed:Dictionary={}
 var bag_open: = false
 const TRUCK_PIN:="lusth_truck"
 var journal_truck:=false
@@ -31,12 +32,17 @@ func _update_loot() -> void :
 		_clear_ground_loot()
 	if open_loot and ( not is_instance_valid(open_loot) or open_loot.position.distance_to(game.player.position) > 2.5):
 		_close_loot()
-	# A crate and a fallen enemy can both be within reach. Remember each
-	# dismissal until the player has moved outside its interaction radius.
-	for i in range(dismissed.size()-1,-1,-1):
-		var marker:=dismissed[i]
-		if not is_instance_valid(marker) or marker.position.distance_to(game.player.position)>1.9:
-			dismissed.remove_at(i)
+	# A small sidestep during combat should not reopen the same panel.
+	# Leave named caches accessible through Bag while circling the site.
+	for marker in dismissed.keys():
+		if not is_instance_valid(marker):
+			dismissed.erase(marker)
+			continue
+		var gap:float=marker.position.distance_to(game.player.position)
+		if gap<=2.5:continue
+		if gap<8.0 and dismissed[marker]!=null and not marker.is_full(game.run.day):
+			if Carry.capacity(game.run)-Carry.weight(game.run)<=dismissed[marker]:continue
+		dismissed.erase(marker)
 	if bag_open or is_instance_valid(open_loot):return
 	for m: LootMarker in _loot_markers():
 		if m in dismissed or m.position.distance_to(game.player.position) > 1.6:
@@ -109,7 +115,12 @@ func _loot_title(m: LootMarker, tier: = "common") -> String:
 
 
 func leave_loot() -> void:
-	if is_instance_valid(open_loot) and open_loot not in dismissed: dismissed.append(open_loot)
+	if is_instance_valid(open_loot):
+		dismissed[open_loot]=null
+		if not open_loot.cache_name.is_empty() and not _is_ground_loot(open_loot) and not open_loot.contents.is_empty():
+			var available:=open_loot.contents.any(func(stack):return not stack.get("stored",false) and fitting_count(game.run,stack)>0)
+			if not available:
+				dismissed[open_loot]=Carry.capacity(game.run)-Carry.weight(game.run)
 	_close_loot()
 
 func _close_loot() -> void :
