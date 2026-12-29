@@ -92,6 +92,8 @@ func _has_clip_arms() -> bool:
 			return anim_ctl.is_real("idle") and anim_ctl.is_real("walk")
 		"crouch":
 			return anim_ctl.is_real("crouch_idle") and anim_ctl.is_real("crouch_walk")
+		"hurt":
+			return anim_ctl.is_real("injured_idle") and anim_ctl.is_real("injured_walk")
 	return false
 
 
@@ -361,10 +363,14 @@ func _drive_hold(busy: bool) -> void :
 		role = "carry"
 	elif not busy and _held_kind == "melee" and _held_id.contains("bat") and anim_ctl.speed < 0.5 and anim_ctl.is_real("bat_idle"):
 		role = "bat_idle"
-	elif not busy and _held_kind == "gun" and pose.stance == "pistol":
+	elif not busy and _held_kind == "gun" and pose.stance == "pistol" and pose.aiming:
 		var v: Vector2 = anim_ctl.local_dir
 		if anim_ctl.speed > 2.0 and anim_ctl.is_real("pistol_run"):
 			role = "pistol_run"
+			if absf(v.x) > absf(v.y):
+				role = "pistol_run_l" if v.x < 0.0 else "pistol_run_r"
+			elif v.y < 0.0:
+				role = "pistol_run_back"
 		elif v.y < -0.25 and anim_ctl.is_real("pistol_back"):
 			role = "pistol_back"
 		elif v.x < -0.25 and anim_ctl.is_real("pistol_strafe"):
