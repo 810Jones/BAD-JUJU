@@ -13,6 +13,7 @@ enum State{STAND, CROUCH, AIR, SWIM, TREAD, DROWN, DOWNED, DEAD, EMOTE}
 const CROUCH_MULT: = 0.5
 const SPRINT_MULT: = 1.55
 const DOWNED_MULT: = 0.15
+const DRAG_MULT: = 0.35
 const SPRINT_DRAIN: = 1.0 / 6.0
 const SPRINT_REGEN: = 1.0 / 4.0
 const SPRINT_MIN: = 0.2
@@ -99,6 +100,8 @@ func speed_factor() -> float:
 	if in_deep_water():
 		return 1.0
 	var m: = 1.0
+	if dragging:
+		return DRAG_MULT
 	if crouch:
 		m *= CROUCH_MULT
 	elif sprinting:

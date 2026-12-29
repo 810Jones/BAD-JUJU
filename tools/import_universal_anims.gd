@@ -8,8 +8,11 @@ const CLIPS: = [
 	{"Crouch_Idle_Loop": true, "Crouch_Fwd_Loop": true, "Swim_Fwd_Loop": true, "Swim_Idle_Loop": true, "Dance_Loop": true,
 		"Death01": false, "Hit_Chest": false, "Hit_Head": false, "Fixing_Kneeling": true, "Interact": false, "PickUp_Table": false,
 		"Pistol_Reload": false, "Pistol_Shoot": false},
-	{"Farm_Watering": false, "Hit_Knockback": false, "LayToIdle": false, "OverhandThrow": false, "Walk_Carry_Loop": true},
+	{"Farm_Watering": false, "Hit_Knockback": false, "LayToIdle": false, "OverhandThrow": false, "Walk_Carry_Loop": true,
+		"ClimbUp_1m_RM": false},
 ]
+# The clip ends where the character then stands, so it starts below the floor.
+const ENDS_IN_PLACE: = ["ClimbUp_1m_RM"]
 # Upper-body clips play over another clip's legs and hips. These are the clips
 # they play over; the spine is turned so the chest still faces the right way.
 const PLAYS_OVER: = {
@@ -64,11 +67,9 @@ func _initialize() -> void :
 				_turn_spine(out, moves.get_animation(PLAYS_OVER[clip]))
 			if not clip in IN_WATER:
 				_keep_above_floor(out, dst)
-			for ti in out.get_track_count():
-				var bone: = String(out.track_get_path(ti).get_concatenated_subnames())
-				out.track_set_path(ti, NodePath("Skeleton3D:" + raw[bone]))
-			for m in ["hip_height", "hip_rest", "root_speed"]:
-				out.remove_meta(m)
+			if clip in ENDS_IN_PLACE:
+				_end_at_rest(out, dst)
+			_finish(out, raw)
 			lib.add_animation("ual_" + clip.to_lower(), out)
 			print("%-20s %.2f s, %d tracks, %.2f m/s from %s" % [clip, out.length, out.get_track_count(), out.get_meta("authored_speed"), out.get_meta("speed_source")])
 		scene.free()
@@ -76,6 +77,34 @@ func _initialize() -> void :
 	var saved: = ResourceSaver.save(lib, OUT, ResourceSaver.FLAG_COMPRESS)
 	print("saved ", error_string(saved))
 	quit(saved)
+
+
+func _finish(a: Animation, raw: Dictionary) -> void :
+	for ti in a.get_track_count():
+		var bone: = String(a.track_get_path(ti).get_concatenated_subnames())
+		a.track_set_path(ti, NodePath("Skeleton3D:" + raw[bone]))
+	for m in ["hip_height", "hip_rest", "root_speed"]:
+		if a.has_meta(m):
+			a.remove_meta(m)
+
+
+func _end_at_rest(a: Animation, sk: Skeleton3D) -> void :
+	var place: = -1
+	for ti in a.get_track_count():
+		if a.track_get_type(ti) == Animation.TYPE_POSITION_3D:
+			place = ti
+	var count: = a.track_get_key_count(place)
+	var last: Vector3 = a.track_get_key_value(place, count - 1)
+	var first: Vector3 = a.track_get_key_value(place, 0)
+	# Sinking a copy far below shows how high the last pose has to stand.
+	var sunk: Animation = a.duplicate(true)
+	sunk.track_set_key_value(place, count - 1, last - Vector3(0, 9, 0))
+	_keep_above_floor(sunk, sk)
+	var drop: float = last.y - (sunk.track_get_key_value(place, count - 1) as Vector3).y
+	for k in count:
+		var along: = float(k) / (count - 1)
+		var ahead: = first.lerp(last, along)
+		a.track_set_key_value(place, k, (a.track_get_key_value(place, k) as Vector3) - Vector3(ahead.x, drop, ahead.z))
 
 
 func _find(player: AnimationPlayer, clip: String) -> Animation:
