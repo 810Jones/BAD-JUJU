@@ -88,5 +88,29 @@
     "author": "Mixamo (Adobe)",
     "license": "Mixamo terms: free to use in games, the raw files may not be redistributed",
     "link": "https://www.mixamo.com"
+  },
+  {
+    "asset": "HUD icons (Temaki)",
+    "author": "Rapid / Temaki contributors",
+    "license": "CC0 1.0",
+    "link": "https://github.com/rapideditor/temaki"
+  },
+  {
+    "asset": "HUD icons (Maki)",
+    "author": "Mapbox",
+    "license": "CC0 1.0",
+    "link": "https://github.com/mapbox/maki"
+  },
+  {
+    "asset": "HUD icons (Game Icons)",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "link": "https://opengameart.org/content/game-icons"
+  },
+  {
+    "asset": "HUD gun icons (CC0 Firearm Icons)",
+    "author": "Openclipart",
+    "license": "CC0 1.0",
+    "link": "https://opengameart.org/content/cc0-firearm-icons"
   }
 ]

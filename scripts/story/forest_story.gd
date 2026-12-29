@@ -894,12 +894,6 @@ func _build_ui() -> void :
 	box.add_child(choice_box)
 	get_viewport().size_changed.connect(_fit_dialogue_card)
 	tutorial_card = PanelContainer.new()
-	tutorial_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	tutorial_card.offset_left = -210
-	tutorial_card.offset_right = 210
-	tutorial_card.offset_top = 65
-	tutorial_card.offset_bottom = 65
-	tutorial_card.grow_vertical = Control.GROW_DIRECTION_END
 	tutorial_card.add_theme_stylebox_override("panel", _story_box(OmjIntro.C_BG, OmjIntro.C_EDGE, 10))
 	tutorial_card.visible = false
 	layer.add_child(tutorial_card)
@@ -966,14 +960,6 @@ func _fit_dialogue_card() -> void:
 	card.offset_top = card.offset_bottom
 	line_label.custom_minimum_size.x = maxf(140.0, w - 40.0)
 	choice_box.columns = 1 if vp.x < 500 else 2
-	if tutorial_card:
-		var tw: float = minf(420.0, vp.x - 24.0)
-		tutorial_card.offset_left = -tw * 0.5
-		tutorial_card.offset_right = tw * 0.5
-		# On a phone held sideways, leave room for the Use button on the right.
-		if vp.y < 520: tutorial_card.offset_right = 110
-		tutorial_card.offset_top = 58 if vp.y < 520 else 65
-		tutorial_card.offset_bottom = tutorial_card.offset_top
 
 
 func _tutorial_tick(st: Dictionary) -> void:
@@ -981,16 +967,21 @@ func _tutorial_tick(st: Dictionary) -> void:
 		return
 	var stage: int = int(st.tutorial_stage)
 	tutorial_card.visible = stage < 7 and st.step == "campaign" and _dialogue_kind == "" and game.mode == "play" and not game.ui.loading_hold and not game.ui.more_open
+	game.ui.play_hud.guide_up = tutorial_card.visible
 	if not tutorial_card.visible:
 		return
+	var strip: Rect2 = game.ui.play_hud.top_strip()
+	tutorial_card.position = strip.position
+	tutorial_card.size = Vector2(strip.size.x, 0)
+	var touch: bool = game.ui.touch_controls
 	var hints: Array[String] = [
-		"Move along the trail with W A S D or the left movement control.",
-		"Sprint with Shift or push the phone movement control fully forward.",
-		"Swing the bat with left click, Space, or the attack control.",
-		"Defeat the nearby infected. Watch the mission count at the upper left.",
-		"Use E or the Interact control when an action prompt appears. Follow the marked objective.",
-		"The orange marker on your watch points to your next objective.",
-		"If you fall, recover your marked gear bag. Escape or the gear button pauses the game."
+		"Push the stick to move along the trail." if touch else "Move along the trail with W A S D.",
+		"Push the stick all the way forward to sprint." if touch else "Hold Shift to sprint.",
+		"Tap the big round button to swing the bat." if touch else "Swing the bat with left click or Space.",
+		"Defeat the nearby infected. The count is in the objective at the top left.",
+		("Tap the button that appears" if touch else "Press E when a prompt appears") + " to use things. The arrow by the objective points the way.",
+		"The orange marker on your map points to your next objective.",
+		"If you fall, recover your marked gear bag. The gear pauses the game." if touch else "If you fall, recover your marked gear bag. Escape pauses the game."
 	]
 	tutorial_label.text = "FIELD GUIDE %d/7  •  %s" % [stage + 1, hints[stage]]
 	tutorial_next.text = "Got it" if stage >= 4 else "Next"
@@ -1665,7 +1656,6 @@ func _campaign(delta:float,st:Dictionary) -> void:
 	var label := StoryDirector.of(game)._tracker
 	label.text = "%02d/10  %s\n%s%s" % [i+1,TITLES[i],task,heading + trail_hint]
 	label.visible = game.profile.settings.get("show_objective",true)
-	label.add_theme_font_size_override("font_size",14)
 	if i==6 and (game.cycle.phase!="night" or st.get("brute_sent",false)): return
 	if i==2 and not st.get("crawler_sent",false) and distance<=14:
 		_spawn("walker",_target(2,0)+Vector3(1,0,1),2).make_crawler()

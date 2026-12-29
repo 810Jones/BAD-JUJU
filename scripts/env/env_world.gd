@@ -269,7 +269,6 @@ func enter_site(s: String) -> void :
 			return
 	_busy = true
 	game.mode = "loading"
-	game.shop_ui.set_prompt(false)
 	game._show_loading()
 	game.ui.set_loading_place(s)
 	var shown_at: = Time.get_ticks_msec()
@@ -349,7 +348,6 @@ func leave_site() -> void :
 	var door: Vector3 = EnvLayout.SITES[site_name].door
 	var leaving_site: = site_name
 	game.mode = "loading"
-	game.shop_ui.set_prompt(false)
 	_note_looted()
 	_local_in = false
 	if guests_inside().is_empty():
