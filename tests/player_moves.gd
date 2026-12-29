@@ -7,7 +7,8 @@ const GAITS: = {
 	"walk": Vector2(0, 1.6), "walk back": Vector2(0, -1.6), "walk left": Vector2(-1.6, 0), "walk right": Vector2(1.6, 0),
 	"run": Vector2(0, 4.0), "run back": Vector2(0, -4.0), "run left": Vector2(-4.0, 0), "run right": Vector2(4.0, 0),
 	"sprint": Vector2(0, 6.2),
-	"crouch walk": Vector2(0, 2.0), "crouch back": Vector2(0, -2.0),
+	"crouch walk": Vector2(0, 2.0), "crouch back": Vector2(0, -2.0), "crouch left": Vector2(-2.0, 0), "crouch right": Vector2(2.0, 0),
+	"downed crawl": Vector2(0, 0.6), "drag a body": Vector2(0, 1.4),
 	"hurt walk": Vector2(0, 1.6), "hurt back": Vector2(0, -1.6), "hurt run": Vector2(0, 4.0), "hurt run back": Vector2(0, -4.0),
 	"pistol walk": Vector2(0, 1.6), "pistol run": Vector2(0, 4.0), "pistol back": Vector2(0, -1.6), "pistol left": Vector2(-1.6, 0), "pistol right": Vector2(1.6, 0),
 	"pistol run back": Vector2(0, -4.0), "pistol run left": Vector2(-4.0, 0), "pistol run right": Vector2(4.0, 0),
@@ -20,6 +21,10 @@ const ACTIONS: = {
 	"throw": ["", 1.6], "out of breath": ["", 3.2],
 	"pick up": ["", 1.2], "use panel": ["", 2.4], "refuel": ["", 4.2], "knocked down, up": ["", 4.0],
 }
+# Moves where the hands have to reach a certain place, and the longest they may take.
+const HANDS: = {
+	"eat": 4.2, "drink": 3.2, "medicine": 3.2, "wave": 3.2, "cheer": 3.2, "point": 3.2, "salute": 3.2, "clap": 3.2, "give": 9.0,
+}
 const HOLDS: = {"swim": "swim", "tread": "tread", "downed": "downed", "helper": "revive_helper", "emote_4": "emote_dance", "emote_5": "emote_taunt", "emote_7": "emote_victory", "hurt": "injured_idle"}
 # weapon: swung as a heavy attack, as main.gd does
 const SWINGS: = {"machete": false, "bat": false, "crowbar": false, "axe": true, "sledgehammer": true}
@@ -28,8 +33,9 @@ const CARRIED: = [["melee", "bat"], ["melee", "axe"], ["melee", "machete"], ["gu
 const JOINTS: = ["Hips", "Chest", "Head", "LeftHand", "RightHand", "LeftLowerLeg", "RightLowerLeg", "LeftToes", "RightToes"]
 # Share of the speed a planted toe may slip. Mixamo's own backward clips scuff:
 # up to 36% in the run and 41% in the limp, measured on the untouched clips.
+# A crawl drags the knees and a heavy drag scuffs the heels.
 const SLIDE: = 0.25
-const SCUFFS: = {"run back": 0.3, "hurt back": 0.4, "hurt run back": 0.35}
+const SCUFFS: = {"run back": 0.3, "drag a body": 0.3, "downed crawl": 0.3, "hurt back": 0.4, "hurt run back": 0.35}
 const FEET: = ["LeftToes", "RightToes"]
 var failed: = 0
 var floors: = {}
@@ -40,6 +46,8 @@ func _initialize() -> void :
 
 
 func _run() -> void :
+	for who in WHO:
+		_all_real(who)
 	for who in WHO:
 		await _stand(who)
 	for move in GAITS:
@@ -60,6 +68,11 @@ func _run() -> void :
 	for move in ACTIONS:
 		for who in WHO:
 			await _action(who, move, ACTIONS[move][0], ACTIONS[move][1])
+	for move in HANDS:
+		for who in WHO:
+			await _hands(who, move, HANDS[move])
+	for who in WHO:
+		await _climb_out(who)
 	for state in HOLDS:
 		for who in WHO:
 			await _hold(who, state, HOLDS[state])
@@ -102,6 +115,13 @@ func _report(move: String, who: String, ok: bool, detail: String) -> void :
 	print("%s  %-13s %-12s %s" % ["ok  " if ok else "FAIL", move, who, detail])
 
 
+func _all_real(who: String) -> void :
+	var g: = _make(who)
+	var missing: = AnimRoles.PLAYER.keys().filter(func(role): return not g.anim_ctl.is_real(role))
+	_report("all moves", who, missing.is_empty(), "%d moves, stand-ins: %s" % [AnimRoles.PLAYER.size(), missing])
+	g.free()
+
+
 func _stand(who: String) -> void :
 	var g: = _make(who)
 	var m: = Locomotion.new()
@@ -121,20 +141,24 @@ func _gait(who: String, move: String, v: Vector2) -> void :
 	m.crouch = move.begins_with("crouch")
 	m.injured = move.begins_with("hurt")
 	m.carrying = move.begins_with("carry")
+	m.downed = move.begins_with("downed")
+	m.dragging = move.begins_with("drag")
 	if move.get_slice(" ", 0) in ["pistol", "revolver", "rifle"]:
 		g.hold("gun", move.get_slice(" ", 0), true)
 	for i in 90:
 		await _step(g, m, v)
 	var low: = 9.0
 	var drift: = 0.0
+	# On hands and knees the knees carry the weight.
+	var planted: = ["LeftLowerLeg", "RightLowerLeg"] if m.downed else FEET
 	var path: = [[], []]
 	for i in 120:
 		await _step(g, m, v)
-		low = minf(low, _low(g))
+		low = minf(low, _low(g) if not m.downed else minf(_bone(g, planted[0]).y, _bone(g, planted[1]).y) - 0.06)
 		var hips: = _bone(g, "Hips")
 		drift = maxf(drift, Vector2(hips.x, hips.z).length())
 		for s in 2:
-			path[s].append(_bone(g, FEET[s]))
+			path[s].append(_bone(g, planted[s]))
 	# While a toe is planted it should move back exactly as fast as the body moves on.
 	var slide: = []
 	var ground: = Vector2( - v.x, v.y)
@@ -299,6 +323,80 @@ func _action(who: String, move: String, gun: String, longest: float) -> void :
 		if _gap(now, before) > 0.12:
 			settled = i / 60.0
 	_report(move, who, moved > 0.04 and low > -0.04 and settled < longest, "moves %.2f m, lowest %.3f, settled after %.2f s" % [moved, low, settled])
+	g.free()
+
+
+func _hands(who: String, move: String, longest: float) -> void :
+	var g: = _make(who)
+	var m: = Locomotion.new()
+	g.hold("melee", "bat", false)
+	for i in 90:
+		await _step(g, m, Vector2.ZERO)
+	var before: = _pose_of(g)
+	match move:
+		"eat", "drink": g.act(move)
+		"medicine": g.act("med")
+		"give": g.set_talk("give")
+		_: m.start_emote(AnimRoles.EMOTES.find(move))
+	var held: = 0
+	var claps: = 0
+	var apart: = true
+	var side: = Vector2(9, -9)
+	var low: = 9.0
+	var settled: = 0.0
+	for i in int((longest if move != "give" else 2.0) * 60.0) + 60:
+		await _step(g, m, Vector2.ZERO)
+		var head: = _bone(g, "Head")
+		var r: = _bone(g, "RightHand")
+		var l: = _bone(g, "LeftHand")
+		var ok: = false
+		match move:
+			"eat", "drink", "medicine": ok = minf(r.distance_to(head), l.distance_to(head)) < 0.27
+			"wave":
+				ok = maxf(r.y, l.y) > head.y - 0.1
+				if ok:
+					var x: = l.x if l.y > r.y else r.x
+					side = Vector2(minf(side.x, x), maxf(side.y, x))
+			"cheer": ok = r.y > head.y + 0.1 and l.y > head.y + 0.1
+			"point": ok = r.z > 0.36 and absf(r.y - _bone(g, "RightUpperArm").y) < 0.15 and l.y < _bone(g, "Chest").y
+			"salute": ok = r.distance_to(head) < 0.27 and r.y > head.y and l.y < _bone(g, "Chest").y
+			"clap": ok = r.distance_to(l) < 0.23 and r.y > _bone(g, "Chest").y
+			"give": ok = r.z > 0.3 and r.y > _bone(g, "Hips").y and r.y < head.y - 0.1
+		held += int(ok)
+		if ok and apart:
+			claps += 1
+			apart = false
+		if (r.distance_to(l) > 0.27 if move == "clap" else not ok):
+			apart = true
+		var now: = _pose_of(g)
+		low = minf(low, _lowest(now))
+		if _gap(now, before) > 0.15:
+			settled = i / 60.0
+	var good: = held > 20 and low > -0.04 and settled < longest
+	match move:
+		"wave": good = held > 20 and side.y - side.x > 0.15 and settled < longest
+		"clap": good = claps >= 3 and settled < longest
+		"give": good = held > 60
+	_report(move, who, good, "hands in place for %.2f s, %d times, lowest %.3f, settled after %.2f s" % [held / 60.0, claps, low, settled])
+	g.free()
+
+
+func _climb_out(who: String) -> void :
+	var g: = _make(who)
+	var m: = Locomotion.new()
+	for i in 60:
+		await _step(g, m, Vector2.ZERO)
+	var before: = _pose_of(g)
+	m.events.append("climb_out")
+	var deepest: = 9.0
+	var settled: = 0.0
+	for i in 120:
+		await _step(g, m, Vector2.ZERO)
+		var now: = _pose_of(g)
+		deepest = minf(deepest, _lowest(now))
+		if _gap(now, before) > 0.12:
+			settled = i / 60.0
+	_report("climb out", who, deepest < -0.5 and settled < 1.2, "feet start %.2f m down, standing after %.2f s" % [ - deepest, settled])
 	g.free()
 
 

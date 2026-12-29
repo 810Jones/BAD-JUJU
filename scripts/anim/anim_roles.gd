@@ -63,7 +63,7 @@ const PLAYER: = {
 	"emote_salute": {"files": ["salute", "em_salute"], "ph": "salute"}, 
 	"emote_dance": {"files": ["hip hop dancing", "em_dance"], "ph": "dance"}, 
 	"emote_taunt": {"files": ["standing taunt chest thump", "em_taunt"], "ph": "taunt"}, 
-	"emote_clap": {"files": ["standing clap", "em_clap"], "ph": "clap"}, 
+	"emote_clap": {"files": ["standing clap", "em_clap"], "ph": "clap", "loop": true}, 
 	"emote_victory": {"files": ["victory", "em_victory"], "ph": "victory"}, 
 
 
@@ -115,6 +115,8 @@ const PLAYER: = {
 
 	"carry": {"files": ["box idle", "carrying", "pl_carry"], "ph": "carry", "loop": true}, 
 	"carry_move": {"files": ["box walk arc", "pl_carry_walk"], "alias": {"role": "carry"}, "ph": "carry", "loop": true}, 
+	"crouch_left": {"files": ["crouched sneaking left"], "alias": {"role": "crouch_walk"}, "ph": "crouch_walk", "loop": true, "speed": 0.9}, 
+	"crouch_right": {"files": ["crouched sneaking right"], "alias": {"role": "crouch_walk"}, "ph": "crouch_walk", "loop": true, "speed": 0.9}, 
 	"drag": {"files": ["pull heavy object", "pulling", "drag body", "pl_drag"], "ph": "drag", "loop": true, "speed": 1.0}, 
 
 
@@ -200,9 +202,9 @@ const BOSS: = {
 
 const EMOTES: = ["wave", "cheer", "point", "salute", "dance", "taunt", "clap", "victory"]
 const LIBS: = {"player": "res://assets/anim/player.res", "zombie": "res://assets/anim/zombie.res", "boss": "res://assets/anim/boss.res"}
-# Converted by tools/import_universal_anims.gd and tools/import_mixamo_packs.gd;
+# Converted by import_universal_anims.gd, import_mixamo_packs.gd and import_cmu_anims.gd in tools/;
 # their clips join the player library.
-const EXTRA_PLAYER_LIBS: = ["res://assets/anim/universal.res", "res://assets/anim/mixamo_packs.res"]
+const EXTRA_PLAYER_LIBS: = ["res://assets/anim/universal.res", "res://assets/anim/mixamo_packs.res", "res://assets/anim/cmu.res"]
 const REF_HEIGHT: = 1.8
 
 # Every male character plays MALE_CLIPS and every female character plays the
@@ -250,6 +252,20 @@ const MALE_CLIPS: = {
 	"emote_taunt": "standing_taunt_chest_thump",
 	"emote_victory": "standing_taunt_battlecry",
 	"gasp": "injured_hurting_idle",
+	"crouch_left": "cmu_sneak_left",
+	"crouch_right": "cmu_sneak_right",
+	"downed_crawl": "cmu_crawl",
+	"drag": "cmu_drag",
+	"climb_out": "ual_climbup_1m_rm",
+	"give": "cmu_offer",
+	"eat": "cmu_eat",
+	"drink": "cmu_drink",
+	"use_med": "cmu_medicine",
+	"emote_wave": "cmu_wave",
+	"emote_cheer": "cmu_cheer",
+	"emote_point": "cmu_point",
+	"emote_salute": "cmu_salute",
+	"emote_clap": "cmu_clap",
 	"idle_aim": "rifle_aiming_idle",
 	"aim_rifle": "rifle_aiming_idle",
 	"aim_smg": "rifle_aiming_idle",
@@ -266,6 +282,7 @@ const MALE_CLIPS: = {
 	"reload_shotgun": "reloading",
 	"melee_swing": "standing_melee_attack_horizontal",
 	"melee_2h": "standing_melee_attack_downward",
+	"melee_rifle": "standing_melee_attack_horizontal",
 	"draw": "unarmed_equip_over_shoulder",
 	"injured_back": "injured_walk_backwards",
 	"injured_run_back": "injured_run_backwards",
@@ -280,17 +297,21 @@ const FEMALE_CLIPS: = {
 	"strafe_run_l": "female_locomotion_pack_left_strafe",
 	"strafe_run_r": "female_locomotion_pack_right_strafe",
 	"jump_up": "jump_up_f",
+	"emote_clap": "cmu_clap_f",
 }
 # Playback rate baked into a role. A negative rate plays the clip backward.
 const CLIP_RATES: = {"sprint": 1.25, "walk_back": -1.0, "crouch_walk": 1.8, "crouch_back": -1.8, "drown": 1.6,
 	"run_back": 1.5, "pistol_run_l": 1.3, "pistol_run_r": 1.3, "injured_run": 1.3, "injured_back": 1.4, "injured_run_back": 1.7,
-	"melee_swing": 1.5, "melee_2h": 1.5, "fire_smg": 1.6, "fire_shotgun": 0.7}
+	"melee_swing": 1.5, "melee_rifle": 1.5, "melee_2h": 1.5, "fire_smg": 1.6, "fire_shotgun": 0.7,
+	"eat": 1.5, "drink": 1.4, "use_med": 1.4, "emote_salute": 1.25,
+	"crouch_left": 1.8, "crouch_right": 1.8, "drag": 2.2}
 # Part of the clip to keep. The slash connects 0.27 s in, matching CombatPose.HIT_AT.
 # Downed holds the lying pose that getting up starts from.
 const CLIP_TRIMS: = {
 	"melee_blade": Vector2(0.2, 0.9),
 	"downed": Vector2(0.0, 0.05),
 	"melee_swing": Vector2(0.5, 1.5),
+	"melee_rifle": Vector2(0.5, 1.5),
 	"melee_2h": Vector2(0.3, 1.6),
 	"draw": Vector2(0.3, 1.3),
 	"gasp": Vector2(0.4, 3.2),

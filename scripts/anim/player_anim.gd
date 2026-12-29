@@ -11,6 +11,8 @@ extends Node
 
 
 
+# These start below the ground the character ends up on.
+const RISES_FROM_BELOW: = [&"climb_out"]
 const LOCO_STATES: = ["stand", "crouch", "air", "swim", "tread", "drown", "downed", "downed_crawl", "dead_a", "dead_b", 
 	"dead_c", "emote_0", "emote_1", "emote_2", "emote_3", "emote_4", "emote_5", "emote_6", "emote_7", "helper", "hurt", "drag"]
 const XFADE: = 0.2
@@ -129,7 +131,7 @@ func setup(p_body: MixamoCharacter, p_sources: Dictionary) -> void :
 func _build_loco() -> AnimationNodeStateMachine:
 	var sm: = AnimationNodeStateMachine.new()
 	sm.add_node("stand", _blend_moves(["idle", "walk", "walk_back", "strafe_l", "strafe_r", "run", "run_back", "sprint", "strafe_run_l", "strafe_run_r"]))
-	sm.add_node("crouch", _blend_moves(["crouch_idle", "crouch_walk", "crouch_back", "crouch_walk", "crouch_walk", "", "", ""]))
+	sm.add_node("crouch", _blend_moves(["crouch_idle", "crouch_walk", "crouch_back", "crouch_left", "crouch_right", "", "", ""]))
 	sm.add_node("air", _anim("jump_air"))
 	var swim: = AnimationNodeBlendSpace1D.new()
 	swim.add_blend_point(_anim("tread"), 0.0, -1, &"tread")
@@ -260,7 +262,9 @@ func _advance_gait(delta: float) -> void :
 	var fwd: = authored_at(gait_now, h, ahead if _move_dir.y >= 0.0 else (hurt_back_speeds if hurt else back_speeds))
 	var authored: = lerpf(fwd, authored_at(gait_now, h, side_speeds), _move_dir.x * _move_dir.x)
 	if _state in ["crouch", "swim", "downed_crawl", "drag"]:
-		var role: = "crouch_walk" if _state == "crouch" else _state
+		var role: = _state
+		if _state == "crouch":
+			role = "crouch_walk" if absf(_move_dir.y) >= absf(_move_dir.x) else ("crouch_left" if _move_dir.x < 0.0 else "crouch_right")
 		authored = AnimRoles.authored_speed("player", role, body.anim.get_animation(role) if body.anim.has_animation(role) else null, h)
 	rate = AnimRoles.match_rate(speed, authored) if speed > 0.05 and _state in ["stand", "crouch", "swim", "downed_crawl", "hurt", "drag"] else 1.0
 	tree.set("parameters/rate/scale", rate)
@@ -345,7 +349,7 @@ func set_hold(role: String, amount: = 1.0) -> void :
 # Crossfading into or out of a full-body clip straightens the legs faster than
 # the hips rise, which pushes the feet into the floor. Raise the hips to match.
 func _keep_feet_up() -> void :
-	if not tree.get("parameters/full/active"):
+	if not tree.get("parameters/full/active") or _full_anim.animation in RISES_FROM_BELOW:
 		return
 	var sk: = body.skeleton
 	var low: = 0.0

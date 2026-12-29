@@ -653,6 +653,7 @@ func _town_paths() -> PackedStringArray:
 		"res://assets/anim/player.res", 
 		"res://assets/anim/universal.res", 
 		"res://assets/anim/mixamo_packs.res", 
+		"res://assets/anim/cmu.res", 
 		"res://assets/anim/zombie.res", 
 		"res://assets/anim/boss.res", 
 		"res://assets/ui/splash.png", 

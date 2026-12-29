@@ -35,6 +35,7 @@ var _jump_role: = "jump_up"
 var _recovering: = 0.0
 var motion_carrying: = false
 
+const DRAG_TURN: = 10.0
 const ACTS: = {"eat": ["eat", "upper"], "drink": ["drink", "upper"], "med": ["use_med", "upper"], "gasp": ["gasp", "upper"], 
 	"repair": ["build", "full"], "refuel": ["machine_refuel", "full"], "panel": ["terminal", "full"], "vault": ["vault", "full"], 
 	"climb_out": ["climb_out", "full"]}
@@ -348,7 +349,10 @@ func drive(motion: Locomotion, local_v: Vector2) -> void :
 		return
 	pose.move_speed = local_v.length()
 	_pick_grip()
-	anim_ctl.set_state(anim_ctl.from_locomotion(st, local_v.length() > 0.1, motion.emote, motion.injured, motion.dragging))
+	var state: = anim_ctl.from_locomotion(st, local_v.length() > 0.1, motion.emote, motion.injured, motion.dragging)
+	anim_ctl.set_state(state)
+	# The body being dragged lies behind, so walk backward facing it.
+	body.rotation.y = lerp_angle(body.rotation.y, PI if state == "drag" else 0.0, 1.0 - exp( - DRAG_TURN * get_process_delta_time()))
 	pose.clip_arms = _has_clip_arms()
 	anim_ctl.set_move(local_v)
 	_drive_hold(busy)

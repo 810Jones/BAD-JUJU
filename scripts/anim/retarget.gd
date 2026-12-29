@@ -41,8 +41,8 @@ static func profile_name(src_bone: String) -> String:
 
 
 
-static func body_frame(sk: Skeleton3D, hips: int, neck: int, l_arm: int, r_arm: int) -> Basis:
-	var up: = (sk.get_bone_global_rest(neck).origin - sk.get_bone_global_rest(hips).origin).normalized()
+static func body_frame(sk: Skeleton3D, hips: int, neck: int, l_arm: int, r_arm: int, upright: = false) -> Basis:
+	var up: = Vector3.UP if upright else (sk.get_bone_global_rest(neck).origin - sk.get_bone_global_rest(hips).origin).normalized()
 	var right: = sk.get_bone_global_rest(r_arm).origin - sk.get_bone_global_rest(l_arm).origin
 	right = (right - up * right.dot(up)).normalized()
 	return Basis(right, up, right.cross(up)).orthonormalized()
@@ -59,14 +59,14 @@ static func _src_index(src: Skeleton3D) -> Dictionary:
 
 
 
-static func retarget(src: Skeleton3D, src_anim: Animation, dst: Skeleton3D, loop: = false, in_place: = true) -> Animation:
+static func retarget(src: Skeleton3D, src_anim: Animation, dst: Skeleton3D, loop: = false, in_place: = true, upright: = false) -> Animation:
 	var sidx: = _src_index(src)
 	for need in ["Hips", "Neck", "LeftUpperArm", "RightUpperArm"]:
 		if not sidx.has(need) or dst.find_bone(need) < 0:
 			push_error("Retarget: missing bone " + need)
 			return null
-	var sframe: = body_frame(src, sidx.Hips, sidx.Neck, sidx.LeftUpperArm, sidx.RightUpperArm)
-	var dframe: = body_frame(dst, dst.find_bone("Hips"), dst.find_bone("Neck"), dst.find_bone("LeftUpperArm"), dst.find_bone("RightUpperArm"))
+	var sframe: = body_frame(src, sidx.Hips, sidx.Neck, sidx.LeftUpperArm, sidx.RightUpperArm, upright)
+	var dframe: = body_frame(dst, dst.find_bone("Hips"), dst.find_bone("Neck"), dst.find_bone("LeftUpperArm"), dst.find_bone("RightUpperArm"), upright)
 	var A: = dframe * sframe.inverse()
 	var A_inv: = A.inverse()
 
