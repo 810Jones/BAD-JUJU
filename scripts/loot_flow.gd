@@ -279,6 +279,40 @@ func _truck_row(origin:Vector3)->Dictionary:
 	if payout>0:title+=" · +$%d"%payout
 	return {"text":title,"sub":"All delivered · New orders tomorrow" if offers.is_empty() else "  /  ".join(offers),"color":Color("ffcb79")}
 
+# One destination per clue. Choose the crate closest to the source of the
+# note, not the player, so the same lead remains stable while travelling.
+func _cache_leads(markers:Array)->Array[LootMarker]:
+	var searched:={}
+	var by_site:={}
+	var pin:String=game.run.get("supply_pin","")
+	var leads:Array[LootMarker]=[]
+	for m:LootMarker in markers:
+		if m.cache_name.is_empty():continue
+		if not by_site.has(m.cache_name):by_site[m.cache_name]=[]
+		by_site[m.cache_name].append(m)
+		if m.searched_day>=0:searched[m.cache_name]=true
+	for source in LootTable.CACHE_LEADS:
+		var site:String=LootTable.CACHE_LEADS[source]
+		if not searched.has(source) or not by_site.has(site):continue
+		var nearest:LootMarker
+		var best:=INF
+		for origin:LootMarker in by_site[source]:
+			if origin.searched_day<0:continue
+			for candidate:LootMarker in by_site[site]:
+				if candidate.searched_day>=0 or _in_ravine(origin)!=_in_ravine(candidate):continue
+				# A second crate at either end must never strand an active pin.
+				if pin==LootTable.key(candidate.position):
+					nearest=candidate
+					best=-1.
+					break
+				if searched.has(site):continue
+				var gap:=origin.position.distance_squared_to(candidate.position)
+				if gap<best:
+					best=gap
+					nearest=candidate
+		if nearest:leads.append(nearest)
+	return leads
+
 func toggle_journal()->void:
 	if not bag_open:return
 	if journal_open:
@@ -287,7 +321,8 @@ func toggle_journal()->void:
 	journal_open=true
 	journal_entries.clear()
 	var origin:Vector3=game.player.position
-	for m:LootMarker in _loot_markers():
+	var markers:=_loot_markers()
+	for m:LootMarker in markers:
 		if m.cache_name!="" and m.searched_day>=0:journal_entries.append(m)
 	journal_entries.sort_custom(func(a,b):
 		if _same_region(a)!=_same_region(b):return _same_region(a)
@@ -318,13 +353,24 @@ func toggle_journal()->void:
 		if pinned:text="★ "+text
 		if not _same_region(m):sub="Ravine" if _in_ravine(m) else "Upper park"
 		rows.append({"text":text,"sub":sub,"color":color})
+	var discovered:=journal_entries.size()
+	var leads:=_cache_leads(markers)
+	for m in leads:
+		var title:="Lead · "+m.cache_name+" · %d m"%roundi(origin.distance_to(m.position))
+		if game.run.get("supply_pin","")==LootTable.key(m.position):title="★ "+title
+		var sub:String=LootTable.CACHE_NOTES[LootTable.CACHE_LEADS.find_key(m.cache_name)]
+		if not _same_region(m):sub="Ravine" if _in_ravine(m) else "Upper park"
+		rows.append({"text":title,"sub":sub,"color":Color("80d9de")})
+		journal_entries.append(m)
 	var note:="Tap a cache to mark it on your watch. Tap it again to unpin."
 	if rows.is_empty():note="Search a crate to record its location and supplies here."
 	journal_truck=_truck_known()
 	if journal_truck:
 		rows.push_front(_truck_row(origin))
 		note="Tap the truck or a cache to mark it on your watch. Tap again to unpin."
-	game.ui.show_loot("Supply journal",rows,"%d discovered   ·   %d stocked"%[journal_entries.size(),available],false,true,note)
+	var summary:="%d discovered · %d stocked"%[discovered,available]
+	if leads.size()>0:summary+=" · 1 lead" if leads.size()==1 else " · %d leads"%leads.size()
+	game.ui.show_loot("Supply journal",rows,summary,false,true,note)
 
 func _show_bag() -> void :
 	journal_open=false
@@ -753,6 +799,6 @@ func _restore_loot_state() -> void :
 		m.searched_day = int(game.run.loot_searched.get(LootTable.key(m.position), -1))
 		if m.searched_day>=0:Carry.discover(game.run,m.cache_name)
 		m.restore_cache(game.run)
-		if m.searched_day>=0 and m.cache_name!="" and game.run.get("supply_pin","")==LootTable.key(m.position):
+		if m.cache_name!="" and game.run.get("supply_pin","")==LootTable.key(m.position):
 			game.ui.minimap.supply_target=m.position
 		m._refresh(game.run.day)

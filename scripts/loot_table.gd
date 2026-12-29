@@ -283,6 +283,15 @@ const CACHE_NOTES := {
 	"The Broken Walls":"The temple northwest of here still holds valuables."
 }
 
+# Only directions actually given by a note can reveal another supply site.
+const CACHE_LEADS := {
+	"Wreck supplies":"Supply convoy", "Supply convoy":"Evacuation kit",
+	"Evacuation kit":"Field hospital", "Ranger Station":"Road's End",
+	"Road's End":"Ranger Station", "Old Logging Camp":"Campsite",
+	"Flower Meadow":"Mirror Lake", "Mirror Lake":"Flower Meadow",
+	"The Broken Walls":"Temple of Seven Rings"
+}
+
 const LOCAL_SUPPLIES := {
 	"Wreck supplies":["bandages",2], "Supply convoy":["ammo",8],
 	"Evacuation kit":["food",2], "Field hospital":["medicine",2],

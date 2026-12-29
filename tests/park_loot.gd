@@ -43,6 +43,19 @@ func check()->void:
 		if not crates.values().has(site):quit(12);return
 	if target==null or crates.size()<15:quit(4);return
 	var flow:LootFlow=game.loot
+	var markers:=get_nodes_in_group("loot")
+	for source in LootTable.CACHE_LEADS:
+		var origins:=markers.filter(func(m):return m.cache_name==source)
+		if origins.is_empty():print("Missing origin ",source);quit(69);return
+		var origin:LootMarker=origins[0]
+		var before:=origin.searched_day
+		origin.searched_day=1
+		var matches:=flow._cache_leads(markers)
+		origin.searched_day=before
+		if matches.size()!=1 or matches[0].cache_name!=LootTable.CACHE_LEADS[source]:
+			print("Missing destination ",source," -> ",LootTable.CACHE_LEADS[source]," actual ",crates.values())
+			quit(70);return
+	print("PASS all ",LootTable.CACHE_LEADS.size()," supply clues resolve on the loaded map")
 	flow._close_loot()
 	game.ui.bag_pressed.emit()
 	game.ui.cache_toggle_btn.pressed.emit()
@@ -80,7 +93,29 @@ func check()->void:
 	game.ui.cache_toggle_btn.pressed.emit()
 	await process_frame
 	await process_frame
-	if flow.journal_entries.size()!=1 or flow.journal_entries[0]!=target:quit(21);return
+	if flow.journal_entries.size()!=2 or flow.journal_entries[0]!=target:quit(21);return
+	var lead:LootMarker=flow.journal_entries[1]
+	if lead.cache_name!="Temple of Seven Rings" or lead.searched_day>=0:quit(66);return
+	game.ui.loot_rows.get_child(1).pressed.emit()
+	if game.ui.minimap.supply_target!=lead.position or not game._load_run():quit(67);return
+	flow._restore_loot_state()
+	if game.ui.minimap.supply_target!=lead.position or game.run.supply_sites.has(lead.cache_name):quit(68);return
+	var second:=LootMarker.new()
+	second.cache_name=lead.cache_name
+	second.position=target.position+Vector3.RIGHT
+	second.searched_day=game.run.day
+	var with_second:=markers.duplicate()
+	with_second.append(second)
+	var kept:=flow._cache_leads(with_second)
+	second.free()
+	if not kept.has(lead):quit(71);return
+	# The test starts with a ravine save but exercises upper park controls.
+	game._show_region(false)
+	game.player.position=target.position
+	game.ui.bag_pressed.emit()
+	game.ui.cache_toggle_btn.pressed.emit()
+	await process_frame
+	print("PASS clue leads to temple and survives reload without discovery credit")
 	if not game.ui.root.get_global_rect().encloses(game.ui.loot_panel.get_global_rect()):quit(22);return
 	game.ui.loot_rows.get_child(0).pressed.emit()
 	if game.ui.minimap.supply_target!=target.position or flow.bag_open:quit(23);return
