@@ -3049,7 +3049,7 @@ func _update_player(delta: float) -> void :
 				step_timer = clampf(1.25/maxf(0.1,player.velocity.length()),0.19,0.62)
 	else:
 		if aim_target and not player.avatar.pose.is_acting():
-			player.face(aim_target.position)
+			player.turn_to(aim_target.position)
 		if not player.avatar.anim_ctl: player.play("idle")
 
 

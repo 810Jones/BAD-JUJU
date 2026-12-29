@@ -40,6 +40,9 @@ var _full_shot: AnimationNodeOneShot
 var _hips: = -1
 var _toes: = []
 var _hold_anim: AnimationNodeAnimation
+var _hold_other: AnimationNodeAnimation
+var _hold_side: = 0.0
+var _hold_mix: = 0.0
 var hold_role: = ""
 var _hold_to: = 0.0
 var _hold_now: = 0.0
@@ -82,8 +85,15 @@ func setup(p_body: MixamoCharacter, p_sources: Dictionary) -> void :
 	_hold_anim.animation = &"idle"
 	bt.add_node("hold_clip", _hold_anim, Vector2(300, 300))
 	bt.connect_node("hold", 0, "rate")
+	# Two clip slots, so a change of direction crossfades instead of jumping.
+	_hold_other = AnimationNodeAnimation.new()
+	_hold_other.animation = &"idle"
+	bt.add_node("hold_clip_b", _hold_other, Vector2(300, 400))
+	bt.add_node("hold_mix", AnimationNodeBlend2.new(), Vector2(300, 250))
+	bt.connect_node("hold_mix", 0, "hold_clip")
+	bt.connect_node("hold_mix", 1, "hold_clip_b")
 	bt.add_node("hold_rate", AnimationNodeTimeScale.new(), Vector2(300, 200))
-	bt.connect_node("hold_rate", 0, "hold_clip")
+	bt.connect_node("hold_rate", 0, "hold_mix")
 	bt.connect_node("hold", 1, "hold_rate")
 	_upper_anim = AnimationNodeAnimation.new()
 	_upper_anim.animation = &"fire"
@@ -320,7 +330,10 @@ func set_hold(role: String, amount: = 1.0) -> void :
 		hold_role = ""
 		return
 	if role != hold_role:
-		_hold_anim.animation = StringName(role)
+		_hold_side = 1.0 - _hold_side
+		(_hold_anim if _hold_side == 0.0 else _hold_other).animation = StringName(role)
+		if _hold_now <= 0.0:
+			_hold_mix = _hold_side
 		hold_role = role
 		var hold: AnimationNodeBlend2 = tree.tree_root.get_node("hold") as AnimationNodeBlend2
 		if hold:
@@ -402,5 +415,7 @@ func _process(delta: float) -> void :
 	_advance_gait(delta)
 	_hold_now = move_toward(_hold_now, _hold_to, delta * 8.0)
 	tree.set("parameters/hold/blend_amount", _hold_now)
+	_hold_mix = move_toward(_hold_mix, _hold_side, delta * 6.0)
+	tree.set("parameters/hold_mix/blend_amount", _hold_mix)
 	tree.set("parameters/hold_rate/scale", _hold_rate())
 	_driven = false

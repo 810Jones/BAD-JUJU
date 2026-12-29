@@ -70,6 +70,9 @@ const PLAYER: = {
 
 	"aim_pistol": {"files": ["pistol idle", "pl_pistol_idle"], "ph": "idle", "loop": true}, 
 	"pistol_run": {"files": ["pistol run"], "ph": "run", "loop": true, "speed": 3.2}, 
+	"pistol_run_back": {"files": ["pistol run backward"], "ph": "run", "ph_speed": -1.0, "loop": true, "speed": 3.2}, 
+	"pistol_run_l": {"files": ["pistol strafe"], "ph": "strafe", "loop": true, "speed": 2.8}, 
+	"pistol_run_r": {"files": ["pistol strafe"], "ph": "strafe", "loop": true, "speed": 2.8}, 
 	"pistol_back": {"files": ["pistol walk backward"], "ph": "walk", "loop": true, "speed": 1.2}, 
 	"pistol_strafe": {"files": ["pistol strafe"], "ph": "strafe", "loop": true, "speed": 1.2}, 
 	"pistol_strafe_r": {"files": ["pistol strafe"], "ph": "strafe", "loop": true, "speed": 1.2}, 
@@ -251,6 +254,9 @@ const MALE_CLIPS: = {
 	"aim_rifle": "rifle_aiming_idle",
 	"aim_smg": "rifle_aiming_idle",
 	"aim_shotgun": "rifle_aiming_idle",
+	"pistol_run_back": "pistol_run_backward",
+	"pistol_run_l": "pistol_strafe",
+	"pistol_run_r": "pistol_strafe_r",
 	"fire": "firing_rifle",
 	"fire_crouch": "firing_rifle",
 	"fire_smg": "firing_rifle",
@@ -277,7 +283,7 @@ const FEMALE_CLIPS: = {
 }
 # Playback rate baked into a role. A negative rate plays the clip backward.
 const CLIP_RATES: = {"sprint": 1.25, "walk_back": -1.0, "crouch_walk": 1.8, "crouch_back": -1.8, "drown": 1.6,
-	"run_back": 1.5, "injured_run": 1.3, "injured_back": 1.4, "injured_run_back": 1.7,
+	"run_back": 1.5, "pistol_run_l": 1.3, "pistol_run_r": 1.3, "injured_run": 1.3, "injured_back": 1.4, "injured_run_back": 1.7,
 	"melee_swing": 1.5, "melee_2h": 1.5, "fire_smg": 1.6, "fire_shotgun": 0.7}
 # Part of the clip to keep. The slash connects 0.27 s in, matching CombatPose.HIT_AT.
 # Downed holds the lying pose that getting up starts from.
