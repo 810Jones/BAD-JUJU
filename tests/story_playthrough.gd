@@ -6,6 +6,7 @@ extends SceneTree
 # XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --headless --fixed-fps 60 --path . --script res://tests/story_playthrough.gd
 # Add "-- --seed=N" to vary spawns and combat. "--from=N" is a shortcut for working
 # on a later chapter: it starts chapter N (5 or higher) where chapter N-1 ended.
+# --scavenge takes what fits from containers encountered on the campaign path.
 # 11 starts after the last chapter, on the way to the school.
 
 const LIMIT := 5400.0
@@ -16,6 +17,10 @@ class Driver extends DebugBot:
 	const FORWARD := ["Take the watch","I'll clear the camp.","I can take it from here.","Let's get you back.","Stay on this frequency.","Lookout","Ride to Burned Heights","Read roster","Read ledger","Open flood valve","Wade into the drain","Take the supplies","Take the note","Take the seal stone","Set the stone","Stay safe, Mara.","Descend to B2","Descend to B3","Return outside","Keep exploring"]
 	var story:Node
 	var reached_5000:=false
+	var scavenge:=false
+	var caches_opened:={}
+	var full_stops:=0
+	var previous_search:={}
 	var chapter := -1
 	var chapter_at := 0.0
 	var walked := 0.0
@@ -70,6 +75,27 @@ class Driver extends DebugBot:
 			_talk()
 			return
 		if g.has_meta("forest_lock"): return
+		if scavenge and is_instance_valid(g.loot.open_loot) and g.ui.loot_fit_btn.is_visible_in_tree():
+			var marker:LootMarker=g.loot.open_loot
+			var stamp:int=marker.get_instance_id()
+			if simulated-float(previous_search.get(stamp,-1.0))<0.12:
+				failed="Dismissed loot immediately reopened at %s"%marker.position
+				return
+			previous_search[stamp]=simulated
+			var name:String=marker.cache_name
+			if name!="":caches_opened[LootTable.key(marker.position)]=name
+			var balance:int=g.profile.coins
+			var weight:=Carry.weight(g.run)
+			g.ui.loot_fit_btn.pressed.emit()
+			if Carry.weight(g.run)>maxi(weight,Carry.LIMIT):
+				failed="Take what fits exceeded pack capacity"
+				return
+			if is_instance_valid(g.loot.open_loot):
+				full_stops+=1
+				g.ui.loot_leave_btn.pressed.emit()
+			if name!="" or balance!=g.profile.coins:
+				note("Search %s +$%d, carrying %d/%d"%[name if name!="" else "drop",g.profile.coins-balance,Carry.weight(g.run),Carry.LIMIT])
+			return
 		var at:Vector3=g.player.position
 		if last!=Vector3.INF and last.distance_to(at)<3: walked+=last.distance_to(at)
 		elif last!=Vector3.INF:
@@ -275,6 +301,7 @@ func play() -> void:
 	var driver:=Driver.new()
 	game.add_child(driver)
 	driver.setup(game,0)
+	driver.scavenge=OS.get_cmdline_user_args().has("--scavenge")
 	# The day clock follows real time. Tie it to simulated frames instead.
 	game.cycle.now_usec_source=func(): return 1+int(driver.simulated*1000000)
 	game.bot=driver
@@ -286,6 +313,12 @@ func play() -> void:
 		quit(1)
 		return
 	print("Wallet $%d. Accounting %s"%[game.profile.coins,driver.accounting.summary()])
+	if driver.scavenge:
+		print("Scavenging: %d distinct caches, %d partial or full-pack stops, $%d loot cash"%[driver.caches_opened.size(),driver.full_stops,driver.accounting.income.get("loot",0)])
+		if driver.caches_opened.is_empty() or driver.accounting.income.get("loot",0)<=0:
+			printerr("FAIL no cache or no cash collected")
+			quit(1)
+			return
 	if from==1 and not driver.reached_5000:
 		printerr("FAIL campaign never reached $5000")
 		quit(1)

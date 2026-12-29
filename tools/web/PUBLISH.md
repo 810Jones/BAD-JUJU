@@ -8,10 +8,13 @@ behind https://demo.nsgnetwork.org/badjuju/. Change only that folder and the Bad
 1. Get the files. Either unpack `bad-juju-2.2-demo-site.zip` from the project's Library, or build them
    from this branch:
 
-       tools/web/build.sh /tmp/raw
-       python3 -I tools/web/pack.py /tmp/raw /tmp/site 2.2.0
-       python3 -I tools/web/verify.py /tmp/raw /tmp/site > /tmp/badjuju.sha256
-       node tools/web/download_test.cjs /tmp/raw /tmp/site
+       tools/web/build.sh "$HOME/badjuju-build/raw"
+       python3 -I tools/web/pack.py "$HOME/badjuju-build/raw" "$HOME/badjuju-build/site" 2.2.0
+       python3 -I tools/web/verify.py "$HOME/badjuju-build/raw" "$HOME/badjuju-build/site" > "$HOME/badjuju-build/badjuju.sha256"
+       node tools/web/download_test.cjs "$HOME/badjuju-build/raw" "$HOME/badjuju-build/site"
+
+   Use a disk-backed output location. Temporary imports are cleaned up on exit.
+   The import and export log is kept in the raw directory.
 
    The build stores identical resources once in each pack and groups shared phone
    and desktop files together. It compares every payload with the original export,

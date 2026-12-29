@@ -130,5 +130,29 @@ func check()->void:
 	if not game._load_run():quit(31);return
 	flow._restore_loot_state()
 	if game.run.medicine!=2 or target.contents.size()!=2 or target.contents.back().amount!=3:quit(32);return
+	# Closing a nearby drop must not reactivate a partially looted crate.
+	game.player.position=target.position
+	flow._update_loot()
+	if flow.open_loot!=target:quit(33);return
+	var pile:=LootMarker.new()
+	pile.tier="pile"
+	pile.position=target.position+Vector3.RIGHT*0.3
+	pile.contents=[LootTable.find("food",1,"common")]
+	game.add_child(pile)
+	game.ui.loot_leave_btn.pressed.emit()
+	flow._update_loot()
+	if flow.open_loot!=pile:quit(34);return
+	game.ui.loot_leave_btn.pressed.emit()
+	for i in 10:
+		flow._update_loot()
+		if flow.open_loot!=null:quit(35);return
+	pile.queue_free()
+	await process_frame
+	game.player.position=target.position+Vector3.RIGHT*3.
+	flow._update_loot()
+	game.player.position=target.position
+	flow._update_loot()
+	if flow.open_loot!=target:quit(36);return
+	print("PASS overlapping crate and drop stay dismissed until return")
 	print("PASS park loot discovery, saved partial collection, leave, refill and weight limits")
 	quit()
