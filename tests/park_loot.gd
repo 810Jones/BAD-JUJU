@@ -7,6 +7,11 @@ func _initialize()->void:
 	check.call_deferred()
 
 func check()->void:
+	for old in [0,1,2,6,7]:
+		var saved:={"forest_story":{"tutorial_stage":old}}
+		var expected_stage:int=old if old<2 else old+2
+		for repeat in 2:
+			if ForestStory.ensure(saved).tutorial_stage!=expected_stage:quit(27);return
 	var game=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	while not game._town_ready:await process_frame
@@ -33,6 +38,13 @@ func check()->void:
 	if target==null or crates.size()<15:quit(4);return
 	var flow:LootFlow=game.loot
 	flow._close_loot()
+	game.ui.bag_pressed.emit()
+	game.ui.cache_toggle_btn.pressed.emit()
+	if not flow.journal_open or not flow.journal_entries.is_empty():quit(19);return
+	game.ui.cache_toggle_btn.pressed.emit()
+	if not flow.bag_open or flow.journal_open:quit(20);return
+	game.ui.loot_close.emit()
+	game._show_region(false)
 	game.player.position=target.position
 	flow._update_loot()
 	if game.ui.loot_note.text!=LootTable.CACHE_NOTES[target.cache_name]:quit(13);return
@@ -49,14 +61,34 @@ func check()->void:
 	game.ui.loot_close.emit()
 	flow._update_loot()
 	if flow.open_loot!=null:quit(8);return
+	game.ui.bag_pressed.emit()
+	game.ui.cache_toggle_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	if flow.journal_entries.size()!=1 or flow.journal_entries[0]!=target:quit(21);return
+	if not game.ui.root.get_global_rect().encloses(game.ui.loot_panel.get_global_rect()):quit(22);return
+	game.ui.loot_rows.get_child(0).pressed.emit()
+	if game.ui.minimap.supply_target!=target.position or flow.bag_open:quit(23);return
+	var watch:Minimap=game.ui.minimap
+	watch.player_pos=game.world.on_terrain(Land.place("Rope Bridge"))
+	var nav:RID=game.get_world_3d().navigation_map
+	watch.update_supply_route(nav)
+	if watch.supply_route.size()<2 or watch.supply_route[-1].distance_to(target.position)>2.5:quit(26);return
+	print("ROUTE ",watch.supply_route.size()," points from the bridge to the ruins")
+	watch.queue_redraw()
+	await process_frame
 	game._save_run()
+	game.ui.minimap.supply_target=Vector3.INF
+	game.run.erase("supply_pin")
 	game.run.park_caches.clear()
 	if not game._load_run():quit(15);return
 	game.player.position=target.position
 	flow._restore_loot_state()
+	if game.ui.minimap.supply_target!=target.position:quit(24);return
 	if target.contents!=rest:quit(9);return
 	flow._update_loot()
 	flow._take_all_loot()
+	if game.ui.minimap.supply_target!=Vector3.INF or game.run.has("supply_pin"):quit(25);return
 	flow._restore_loot_state()
 	if not target.contents.is_empty() or target.glow.visible:quit(10);return
 	game.run.day+=LootMarker.REFILL_DAYS

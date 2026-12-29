@@ -30,6 +30,7 @@ var card: PanelContainer
 var speaker_label: Label
 var line_label: Label
 var choice_box: GridContainer
+const GUIDE_SIZE:=9
 var tutorial_card: PanelContainer
 var tutorial_label: Label
 var tutorial_next: Button
@@ -166,7 +167,13 @@ static func ensure(run: Dictionary) -> Dictionary:
 		got.append(on)
 	st["got"] = got
 	st["repair"] = clampf(float(st.get("repair", 0.0)), 0.0, 1.0)
-	st.tutorial_stage = clampi(int(st.get("tutorial_stage", 0)), 0, 7)
+	# Keep the old seven-step guide at the same lesson after inserting
+	# two scavenging lessons. Completed and skipped guides stay closed.
+	var lesson:=int(st.get("tutorial_stage",0))
+	if not st.get("supply_guide",false):
+		if lesson>=2:lesson+=2
+		st.supply_guide=true
+	st.tutorial_stage=clampi(lesson,0,GUIDE_SIZE)
 	run["forest_story"] = st
 	return st
 
@@ -992,7 +999,7 @@ func _tutorial_tick(st: Dictionary) -> void:
 	if tutorial_card == null:
 		return
 	var stage: int = int(st.tutorial_stage)
-	tutorial_card.visible = stage < 7 and st.step == "campaign" and _dialogue_kind == "" and game.mode == "play" and not game.ui.loading_hold and not game.ui.more_open
+	tutorial_card.visible = stage < GUIDE_SIZE and not game.ui.loot_panel.visible and st.step == "campaign" and _dialogue_kind == "" and game.mode == "play" and not game.ui.loading_hold and not game.ui.more_open
 	game.ui.play_hud.guide_up = tutorial_card.visible
 	if not tutorial_card.visible:
 		return
@@ -1003,22 +1010,26 @@ func _tutorial_tick(st: Dictionary) -> void:
 	var hints: Array[String] = [
 		"Push the stick to move along the trail." if touch else "Move along the trail with W A S D.",
 		"Push the stick all the way forward to sprint." if touch else "Hold Shift to sprint.",
+		"Walk up to a glowing crate. Choose “Take what fits” to avoid overloading your pack.",
+		"Tap Bag, then Supplies. Tap a crate to mark it on your watch." if touch else "Press I and choose Supplies. Select a crate to mark it on your watch.",
 		"Tap the big round button to swing the bat." if touch else "Swing the bat with left click or Space.",
 		"Defeat the nearby infected. The count is in the objective at the top left.",
 		("Tap the button that appears" if touch else "Press E when a prompt appears") + " to use things. The arrow by the objective points the way.",
 		"The orange marker on your map points to your next objective.",
 		"If you fall, recover your marked gear bag. The gear pauses the game." if touch else "If you fall, recover your marked gear bag. Escape pauses the game."
 	]
-	tutorial_label.text = "FIELD GUIDE %d/7  •  %s" % [stage + 1, hints[stage]]
-	tutorial_next.text = "Got it" if stage >= 4 else "Next"
+	tutorial_label.text = "FIELD GUIDE %d/%d  •  %s" % [stage + 1, GUIDE_SIZE, hints[stage]]
+	tutorial_next.text = "Got it" if stage >= 6 else "Next"
 	if tutorial_origin == Vector3.INF:
 		tutorial_origin = game.player.position
 	var done: bool = false
 	match stage:
 		0: done = game.player.position.distance_to(tutorial_origin) >= 3.0
 		1: done = game.player.motion.sprinting
-		2: done = float(game.run.get("fire_cd", 0.0)) > 0.0
-		3: done = st.chapter >= 1
+		2: done = not game.run.get("loot_searched",{}).is_empty()
+		3: done = game.run.has("supply_pin")
+		4: done = float(game.run.get("fire_cd", 0.0)) > 0.0
+		5: done = st.chapter >= 1
 	if done:
 		_tutorial_advance()
 
@@ -1027,7 +1038,7 @@ func _tutorial_advance() -> void:
 	if game == null or game.run.is_empty():
 		return
 	var st: Dictionary = ensure(game.run)
-	st.tutorial_stage = mini(7, int(st.tutorial_stage) + 1)
+	st.tutorial_stage = mini(GUIDE_SIZE, int(st.tutorial_stage) + 1)
 	if tutorial_card:
 		tutorial_card.visible = false
 	_save()
@@ -1036,7 +1047,7 @@ func _tutorial_advance() -> void:
 func _tutorial_skip() -> void:
 	if game == null or game.run.is_empty():
 		return
-	ensure(game.run).tutorial_stage = 7
+	ensure(game.run).tutorial_stage = GUIDE_SIZE
 	tutorial_card.visible = false
 	_save()
 

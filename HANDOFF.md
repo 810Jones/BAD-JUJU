@@ -27,6 +27,19 @@ way into the swamp and seven swamp steps, and ends there. It is one continuous m
 - Raw Mixamo files may be used in the game but not passed on. Keep them out of the repository.
 - Agent Jones's model stays. Clothes can only be got at the two stores or as loot.
 
+## Supply journal
+
+Open Bag with I or the touch control, then choose Supplies. The journal lists only
+searched park crates. A selected crate stays marked on the watch across saves.
+An empty crate shows its refill day. The cyan line follows the navigation mesh
+when a path is available. Otherwise the marker gives a bearing.
+
+- `scripts/loot_flow.gd` handles collection, journal rows and selection.
+- `scripts/loot_marker.gd` saves leftover stacks in `run.park_caches`.
+  `run.supply_pin` uses the same `LootTable.key` coordinates as `run.loot_searched`.
+- `scripts/minimap.gd` caches the path. The pin is hidden on the other side of the lift.
+- `tests/park_loot.gd` runs in the quick checks and uses isolated save storage.
+
 ## Checks
 Import once with `godot --headless --import --path .`, then:
 

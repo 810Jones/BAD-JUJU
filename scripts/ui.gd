@@ -38,6 +38,7 @@ signal sprint_pressed
 signal loot_take(index: int)
 signal loot_take_all
 signal loot_fit
+signal cache_toggle
 signal loot_close
 signal bag_pressed
 signal host_loopback_pressed
@@ -145,6 +146,7 @@ var loot_note: Label
 var loot_scroll: ScrollContainer
 var loot_rows: VBoxContainer
 var loot_weight: Label
+var cache_toggle_btn: Button
 var loot_fit_btn: Button
 var loot_all_btn: Button
 var loot_leave_btn: Button
@@ -851,6 +853,9 @@ func _build_loot_panel() -> void :
 	loot_fit_btn=_button("Take what fits")
 	loot_fit_btn.pressed.connect(func():loot_fit.emit())
 	v.add_child(loot_fit_btn)
+	cache_toggle_btn=_button("Supplies")
+	cache_toggle_btn.pressed.connect(func():cache_toggle.emit())
+	h.add_child(cache_toggle_btn)
 	loot_all_btn = _button("Take all")
 	loot_all_btn.pressed.connect( func(): loot_take_all.emit())
 	h.add_child(loot_all_btn)
@@ -866,7 +871,11 @@ func _build_loot_panel() -> void :
 
 
 func _size_loot()->void:
-	loot_scroll.custom_minimum_size.y=clampf(root.size.y-174.-(54. if loot_fit_btn.visible else 0.)-(52. if loot_note.visible else 0.),64.,360.)
+	var available:=root.size.y-174.
+	if loot_fit_btn.visible:available-=54.
+	if loot_note.visible:available-=52.
+	var content_height:=clampf(loot_rows.get_child_count()*64.,64.,360.)
+	loot_scroll.custom_minimum_size.y=clampf(available,64.,content_height)
 	loot_panel.reset_size()
 	loot_panel.position=Vector2(root.size.x-loot_panel.size.x-12.,(root.size.y-loot_panel.size.y)*.5)
 
@@ -876,6 +885,8 @@ func show_loot(title: String, rows: Array, weight_text: String, over: bool, bag:
 	if not loot_panel.visible or loot_title.text!=title:loot_scroll.scroll_vertical=0
 	_size_loot()
 	loot_title.text = title
+	cache_toggle_btn.visible=bag
+	(cache_toggle_btn.get_meta("title") as Label).text="Back to bag" if title=="Supply journal" else "Supplies"
 	loot_all_btn.visible = not bag
 	loot_fit_btn.visible = not bag
 	(loot_leave_btn.get_meta("title") as Label).text = "Close" if bag else "Leave"

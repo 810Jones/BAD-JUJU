@@ -406,7 +406,8 @@ func _ready() -> void :
 	shop_ui = ShopUI.new()
 	ui.root.add_child(shop_ui)
 	shop_ui.setup(ui)
-	ui.loot_take.connect( func(i): loot._drop_item(i) if loot.bag_open else loot._take_loot(i))
+	ui.loot_take.connect(loot.select_row)
+	ui.cache_toggle.connect(loot.toggle_journal)
 	ui.loot_take_all.connect(loot._take_all_loot)
 	ui.loot_fit.connect(loot.take_what_fits)
 	ui.loot_close.connect(loot.leave_loot)
@@ -1536,6 +1537,7 @@ func _update_hud() -> void :
 	HudLive.sync(self)
 	ui.minimap.player_pos = _outside_pos()
 	ui.minimap.player_yaw = player.rotation.y
+	if ui.minimap.supply_target!=Vector3.INF:ui.minimap.update_supply_route(get_world_3d().navigation_map)
 	var zs: PackedVector3Array = []
 	for z in zombies:
 		if not z.dead and not z.has_meta("warehouse") and not z.has_meta("env_site"):
@@ -6190,7 +6192,7 @@ func _coop_apply_snapshot(state: Dictionary) -> void :
 	AnimHooks.apply_snap(self, state)
 	if coop and coop.role == CoopSession.Role.CLIENT:
 		_update_hud()
-		if loot and loot.bag_open:
+		if loot and loot.bag_open and not loot.journal_open:
 			loot._show_bag()
 
 

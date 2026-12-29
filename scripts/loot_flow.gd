@@ -9,6 +9,9 @@ var loot_rng: = RandomNumberGenerator.new()
 var open_loot: LootMarker
 var dismissed: LootMarker
 var bag_open: = false
+var journal_open:=false
+var journal_entries:Array[LootMarker]=[]
+
 var bag_keys: Array = []
 var loot_area: = ""
 
@@ -90,6 +93,8 @@ func _close_loot() -> void :
 		open_loot.queue_free()
 	open_loot = null
 	bag_open = false
+	journal_open=false
+	journal_entries.clear()
 	game.ui.hide_loot()
 
 
@@ -108,7 +113,81 @@ func _clear_ground_loot() -> void :
 			m.contents = []
 
 
+func select_row(i:int)->void:
+	if journal_open:
+		if i<0 or i>=journal_entries.size():return
+		var m:=journal_entries[i]
+		if not is_instance_valid(m):return
+		var key:=LootTable.key(m.position)
+		if game.run.get("supply_pin","")==key:
+			_clear_pin()
+		elif not _same_region(m):
+			game.ui.toast("Return to the ravine" if _in_ravine(m) else "Take the lift to the park")
+			return
+		else:
+			game.run.supply_pin=key
+			game.ui.minimap.supply_target=m.position
+		_close_loot()
+	elif bag_open:_drop_item(i)
+	else:_take_loot(i)
+
+func _in_ravine(m:LootMarker)->bool:
+	return Minimap.cache_below(m.position)
+
+func _same_region(m:LootMarker)->bool:
+	return _in_ravine(m)==game.ui.minimap.below
+
+func _clear_pin()->void:
+	game.run.erase("supply_pin")
+	game.ui.minimap.supply_target=Vector3.INF
+
+func _remember(m:LootMarker)->void:
+	m.remember_cache(game.run)
+	if m.contents.is_empty() and not m.cache_name.is_empty() and game.run.get("supply_pin","")==LootTable.key(m.position):
+		_clear_pin()
+
+func toggle_journal()->void:
+	if not bag_open:return
+	if journal_open:
+		_show_bag()
+		return
+	journal_open=true
+	journal_entries.clear()
+	var origin:Vector3=game.player.position
+	for m:LootMarker in _loot_markers():
+		if m.cache_name!="" and m.searched_day>=0:journal_entries.append(m)
+	journal_entries.sort_custom(func(a,b):
+		if _same_region(a)!=_same_region(b):return _same_region(a)
+		return origin.distance_squared_to(a.position)<origin.distance_squared_to(b.position))
+	var rows:=[]
+	var available:=0
+	for m in journal_entries:
+		var ready:=m.is_full(game.run.day)
+		var pinned:bool=game.run.get("supply_pin","")==LootTable.key(m.position)
+		var text:=m.cache_name+" · %d m"%roundi(origin.distance_to(m.position))
+		var sub:="Refills on day %d"%(m.searched_day+LootMarker.REFILL_DAYS)
+		var color:=Color("adada6")
+		if ready:
+			sub="Restocked"
+			color=Color("8fd694")
+		elif not m.contents.is_empty():
+			var best:Dictionary=m.contents[0]
+			for f in m.contents:
+				if LootTable.RARITIES.find(f.rarity)>LootTable.RARITIES.find(best.rarity):best=f
+			sub=_find_name(best)
+			if m.contents.size()>1:sub+=" · %d more"%(m.contents.size()-1)
+			color=LootTable.RARITY_COLORS[best.rarity]
+		if ready or not m.contents.is_empty():available+=1
+		if pinned:text="★ "+text
+		if not _same_region(m):sub="Ravine" if _in_ravine(m) else "Upper park"
+		rows.append({"text":text,"sub":sub,"color":color})
+	var note:="Tap a cache to mark it on your watch. Tap it again to unpin."
+	if rows.is_empty():note="Search a crate to record its location and supplies here."
+	game.ui.show_loot("Supply journal",rows,"%d discovered   ·   %d stocked"%[rows.size(),available],false,true,note)
+
 func _show_bag() -> void :
+	journal_open=false
+	journal_entries.clear()
 	if open_loot:
 		_close_loot()
 	bag_open = true
@@ -240,7 +319,7 @@ func _take_loot(i: int) -> void :
 		return
 	var f: Dictionary = open_loot.contents.pop_at(i)
 	_apply_find(f)
-	open_loot.remember_cache(game.run)
+	_remember(open_loot)
 	if game.player and game.player.get("avatar"):
 		game.player.avatar.pickup_anim()
 	game.ui.toast(_find_name(f), LootTable.RARITY_COLORS[f.rarity])
@@ -306,7 +385,7 @@ func _collect(limited:bool) -> void:
 	if count==0:
 		game.ui.toast("No room. Drop an item from your bag.")
 		return
-	open_loot.remember_cache(game.run)
+	_remember(open_loot)
 	if open_loot.contents.is_empty():_close_loot()
 	else:_show_loot()
 	if game.player and game.player.get("avatar"):game.player.avatar.pickup_anim()
@@ -503,8 +582,9 @@ func _repair_barricade() -> void :
 
 func _restore_loot_state() -> void :
 	dismissed=null
-	if open_loot:
+	if open_loot or bag_open:
 		_close_loot()
+	game.ui.minimap.supply_target=Vector3.INF
 	for m: LootMarker in _loot_markers():
 		if _is_ground_loot(m):
 			m.queue_free()
@@ -515,4 +595,6 @@ func _restore_loot_state() -> void :
 	for m: LootMarker in markers:
 		m.searched_day = int(game.run.loot_searched.get(LootTable.key(m.position), -1))
 		m.restore_cache(game.run)
+		if m.searched_day>=0 and m.cache_name!="" and game.run.get("supply_pin","")==LootTable.key(m.position):
+			game.ui.minimap.supply_target=m.position
 		m._refresh(game.run.day)

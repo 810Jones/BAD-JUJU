@@ -23,6 +23,14 @@ var player_yaw: = 0.0
 var zombie_positions: PackedVector3Array = []
 var zombie_range: = ZOMBIE_RANGE
 var markers: Array = []
+var supply_route:=PackedVector3Array()
+var _last_query:=Vector3.INF
+var supply_target:=Vector3.INF:
+	set(value):
+		supply_target=value
+		supply_route.clear()
+		_last_query=Vector3.INF
+		queue_redraw()
 var env_run: Dictionary = {}
 
 
@@ -217,6 +225,8 @@ func _draw() -> void :
 		draw_arc(mp, 7, 0, TAU, 20, m.color, 2.4)
 		draw_circle(mp, 3.0, m.color)
 	var me: = _to_map(player_pos)
+	if supply_target!=Vector3.INF and below==cache_below(supply_target):
+		_draw_supply_route(me,box.x*.5-15.)
 	if zombie_range < ZOMBIE_RANGE:
 		draw_arc(me, zombie_range * (br.x - tl.x) / maxf(1.0, safe.size.x), 0, TAU, 32, Color(0.85, 0.85, 0.85, 0.4), 1.2)
 	var fwd: = Vector2(0, -1)
@@ -271,3 +281,48 @@ func _draw_compass(box: Vector2) -> void :
 		var col: = C_GLOW if card[0] == "N" else Color(C_GLOW, 0.7)
 		draw_string_outline(font, at + Vector2(-5, 5), card[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.9))
 		draw_string(font, at + Vector2(-5, 5), card[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+static func cache_below(at:Vector3)->bool:
+	const Ravine=preload("res://way/farangi.gd")
+	return at.y-PineForestBase.MAP_OFFSET.y<38. and Ravine.contains_point(at)
+
+func update_supply_route(nav:RID)->void:
+	if supply_target==Vector3.INF or cache_below(supply_target)!=below:return
+	if not nav.is_valid() or NavigationServer3D.map_get_iteration_id(nav)==0:return
+	# Advance along the current route. A long park-wide search only runs
+	# when a pin changes, or when the player strays off the route.
+	while supply_route.size()>1:
+		var next:=supply_route[1]
+		var closest:=Geometry3D.get_closest_point_to_segment(player_pos,supply_route[0],next)
+		if closest.distance_to(next)<.65 and player_pos.distance_to(next)<3.:
+			supply_route.remove_at(0)
+			continue
+		if closest.distance_to(player_pos)<4.:
+			supply_route[0]=closest
+			return
+		break
+	if player_pos.distance_to(_last_query)<4.:return
+	_last_query=player_pos
+	supply_route=PineForestBase.route(nav,player_pos,supply_target)
+	if supply_route.size()<2 or supply_route[-1].distance_to(supply_target)>2.5 or supply_route[0].distance_to(player_pos)>4.:
+		supply_route.clear()
+
+func _draw_supply_route(me:Vector2,radius:float)->void:
+	var cyan:=Color("55e6ea")
+	var pin:=_to_map(supply_target)
+	var previous:=me
+	for point in supply_route:
+		var next:=_to_map(point)
+		if next.distance_to(me)>radius:
+			var t:=Geometry2D.segment_intersects_circle(previous,next,me,radius)
+			pin=previous.lerp(next,t) if t>=0. else me+(next-me).limit_length(radius)
+			draw_line(previous,pin,cyan,2.)
+			break
+		draw_line(previous,next,cyan,2.)
+		previous=next
+	# A direct bearing remains available where the navigation mesh ends.
+	pin=me+(pin-me).limit_length(maxf(0.,radius))
+	draw_circle(pin,6.,C_INK)
+	draw_arc(pin,4.,0,TAU,18,cyan,2.5)
+	if pin.distance_to(me)>=radius-1.:
+		draw_line(pin,pin+me.direction_to(pin)*8.,cyan,2.5)
