@@ -29,7 +29,8 @@ else
 180 park_loot
 180 recovery
 180 roamer_hearing
-180 trading'
+180 trading
+180 watch_handoff'
 fi
 
 one() {

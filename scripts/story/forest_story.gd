@@ -1015,24 +1015,26 @@ func _tutorial_tick(st: Dictionary) -> void:
 		"Push the stick fully forward to sprint. Tap crouch to sneak past roamers." if touch else "Hold Shift to sprint. Press C to sneak past roamers.",
 		"Walk up to a glowing crate. Choose “Take what fits” to avoid overloading your pack.",
 		"Tap Bag, then Supplies. Tap a crate to mark it on your watch." if touch else "Press I and choose Supplies. Select a crate to mark it on your watch.",
-		"Tap the big round button to swing the bat." if touch else "Swing the bat with left click or Space.",
+		"Move close and hold the bat button to swing." if touch else "Move close and hold left click or Space to swing.",
 		"Defeat the nearby infected. The count is in the objective at the top left.",
 		("Tap the button that appears" if touch else "Press E when a prompt appears") + " to use things. The arrow by the objective points the way.",
 		"Orange marks your objective. Yellow rings show infected investigating noise. Break sight and move quietly.",
 		"If you fall, recover your marked gear bag. The gear pauses the game." if touch else "If you fall, recover your marked gear bag. Escape pauses the game."
 	]
-	tutorial_label.text = "FIELD GUIDE %d/%d  •  %s" % [stage + 1, GUIDE_SIZE, hints[stage]]
+	# Keep existing saves on their original lesson order.
+	var lesson:int=[0,4,5,1,2,3,6,7,8][stage] if st.get("combat_first",false) else stage
+	tutorial_label.text = "FIELD GUIDE %d/%d  •  %s" % [stage + 1, GUIDE_SIZE, hints[lesson]]
 	tutorial_next.text = "Got it" if stage >= 6 else "Next"
 	if tutorial_origin == Vector3.INF:
 		tutorial_origin = game.player.position
 	var done: bool = false
-	match stage:
+	match lesson:
 		0: done = game.player.position.distance_to(tutorial_origin) >= 3.0
 		1: done = game.player.motion.sprinting
 		2: done = not game.run.get("loot_searched",{}).is_empty()
 		3: done = game.run.has("supply_pin")
-		4: done = float(game.run.get("fire_cd", 0.0)) > 0.0
-		5: done = st.chapter >= 1
+		4: done = st.chapter>0 or st.count>0 or float(game.run.get("fire_cd", 0.0)) > 0.0
+		5: done = st.chapter >= 1 or st.get("rendezvous",false)
 	if done:
 		_tutorial_advance()
 
@@ -1406,8 +1408,16 @@ func _close_dialogue() -> void:
 
 func _take_watch() -> void:
 	StoryState.give_watch(game.run)
-	ensure(game.run).step = "campaign"
+	var st:=ensure(game.run)
+	st.step = "campaign"
 	_close_dialogue()
+	if Ravine.active(game.run) and st.chapter==0:
+		st.combat_first=true
+		# Face south along the ravine, accounting for the shoulder camera offset.
+		game.player.rotation.y=0.0
+		var view:Vector3=Vector3(.35,1.22,-.5)-game.cam_offset
+		game.cam_yaw=-atan2(view.x,view.z)
+		game.cam_pitch=0.16
 	game.player.play("idle")
 	_save()
 
@@ -1713,6 +1723,8 @@ func _campaign(delta:float,st:Dictionary) -> void:
 	var total:int = 3+n-int(st.wave_kills) if i==9 else mini(2 if i <= 1 else 4,limit-n)
 	for k in range(alive,total):
 		var p := at+Vector3(10,0,0).rotated(Vector3.UP,TAU*k/total+i)
+		if i==0 and Ravine.active(game.run) and st.get("combat_first",false):
+			p=at+(Vector3(2,0,9) if k==0 else Vector3(-1,0,12))
 		if game.player.position.distance_to(p)<4: p=at-(p-at)
 		var kind := "runner" if (i>=2 and k==0) else "walker"
 		var ranger:bool = i==9 and n==2 and not st.get("ranger_dead",false) and boss==null and k==alive
