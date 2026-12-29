@@ -32,8 +32,20 @@ func check()->void:
 	var start:Vector3=game.player.position
 	game._enter_shop()
 	if game.mode!="play":return fail("truck unlocked before rescue")
-	game.run.forest_story={"step":"campaign","chapter":5,"tutorial_stage":7}
+	game.run.forest_story={"step":"campaign","chapter":4,"count":3,"tutorial_stage":7}
 	ForestStory.ensure(game.run)
+	await process_frame
+	# process_frame fires before the scene processes the changed chapter.
+	await process_frame
+	if story.jones.visible:return fail("Agent Jones visible during rescue")
+	story._open_dialogue("lusth")
+	story.choice_box.get_child(1).pressed.emit()
+	if game.run.forest_story.get("food_truck_known",false):return fail("directions unlocked shop before rescue")
+	story.choice_box.get_child(0).pressed.emit()
+	if game.run.forest_story.chapter!=5 or game.ui.minimap.supply_target.distance_to(start)>.5:return fail("rescue pin missing")
+	if Profile.read_with_backup(game.run_path).run.get("supply_pin","")!=LootFlow.TRUCK_PIN:return fail("rescue pin not saved")
+	game.loot._clear_pin()
+	print("PASS Lusth directions pin the shop on rescue")
 	game.run.items={"nails":6,"bandages":3,"ring":2,"phone":1,"scrap":7}
 	game.run.day=1
 	if ShopStock.trade_hint(game.run,"ring",2)!="Sell $90":return fail("wrong stack value")
@@ -104,5 +116,21 @@ func check()->void:
 	game.run.day=2
 	if ShopStock.trade_hint(game.run,"circuit_board",1)!="Need 1 for order":return fail("daily order clue")
 	if ShopStock.available_orders(game.run).has("order:clinic"):return fail("orders did not rotate")
+	game.run.forest_story.chapter=6
+	story._open_dialogue("radio")
+	story.choice_box.get_child(1).pressed.emit()
+	if story.choice_box.get_child_count()!=2:return fail("archive leaked early")
+	story.choice_box.get_child(0).pressed.emit()
+	if not story.line_label.text.contains("boiler"):return fail("missing school clue")
+	story.choice_box.get_child(0).pressed.emit()
+	game.run.army_file=true
+	story.choice_box.get_child(1).pressed.emit()
+	if story.choice_box.get_child_count()!=3:return fail("archive branch missing")
+	story.choice_box.get_child(1).pressed.emit()
+	if not story.line_label.text.contains("reeds"):return fail("missing drum clue")
+	story.choice_box.get_child(0).pressed.emit()
+	story.choice_box.get_child(3).pressed.emit()
+	if not game.run.forest_story.radio_heard or game.has_meta("forest_lock") or story.jones.visible:return fail("radio exit")
+	print("PASS Old Man Jones radio branches reflect archive progress and release controls")
 	print("PASS truck rescue gate, orders, bulk sale, duplicate protection, save, layout and return")
 	quit()

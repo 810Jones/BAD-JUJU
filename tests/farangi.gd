@@ -80,6 +80,7 @@ func test():
 	if story._dialogue_kind!="jones_departure":quit(2);return
 	if game.run.forest_story.get("lift_parts",0)!=2: quit(6);return
 	story._finish_jones_departure()
+	if story.jones.visible or not game.run.forest_story.jones_departed:quit(26);return
 	for i in 2:
 		if i==0:
 			if not game.has_meta("jones_lab"):quit(12);return
@@ -124,5 +125,7 @@ func test():
 	game._save_run()
 	if not game._load_run() or not game.run.get("lift_open",false) or not game.run.below:quit(8);return
 	if not game.run.get("army_file",false) or game.player.position.distance_to(R.LAIR)>2:quit(9);return
+	await process_frame
+	if game.get_node("ForestStory").jones.visible:quit(27);return
 	print("PASS Farangi missions, return trip and saved unlock")
 	quit()

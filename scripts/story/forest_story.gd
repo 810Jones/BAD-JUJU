@@ -1394,9 +1394,9 @@ func _show_dialogue_root() -> void:
 			_dialogue_choice("Main menu", _close_demo_end.bind(true))
 		"lusth":
 			speaker_label.text = "LUSTH"
-			line_label.text = "Jones sent you? I thought the infected had me. Thanks for coming."
+			line_label.text = "Easy with that bat. I’m still breathing. Name’s Lusth. See that food truck up on Burned Heights? That’s my gun shop."
 			_dialogue_choice("Are you hurt?", _dialogue_reply.bind("Shaken, but I can walk. We should move before more of them find us."))
-			_dialogue_choice("Who are you?", _dialogue_reply.bind("Lusth. I run a little gun shop out of an old food trailer. Or I did, before I got stranded out here."))
+			_dialogue_choice("Where’s the truck?", _truck_directions)
 			_dialogue_choice("What about the radiation?", _dialogue_reply.bind("Keep an eye on your watch. The radiation keeps moving, and these trails won't stay safe forever."))
 			_dialogue_choice("Let's get you back.", _finish_lusth)
 		"lusth_social":
@@ -1407,10 +1407,10 @@ func _show_dialogue_root() -> void:
 			_dialogue_choice("See you later.", _close_dialogue)
 		"radio":
 			speaker_label.text = "OLD MAN JONES • RADIO"
-			line_label.text = "Hello? Someone on this frequency? I thought the radio was dead."
+			line_label.text = "Agent? You left the radio on again. Hang on. I’ve got the batteries right here in my hand. Who’s talking?"
 			_dialogue_choice("Who is this?", _dialogue_reply.bind("Jones. Old Man Jones, they called me. Is that you, Agent? No... your voice is different."))
-			_dialogue_choice("Where are you?", _dialogue_reply.bind("I was near a bell, I think. No, that was before. These woods all sound the same."))
-			_dialogue_choice("Can you hear me?", _dialogue_reply.bind("For now. Keep that radio close. If the signal holds, I can reach you again."))
+			_dialogue_choice("Where are you?", _radio_bell)
+			_dialogue_choice("How do I survive tonight?", _dialogue_reply.bind("Stay near the fire. Twenty-two metres, no farther. Give the watch a full minute in the dark, then hold on till dawn."))
 			_dialogue_choice("Stay on this frequency.", _finish_radio)
 		"jones_departure":
 			speaker_label.text = "AGENT JONES"
@@ -1419,6 +1419,21 @@ func _show_dialogue_root() -> void:
 			_dialogue_choice("What if I need help?", _dialogue_reply.bind("Use the radio. If I can't answer, someone else might. Don't count on a safe place staying safe forever."))
 			_dialogue_choice("I can take it from here.", _finish_jones_departure)
 
+
+func _truck_directions() -> void:
+	_clear_choices()
+	line_label.text="Up by the lookout lift. Bring me what you find out here. I pay for supplies, and there’s fresh work every morning."
+	var label:="Replace my watch pin" if game.run.has("supply_pin") else "Mark the truck on my watch"
+	_dialogue_choice(label,_finish_lusth.bind(true))
+	_dialogue_choice("Ask something else",_show_dialogue_root)
+
+func _radio_bell() -> void:
+	_clear_choices()
+	line_label.text="By the school bell. They’re calling the children in. Wait… there aren’t any children here. Why’s the bell coming from below me?"
+	_dialogue_choice("What’s below the school?",_dialogue_reply.bind("Three flights down. A boiler, a wheel painted red… I told Mara to close it. Did I tell her?"))
+	if game.run.get("army_file",false):
+		_dialogue_choice("I read about the seventh drum.",_dialogue_reply.bind("Don’t say that number on the radio. Six came up. The last one’s still humming out there in the reeds."))
+	_dialogue_choice("Ask something else",_show_dialogue_root)
 
 func _dialogue_reply(reply: String) -> void:
 	_clear_choices()
@@ -1456,14 +1471,18 @@ func _take_watch() -> void:
 	game.player.play("idle")
 	_save()
 
-func _finish_lusth() -> void:
+func _finish_lusth(pin_truck:=false) -> void:
 	var st: Dictionary = ensure(game.run)
+	if st.get("lusth_rescued",false):return
 	st.lusth_rescued = true
 	st.food_truck_known = true
-	game.ui.toast("Lusth marked the food truck gun shop")
+	if pin_truck:
+		game.run.supply_pin=LootFlow.TRUCK_PIN
+		game.ui.minimap.supply_target=game.loot._truck_counter()
 	_close_dialogue()
 	_advance(st)
 	game._update_markers()
+	game.ui.toast("Truck pinned on your watch" if pin_truck else "Gun shop unlocked · Supply journal")
 
 
 func _finish_radio() -> void:
@@ -1693,9 +1712,6 @@ func _campaign(delta:float,st:Dictionary) -> void:
 	if announced != i:
 		if jones and not bool(st.get("jones_departed", false)):
 			jones.position = game._free_forest_point(_jones_site() + Vector3(-3, 0, 0.2))
-		if i==9 and jones and jones.visible:
-			jones.face(TOWER)
-			jones.set_talk("talk")
 		announced = i
 		cooldown = 0.8
 	beacon.visible = i >= 6
