@@ -21,9 +21,8 @@ else
 	list='180 clothing_stores
 180 farangi
 180 player_moves
-180 park_habitats
-180 heights_walk
-180 cliff_rim
+180 walk_map
+180 play_hud
 180 wardrobe
 180 lab_walk'
 fi
