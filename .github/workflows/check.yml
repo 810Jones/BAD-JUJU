@@ -1,0 +1,60 @@
+# Opens the game and runs its tests on GitHub.
+# Every upload: the quick tests.
+# Before a version goes live: put the "before live" label on its pull request to also play the
+# whole story and try every rock. Take the label off and on again to repeat it.
+name: Check the game
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["**.md"]
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+# A newer upload replaces a check that is still running on the same branch.
+concurrency:
+  group: ${{ github.event_name }}-${{ github.event.label.name }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GODOT_VERSION: 4.7-stable
+  GODOT_SHA512: b639ca9c1ddea39bb3df89bd5283a51ca6047467abe6b25e9436566f2b2082ede633025073989ecf39c7d5d3c2493d80ea13e3af6dd5e261bbf89e462d6d2214
+jobs:
+  test:
+    name: ${{ github.event_name == 'push' && 'Quick tests' || 'Full tests before going live' }}
+    if: github.event_name == 'push' || github.event.label.name == 'before live'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'push' && 10 || 40 }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Saved Godot
+        uses: actions/cache@v5
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}
+      - name: Get Godot
+        run: |
+          if [ ! -x ~/godot/godot ]; then
+            mkdir -p ~/godot && cd ~/godot
+            name=Godot_v${GODOT_VERSION}_linux.x86_64
+            curl -sfL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/$name.zip"
+            echo "$GODOT_SHA512  godot.zip" | sha512sum -c
+            unzip -q godot.zip && mv "$name" godot && rm godot.zip
+          fi
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+      - name: Saved imported pictures, models and sounds
+        uses: actions/cache@v5
+        with:
+          path: .godot
+          key: import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import', 'project.godot') }}
+          restore-keys: import-${{ env.GODOT_VERSION }}-
+      - name: Import the project
+        run: timeout 400 godot --headless --import --path . > import.log 2>&1 || { tail -50 import.log; exit 1; }
+      - name: Run the tests
+        run: LOGS=$RUNNER_TEMP/logs tools/check.sh ${{ github.event_name == 'push' && 'quick' || 'full' }}
+      - name: Keep the logs of a failed check
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs
+          path: ${{ runner.temp }}/logs
+          retention-days: 7
