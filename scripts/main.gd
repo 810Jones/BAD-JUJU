@@ -3358,8 +3358,9 @@ func _process(delta: float) -> void :
 		coop.receive_network(delta)
 		coop.tick_session_worlds(delta)
 	if mode == "shop":
-		shop_interior.update(delta, ui.reduced_flash)
-		_update_owner(delta)
+		if shop_interior:
+			shop_interior.update(delta, ui.reduced_flash)
+			_update_owner(delta)
 		audio.set_music(false, delta, true)
 		audio.set_health(1.0, delta)
 	else:
@@ -4180,7 +4181,7 @@ func _on_restore_backup_pressed() -> void :
 
 func _save_run(interrupted: = false) -> void :
 	if has_meta("riding_lift"): return
-	if run_save_locked or run.is_empty() or mode != "play":
+	if run_save_locked or run.is_empty() or (mode!="play" and not (mode=="shop" and not shop_interior)):
 		return
 	run.recovery_left=respawn_grace
 	run.phase = cycle.phase
@@ -4405,6 +4406,23 @@ func _enter_shop() -> void :
 		if not z.dead and z.position.distance_to(player.position) < 12.0:
 			ui.toast("Clear the zombies first")
 			return
+	if world.forest_only and _shop_open_category=="":
+		loot._close_loot()
+		_shop_return={"pos":player.position,"rot":player.rotation}
+		mode="shop"
+		cycle.running=false
+		ui.show_screen("shop")
+		shop_ui.locked_category=""
+		shop_ui.show_craft=false
+		shop_ui.open(profile,run,true)
+		var counter:=world.on_terrain(ForestStory.FOOD_TRUCK)+Vector3.UP*1.55
+		cam_pos=counter+Vector3(6.3,2.1,11.2)
+		cam_target=counter+Vector3(-4.85,0,2.73)
+		camera.position=cam_pos
+		cam_look=cam_target
+		camera.look_at(cam_target)
+		camera.reset_physics_interpolation()
+		return
 	mode = "loading"
 	cycle.running = false
 	_show_loading()
@@ -4557,15 +4575,16 @@ func _leave_shop() -> void :
 	shop_ui.locked_category = ""
 	shop_ui.show_craft = false
 	shop_ui.close()
-	_owner_say("leave")
-	shop_interior.queue_free()
-	shop_interior = null
-	_show_loading()
-	await _fake_load("Heading back out")
-	loading_zombie.queue_free()
-	loading_zombie = null
-	env.fog_enabled = true
-	camera.far = 3000
+	if shop_interior:
+		_owner_say("leave")
+		shop_interior.queue_free()
+		shop_interior = null
+		_show_loading()
+		await _fake_load("Heading back out")
+		loading_zombie.queue_free()
+		loading_zombie = null
+		env.fog_enabled = true
+		camera.far = 3000
 	if typeof(_shop_return) == TYPE_DICTIONARY:
 		player.position = _shop_return.pos
 		player.rotation = _shop_return.rot
@@ -4772,6 +4791,9 @@ func _coop_friend_may_shop(id: String) -> bool:
 
 
 func _on_buy(id: String) -> void :
+	if id.begins_with("order:") or id=="sell:all":
+		if mode!="shop" or not shop_ui.panel.visible or shop_ui.locked_category!="":return
+		if id.begins_with("order:") and shop_interior:return
 	if coop and coop.role == CoopSession.Role.CLIENT:
 		coop.send_action("shop", {"id": id})
 		return
@@ -4785,12 +4807,12 @@ func _on_buy(id: String) -> void :
 	var before: = profile.coins
 	var reason: = ShopStock.buy(profile, stash, id)
 	if bot and reason == "":
-		bot.record("sales" if id.begins_with("sell:") else "shop", profile.coins - before)
+		bot.record("sales" if profile.coins>before else "shop", profile.coins - before)
 	owner_idle = 0.0
 	if reason != "":
 		audio.play("denied", null, -4)
 		ui.toast(reason)
-		if reason == "Not enough cash":
+		if reason == "Not enough cash" and shop_interior:
 			_owner_say("broke")
 		return
 	var it: = ShopStock.item(id)
@@ -4801,9 +4823,15 @@ func _on_buy(id: String) -> void :
 		stash["weapon"] = "pistol"
 	elif it.kind == "melee":
 		stash["melee"] = id
-	ui.toast({"upgrade": "Upgraded %s", "sell": "Sold %s"}.get(it.kind, "Bought %s") % it.name.to_lower())
+	if it.kind in ["bulk","order","sell"]:
+		ui.toast("%s  +$%d"%[it.name,profile.coins-before])
+	else:
+		ui.toast(("Upgraded %s" if it.kind=="upgrade" else "Bought %s")%it.name.to_lower())
 	if shop_ui and shop_ui.profile:
 		shop_ui.refresh()
+	if mode=="shop" and not shop_interior:
+		_save_run()
+		return
 	if ShopOwner.pending_story(profile) != "":
 		_owner_greet()
 	else:

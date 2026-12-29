@@ -249,7 +249,10 @@ func _ready() -> void :
 
 
 func _process(delta:float) -> void:
-	route_label.get_parent().visible = game.mode == "play"
+	var trading:bool=game.mode=="shop" and not game.shop_interior
+	route_label.get_parent().visible = game.mode == "play" or trading
+	if trading:food_truck.visible=true
+	if shop_sign:shop_sign.visible=not trading
 	if game.mode=="menu" and game.has_meta("jones_lab"):
 		game.remove_meta("jones_lab")
 		lab.visible=false
@@ -814,7 +817,7 @@ func _place_world() -> void :
 				enamel.albedo_color *= Color(.39,.32,.29)
 				trailer.set_surface_override_material(i,enamel)
 		trailer.create_trimesh_collision()
-	var shop_sign: = Label3D.new()
+	shop_sign = Label3D.new()
 	shop_sign.text = "LUSTH’S   /   GUNS + AMMO"
 	shop_sign.position = Vector3(0, 3.5, 0)
 	shop_sign.visibility_range_end=38
@@ -1098,6 +1101,7 @@ var beacon: OmniLight3D
 var actor: Node3D
 var lusth: Player
 var food_truck: Node3D
+var shop_sign: Label3D
 var generator_model: Node3D
 var announced := -1
 var route_label: Label3D

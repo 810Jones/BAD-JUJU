@@ -4,7 +4,7 @@ const LoopTuning = preload("res://scripts/loop_tuning.gd")
 
 
 
-const CATEGORIES: = ["Handguns", "Shotguns", "SMGs", "Rifles", "Melee", "Throwables", "Ammo", "Supplies", "Armor", "Gear", "Upgrades", "Sell"]
+const CATEGORIES: = ["Orders", "Sell", "Handguns", "Shotguns", "SMGs", "Rifles", "Melee", "Throwables", "Ammo", "Supplies", "Armor", "Gear", "Upgrades"]
 const AMMO_TYPES: = ["pistol", "shotgun", "smg", "rifle"]
 
 
@@ -105,6 +105,25 @@ static func gun_stat(run: Dictionary, gun: String, stat: String) -> float:
 	return float(g[stat])
 
 
+# Optional deliveries at Lusth's truck. No campaign chapter or timer is added.
+const ORDERS := {
+	"order:clinic":{"name":"Field clinic","item":"bandages","qty":3,"pay":90,"desc":"Bring 3 bandages for the clinic. Search Flower Meadow."},
+	"order:repair":{"name":"Bridge repairs","item":"nails","qty":5,"pay":125,"desc":"Bring 5 nails for the bridge crew. Check the Old Logging Camp."},
+	"order:relay":{"name":"Radio relay","item":"circuit_board","qty":1,"pay":165,"desc":"Bring 1 circuit board for the radio. Check the crashed helicopter."},
+	"order:water":{"name":"Clean water","item":"water","qty":3,"pay":75,"desc":"Bring 3 water bottles for the survivors. Search Mirror Lake."}
+}
+
+static func available_orders(run:Dictionary)->Array:
+	var ids:=ORDERS.keys()
+	var today:=maxi(1,int(run.get("day",1)))
+	return [ids[(today-1)%ids.size()],ids[today%ids.size()]]
+
+static func valuables_total(run:Dictionary)->int:
+	var total:=0
+	for id in run.get("items",{}):
+		if _sellable(id):total+=maxi(0,int(run.items[id]))*int(LootTable.ITEMS[id].value)
+	return total
+
 static func sell_id(item_id: String) -> String:
 	return "sell:" + item_id
 
@@ -112,6 +131,12 @@ static func sell_id(item_id: String) -> String:
 
 
 static func item(id: String) -> Dictionary:
+	if ORDERS.has(id):
+		var order:Dictionary=ORDERS[id].duplicate()
+		order.merge({"kind":"order","category":"Orders"})
+		return order
+	if id=="sell:all":
+		return {"name":"All valuables","kind":"bulk","category":"Sell","desc":"Sell every valuable in your bag. Supplies, clothing and equipment stay with you."}
 	if ITEMS.has(id):
 		return ITEMS[id]
 	var p: = id.split(":")
@@ -132,6 +157,8 @@ static func item(id: String) -> Dictionary:
 
 
 static func price(run: Dictionary, id: String) -> int:
+	if ORDERS.has(id):return ORDERS[id].pay
+	if id=="sell:all":return valuables_total(run)
 	var it: = item(id)
 	if it.kind == "sell":
 		return LootTable.ITEMS[it.item].value
@@ -147,7 +174,9 @@ static func categories() -> Array:
 
 static func ids_in(category: String, run: Dictionary) -> Array:
 	var out: = []
+	if category=="Orders":return available_orders(run)
 	if category == "Sell":
+		if valuables_total(run)>0:out.append("sell:all")
 		var items: Dictionary = run.get("items", {})
 		for loot_id in items:
 			if _sellable(loot_id) and int(items[loot_id]) > 0:
@@ -185,6 +214,14 @@ static func why_not(profile: Profile, run: Dictionary, id: String) -> String:
 	if it.is_empty():
 		return "Not for sale"
 	match it.kind:
+		"order":
+			if not run.get("forest_story",{}).get("food_truck_known",false):return "Rescue Lusth first"
+			if not available_orders(run).has(id):return "Order expired"
+			if int(run.get("deliveries",{}).get(id,-1))==int(run.day):return "Delivered today"
+			if Carry.count(run,it.item)<it.qty:return "Need %d more"%(it.qty-Carry.count(run,it.item))
+			return ""
+		"bulk":
+			return "" if valuables_total(run)>0 else "Nothing to sell"
 		"sell":
 			return "" if int(run.get("items", {}).get(it.item, 0)) > 0 else "None to sell"
 		"gun":
@@ -219,6 +256,19 @@ static func buy(profile: Profile, run: Dictionary, id: String) -> String:
 	if reason != "":
 		return reason
 	var it: = item(id)
+	if it.kind=="order" or it.kind=="bulk":
+		var payout:=price(run,id)
+		if it.kind=="order":
+			run.items[it.item]-=it.qty
+			if run.items[it.item]==0:run.items.erase(it.item)
+			if not run.has("deliveries"):run.deliveries={}
+			run.deliveries[id]=run.day
+		else:
+			for key in run.items.keys():
+				if _sellable(key):run.items.erase(key)
+		profile.coins+=payout
+		profile.save()
+		return ""
 	if it.kind == "sell":
 		_sell(profile, run, it.item)
 		return ""

@@ -65,3 +65,15 @@ Import once with `godot --headless --import --path .`, then:
 
 Each test says at its top how to run it. They need `XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX)`
 so that they never touch a real save.
+
+## Forest trading post
+
+Rescue Lusth and approach the food truck with no living infected within 12 metres.
+The outdoor counter opens directly on Orders. Two offers rotate each in-game day.
+Each can pay once per day per run. Orders are optional and do not advance chapters.
+Sell all valuables leaves gear and supplies in the pack. The run saves after each
+successful outdoor transaction. Workbenches and indoor shops do not offer orders.
+
+Run tools/check.sh for the trading regression. It uses an isolated save and sets
+the post-rescue chapter directly. For release testing, also play through the rescue,
+trade, reload, and return the next day on a physical phone.

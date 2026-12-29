@@ -28,7 +28,8 @@ else
 180 swamp
 180 park_loot
 180 recovery
-180 roamer_hearing'
+180 roamer_hearing
+180 trading'
 fi
 
 one() {
