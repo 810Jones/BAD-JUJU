@@ -36,6 +36,25 @@ const note = document.getElementById('note'), bar = document.getElementById('bar
 const realFetch = window.fetch.bind(window);
 let got = 0, total = 0;
 
+// Retry only the part that failed before any of its bytes entered the stream.
+const downloadPart = async path => {
+	for (let attempt = 0; ; attempt++) {
+		let response;
+		try {
+			response = await realFetch(path);
+		} catch (error) {
+			if (attempt >= 2) throw error;
+		}
+		if (response?.ok) return response;
+		if (response) {
+			const transient = [408, 429, 500, 502, 503, 504].includes(response.status);
+			response.body?.cancel().catch(() => {});
+			if (!transient || attempt >= 2) throw new Error('Download failed (' + response.status + ').');
+		}
+		await new Promise(resolve => setTimeout(resolve, 750 * (attempt + 1)));
+	}
+};
+
 const unpacked = name => {
 	const {parts, type} = FILES[name];
 	let i = 0, reader = null;
@@ -44,15 +63,10 @@ const unpacked = name => {
 			for (;;) {
 				if (!reader) {
 					if (i === parts.length) { out.close(); return; }
-					const answer = await realFetch(parts[i++]);
-					if (!answer.ok) {
-						const error = new Error('part of the game did not download (' + answer.status + ').');
-						fail(error);
-						throw error;
-					}
+					const answer = await downloadPart(parts[i++]).catch(error => { fail(error); throw error; });
 					reader = answer.body.getReader();
 				}
-				const {done, value} = await reader.read();
+				const {done, value} = await reader.read().catch(error => { fail(error); throw error; });
 				if (done) { reader = null; continue; }
 				got += value.length;
 				bar.value = got / total;
@@ -75,6 +89,9 @@ const fail = error => {
 	console.error(error);
 	start.hidden = false;
 	bar.hidden = true;
+	play.hidden = false;
+	play.textContent = 'Try again';
+	play.onclick = () => location.reload();
 	note.textContent = 'The game could not start: ' + (error && error.message || error);
 };
 window.bjGameReady = () => { start.hidden = true; document.getElementById('canvas').focus(); };

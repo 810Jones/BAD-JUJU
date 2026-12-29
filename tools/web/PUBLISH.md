@@ -10,6 +10,7 @@ behind https://demo.nsgnetwork.org/badjuju/. Change only that folder and the Bad
 
        tools/web/build.sh /tmp/raw
        python3 -I tools/web/pack.py /tmp/raw /tmp/site 2.2.0
+       python3 -I tools/web/verify.py /tmp/raw /tmp/site > /tmp/badjuju.sha256
 
 2. On the server, copy the current `badjuju/` folder somewhere outside the web folder, so it can be put back.
 3. Copy the new `data-*` folder into `badjuju/` first, then `index.js` and the two `index.audio*.js`
