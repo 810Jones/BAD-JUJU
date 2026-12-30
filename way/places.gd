@@ -599,7 +599,7 @@ func _grow() -> void:
 		var roll := rng.randf()
 		var tall := rng.randf()
 		if Land.swamp(p)>.3 or not Geometry2D.is_point_in_polygon(p,Land.edge) or Land.ravine_distance(p)<3: continue
-		if cleared(p) or Marsh.cleared(p) or p.distance_to(Vector2(62,398))<15 or p.distance_to(MEADOW)<15: continue
+		if cleared(p) or Marsh.cleared(p) or p.distance_to(Vector2(62,398))<10 or p.distance_to(MEADOW)<15: continue
 		var y := Land.height(p)
 		var level := Land._read(Land.levels,p)
 		if level>y-.15 and level<200: continue
