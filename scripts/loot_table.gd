@@ -281,7 +281,7 @@ const CACHE_NOTES := {
 	"Road's End":"Rangers kept medicine west of the parking lot.",
 	"Old Logging Camp":"Campers left food southeast of the logging camp.",
 	"Flower Meadow":"Check the boathouse to the east for clean water.",
-	"Mirror Lake":"Look for bandages in the meadow to the west.",
+	"Mirror Lake":"Leave the water by the low bank south of the pier. Bandages are in the meadow west of here.",
 	"The Broken Walls":"The temple northwest of here still holds valuables."
 }
 
