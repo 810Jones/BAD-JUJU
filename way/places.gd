@@ -6,6 +6,7 @@ extends SetPiece
 # between them. Models are finished CC0 pieces, listed in way/SOURCES.md.
 # After moving anything solid here, run tools/map/bake.gd again.
 
+const NOTICE_BOARD:=preload("res://way/frontier/park-notice-board.glb")
 const OUTHOUSE:=preload("res://way/frontier/outhouse.glb")
 const BOATHOUSE_MODEL:=preload("res://way/frontier/boathouse.glb")
 const PICKUP = preload("res://way/frontier/wrecked-pickup.glb")
@@ -159,29 +160,17 @@ func _ranger_station() -> void:
 
 func _sign(p:Vector2, yaw:float, words:String) -> void:
 	var turn := Basis(Vector3.UP,yaw)
-	var planks := EnvPBR.material("res://assets/env/pbr/acg_planks040/").duplicate() as StandardMaterial3D
-	planks.albedo_color=Color(.51,.46,.4)
-	for part in [[Vector3(1.9,.62,.07),Vector3(0,1.35,0)],[Vector3(.1,1.75,.1),Vector3(-.8,.85,-.06)],[Vector3(.1,1.75,.1),Vector3(.8,.85,-.06)]]:
-		var box := BoxMesh.new()
-		box.size=part[0]
-		var node := MeshInstance3D.new()
-		node.mesh=box
-		node.material_override=planks
-		node.transform=Transform3D(turn,_ground(p)+turn*part[1])
-		node.visibility_range_end=70
-		add_child(node)
+	var board:=_prop(NOTICE_BOARD,p,Land.height(p)-.03,turn)
+	board.add_to_group("park_notice_boards")
 	var label := Label3D.new()
 	label.text=words
 	label.font_size=52
 	label.pixel_size=.0042
 	label.modulate=Color("efe3c2")
 	label.outline_modulate=Color("1c140c")
-	label.transform=Transform3D(turn,_ground(p)+turn*Vector3(0,1.35,.045))
+	label.transform=Transform3D(turn,_ground(p)+turn*Vector3(0,1.85,.16))
 	label.visibility_range_end=30
 	add_child(label)
-	var solid := BoxShape3D.new()
-	solid.size=Vector3(1.9,1.8,.2)
-	_shape(solid,Transform3D(turn,_ground(p)+Vector3.UP*.9))
 
 func _temple() -> void:
 	var ruin := MapTemple.new(true)

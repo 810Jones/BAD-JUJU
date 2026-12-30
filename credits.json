@@ -1,5 +1,11 @@
 [
   {
+    "asset": "Frontier Notice Board v1, LOD0",
+    "author": "tevy",
+    "license": "CC0 1.0",
+    "link": "https://tevy.dev/models/frontier-notice-board"
+  },
+  {
     "asset": "Outhouse v2, LOD0 (converted to Godot-compatible GLB)",
     "author": "tevy",
     "license": "CC0 1.0",

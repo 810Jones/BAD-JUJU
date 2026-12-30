@@ -23,3 +23,5 @@ Review movement, animation and camera on every terrain type. Confirm melee timin
 ## Current open work
 
 The camp waiting objective now explains when infected prevent skipping to nightfall. The focused test checks the camp boundary, the 16 metre threat radius and the night lock. This change is local until its release is built and published. Tutorial build 2.2.8 was staged, but its publication was interrupted and must be checked against the actual server before retrying.
+
+Four park sign structures now use the complete Tevy CC0 notice board. Names remain text on the board. Original board geometry and eleven decoded source textures are included. Navigation was rebuilt and the crate and cabin reach test passed. Daylight approaches were inspected at the ranger station and logging camp. The board's lettering still needs a close readability pass at the parking and lake approaches before release.

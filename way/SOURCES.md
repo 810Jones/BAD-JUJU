@@ -2,6 +2,8 @@
 
 ## Used locally
 
+- [Frontier Notice Board v1](https://tevy.dev/models/frontier-notice-board), Tevy, CC0 1.0. Complete LOD0 model replaces the four assembled park sign structures. All eleven source textures decoded from KTX2 to PNG, mesh compression decoded with glTF Transform. Location names remain game text.
+
 - [Falu Red Boathouse v2](https://tevy.dev/models/boathouse), Tevy, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Mirror Lake uses the complete [LOD0 source](https://tevy.dev/models/boathouse/v2/lod0.glb). Meshopt and quantization were decoded with glTF Transform. The three original KTX2 textures were decoded to PNG with Basis Universal.
 
 - [3TD Starter Pack 1](https://opengameart.org/content/3td-starter-pack-1), Ron Kapaun / 3TD Studios, CC0. Old Logging Camp uses the original windmill and broken wagon in assets/env/3td with their supplied textures and a local weathering tint.
