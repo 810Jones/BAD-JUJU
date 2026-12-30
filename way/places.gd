@@ -252,7 +252,7 @@ func _boathouse() -> void:
 	for row in [[Vector2(316.6,392.3),1.3],[Vector2(326.4,392.0),1.9],[Vector2(312.9,400.4),.5]]:
 		var level := maxf(10.0,Land.height(row[0]))
 		weather(_solid_model("res://assets/env/models/pirate/boat-row-small.glb",row[0],level-.12,row[1],1.1),Color(.34,.46,.52))
-	_sign(Vector2(306.8,399.2),PI/2,"MIRROR LAKE")
+	_sign(Vector2(302.8,398.4),PI/2,"MIRROR LAKE")
 	_prop(BARREL,Vector2(301.6,388.6),Land.height(Vector2(301.6,388.6)),Basis())
 	_urban("pallet",Vector2(301.4,396.6),.3,1.2)
 	world.set_down_crate(_ground(Vector2(301.4,396.6),.18),.4).cache_name="Mirror Lake"
