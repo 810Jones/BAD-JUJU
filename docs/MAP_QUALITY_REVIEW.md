@@ -37,3 +37,7 @@ Sources checked
 - https://tevy.dev/models/red-cottage
 
 The candidate conversion and rendered comparison are under /tmp/bj-amenities and /tmp/bj-loop/rangerproposal.log. Restore way/places.gd from the checkout before any scratch tests or release builds. The authoritative checkout retains the existing station.
+
+### Mirror Lake shoreline correction
+
+Player-height interior inspection found vegetation blocking the water doors and dry terrain beneath the boat. Move the complete boathouse to map (318,392), rotate its water doors east and use the lake's 10 metre water level. Move its vegetation clearing with it. Keep the existing supply cache unchanged. Rebuilt navigation and the 20 crate/cabin reach checks passed. New interior views show water beneath the boat and no bank penetrating the rear floor. Water entry and the nearby pier still need a hands-on traversal test before this change is published.

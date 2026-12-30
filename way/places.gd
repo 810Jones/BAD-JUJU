@@ -22,14 +22,14 @@ const RANGERS := Vector2(268.3,295.5)
 const LOT := Vector2(387,308)
 const RUINS := Vector2(182,340)
 const MEADOW := Vector2(242,388)
-const BOATHOUSE := Vector2(297,392)
+const BOATHOUSE := Vector2(318,392)
 const LOGGING := Vector2(140,406)
 const SITE_1 := Vector2(262,352)
 const SITE_2 := Vector2(200,434)
 const BRIDGE := [Vector2(240.2,258.6),Vector2(255.0,247.2)]
 const LOG := [Vector2(132.2,256.6),Vector2(149.6,245.7)]
 # Kept free of scattered trees, rocks and plants: map x, z, radius
-const CLEAR := [Vector3(58,276,12),Vector3(268.3,295.5,7),Vector3(278,298,8),Vector3(387,308,14),Vector3(182,340,12),Vector3(297,392,7),Vector3(317,396,10),Vector3(140,406,11),Vector3(262,352,7),Vector3(200,434,7),Vector3(248,253,10),Vector3(141,251,10)]
+const CLEAR := [Vector3(58,276,12),Vector3(268.3,295.5,7),Vector3(278,298,8),Vector3(387,308,14),Vector3(182,340,12),Vector3(318,392,8),Vector3(317,396,10),Vector3(140,406,11),Vector3(262,352,7),Vector3(200,434,7),Vector3(248,253,10),Vector3(141,251,10)]
 
 var world:World
 var _smoke:Array[Sprite3D] = []
@@ -245,7 +245,7 @@ func _ruins() -> void:
 
 func _boathouse() -> void:
 	# The lake cabin, and the roofed jetty with its boats in front of it.
-	var building:=_prop(BOATHOUSE_MODEL,BOATHOUSE,Land.height(BOATHOUSE),Basis(Vector3.UP,PI/2),true)
+	var building:=_prop(BOATHOUSE_MODEL,BOATHOUSE,10.0,Basis(Vector3.UP,-PI/2),true)
 	building.add_to_group("park_boathouse")
 	_deck(_at(Vector2(309.0,396.0),11.05),_at(Vector2(324.75,396.0),11.05),false)
 	_deck(_at(Vector2(319.4,396.0),11.05),_at(Vector2(335.1,396.0),11.05),true)
