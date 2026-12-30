@@ -415,6 +415,12 @@ func _update_visibility(delta: float, L: Dictionary) -> void :
 	var pass_fog := 0.0
 	if game.mode=="play" and game.world.pine_soil:
 		var local:Vector3 = game.player.position-PineForestBase.MAP_OFFSET
+		# Open up ridge views and shorten sightlines in wet lowlands.
+		var clear:=smoothstep(.68,1.,_vis)
+		var wet:=smoothstep(.08,.92,Land.swamp(Land.plan(game.player.position)))
+		r=r.lerp(Vector2(44,190),smoothstep(40.,72.,local.y)*clear)
+		r=r.lerp(Vector2(12,76),wet*clear)
+		_fog_tint=_fog_tint.lerp(Color("758174")*daylight,.24*wet)
 		if local.y>60:
 			var dist := Vector2((local.x-296)*.68,local.z-88).length()
 			pass_fog = 1.0-smoothstep(14.,31.,dist)

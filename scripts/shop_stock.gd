@@ -153,10 +153,10 @@ static func item(id: String) -> Dictionary:
 	if ITEMS.has(id):
 		return ITEMS[id]
 	var p: = id.split(":")
-	if p.size() == 2 and p[0] == "sell" and _sellable(p[1]):
+	if p.size() == 2 and p[0] == "sell" and _single_sale(p[1]):
 		var loot: Dictionary = LootTable.ITEMS[p[1]]
 		return {"name": loot.name, "category": "Sell", "kind": "sell", "item": p[1], 
-			"desc": "Found valuable. The owner pays $%d for each one." % loot.value}
+			"desc": "Sell one. The owner pays $%d for each one." % loot.value}
 	if p.size() == 3 and p[0] == "upg" and GUNS.has(p[1]) and UPGRADES.has(p[2]):
 		var hints: = {
 			"dmg": "+%d%% damage per tier." % int(LoopTuning.UPGRADE_DMG_PER_TIER * 100), 
@@ -192,7 +192,7 @@ static func ids_in(category: String, run: Dictionary) -> Array:
 		if valuables_total(run)>0:out.append("sell:all")
 		var items: Dictionary = run.get("items", {})
 		for loot_id in items:
-			if _sellable(loot_id) and int(items[loot_id]) > 0:
+			if _single_sale(loot_id) and int(items[loot_id]) > 0:
 				out.append(sell_id(loot_id))
 		return out
 	if category == "Upgrades":
@@ -318,6 +318,10 @@ static func buy(profile: Profile, run: Dictionary, id: String) -> String:
 	return ""
 
 
+
+# Materials are individually tradable. Bulk sales never empty crafting stock.
+static func _single_sale(id:String)->bool:
+	return _sellable(id) or (LootTable.ITEMS.has(id) and LootTable.ITEMS[id].kind=="material" and LootTable.ITEMS[id].value>0)
 
 static func _sellable(loot_id: String) -> bool:
 	return LootTable.ITEMS.has(loot_id) and LootTable.ITEMS[loot_id].kind == "valuable" and loot_id != "cash"

@@ -894,7 +894,7 @@ func show_loot(title: String, rows: Array, weight_text: String, over: bool, bag:
 	_size_loot()
 	loot_title.text = title
 	cache_toggle_btn.visible=bag and storage!="Back"
-	(cache_toggle_btn.get_meta("title") as Label).text="Back to bag" if title=="Supply journal" else "Supplies"
+	(cache_toggle_btn.get_meta("title") as Label).text="Bag" if title in ["Supply journal","Routes","Install kit?"] else "Supplies"
 	loot_all_btn.visible = not bag
 	loot_fit_btn.visible = not bag
 	(loot_leave_btn.get_meta("title") as Label).text = "Close" if bag else "Leave"

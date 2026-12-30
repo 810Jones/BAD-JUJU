@@ -1,0 +1,64 @@
+# Bad Juju | Forest master plan
+
+The starting assessments were roughly 4/10 for the environment and 6/10 for the rest of the game. Treat 8.5/10 as an ambition. Release decisions depend on observed play. Prioritize exploration and loot, then survival, then story. Keep the continuous park and ten forest chapters through the school. Protect old saves and the previous demo during rollout.
+
+## What players do
+
+**Core.** Scavenge by reading a landmark and following its clues → recover supplies and local knowledge → outfit the watch or pack for a specific need → venture farther through a riskier part of the park.
+
+The pleasure to test is making a prediction from the terrain, finding the hidden approach and recognizing where a trail comes out. If players lose interest without payouts, change the sightlines, trail forks and clues before increasing rewards.
+
+**Session.** In the first minute, check Bag → Supplies → Routes. Resume the last target or pick a near cache or expedition. Over the next 3–15 minutes follow the cyan watch ring, use cover, look for the crate and take fresh stock. The first successful pickup closes the trip. Take what fits, stash the excess or trade. In a longer session use the remaining time to fill an order or follow a lead. A short session can stop at the receipt. A player who quits early keeps the target.
+
+**Meta.** Discovering 1, 3, 6, 10 and 15 distinct sites expands carrying room. The first secured trip makes a supply index available. After the radio, an indexed watch can locate a stocked rare crate. The new options allow planning a medical run, a trade delivery or a rare salvage expedition. Return for a saved destination, stored gear, a new daily order or a three-day refill. Free routes remain available while stock lasts. No login streak or forced waiting.
+
+## Resource ledger
+
+| Resource and relative scarcity | Source | Use or decision |
+|---|---|---|
+| Cash, soft | First searches, finds, sales, orders and campaign rewards | Buy supplies, weapons and attachments or pay for watch kits |
+| Food, water, bandages, medicine, common to scarce | Local stock, drops, crafting, shop and level rewards | Sustain the trip, heal or deliver water and bandages |
+| Wood, scrap, nails and fuel, common but heavy | Salvage, local stock, crafting and level rewards | Craft fuel or pistol rounds, repair deliveries, install index, sell individually |
+| Circuit boards and generator coils, scarce | Salvage and specialist caches | Board for scanner, medicine or relay order. Sell spare coils individually even after power objectives |
+| Old phone, wristwatch, ring, necklace and gold bar | Salvage | Carry for resale or stash. The story watch is separate |
+| Pistol, shotgun, SMG and rifle ammunition | Crates, shop, crafts and resupply | Spend on fighting or save for a difficult crossing |
+| Melee gear, firearms, armor, clothing, light, scope and protective gear | Finds, wardrobe and purchases | Equip for range, visibility, protection or appearance. Permanent unlocks are not currencies |
+| Throwables, smoke and cover | Inventory and purchases where enabled | Clear a path, break contact or defend a position |
+| Health, hunger, breath, stamina, time and pack space | Rest, air, supplies, travel windows and discovery | Exposure, sprinting, swimming, radiation, fighting and carrying |
+| XP, clues, trip record and discoveries | Search, encounters, chapter progress and fresh pickup | Permanent thresholds and navigation options. No spendable XP or points for repeat withdrawals |
+
+Level bands grant medicine, fuel and ammo once each. Watch kits are horizontal upgrades. After trip one choose two scrap or $90 for the index. After radio choose a board or $180 for the scanner. A board also pays $165 on a relay order. Bulk sale protects materials. Audit surplus cash after kit completion, repeat clothing and unused coils. If the same nearby refill dominates, improve remote stock variety and local clues. Avoid increasing prices to prolong play.
+
+## Difficulty and feedback
+
+Early play teaches one action at a time after the watch handoff. Follow the ravine, compare two trips, secure a find, learn capacity and storage. Agent Jones leaves after chapter three. Midgame introduces Lusth, the gun truck, generator and radio contact with Old Man Jones. Daily orders compete with immediate survival. Late play uses jungle sightlines, radiation windows, flooded crossings and the school descent to B3. The swamp remains gated. More health on enemies cannot substitute for these decisions.
+
+Keep the goal in the watch, preserve the story objective and use short peripheral feedback. Present local stock, weight, overflow and an explicit price before spending. Use pickup motion, existing rare-find sound and a single receipt. Confirm a hit with sound and optional recoil. Respect reduced effects and disabled shake. A missed swing should never feel like a hit.
+
+## Delivery sequence and ownership
+
+1. **Trips and persistence, implemented in 2.2.2.** LootFlow owns the bag, journal, pin and transaction UI. Outing provides eligibility, choices, purchases and settlement. The existing cache remains the only inventory. Profile owns coins and XP. Campaign run.outings holds active {key, site, day}, claimed {positionKey → searchDay}, completed, last, index and scanner. Missing fields default on access. A watch pin can change independently. Opening alone, stored stacks and second pickups from the same roll earn no trip. Region and story gates apply. Co-op clients cannot spend host resources. Test cancel, save, reload, empty stock and partial pickups.
+2. **Environment, current changes.** Keep terrain, navigation and collision coordinates stable. Use the existing tropical leaves beneath tropical crowns, preserve clearings and trail corridors, open ridge views, shorten wetland views and use the existing spray texture in fast shallows. Preserve the school entrance. No new generated art. Require original source, commercial terms and attribution record before replacing any model.
+3. **Presentation and combat, current changes.** Put destinations first on a phone. Separate purchases from route selection, show confirmation and retain free choices. Vary contact recoil by weapon and accessibility settings. Keep the existing HUD, dialogue and control owners.
+4. **Remaining location review.** Walk each row below in both directions. Record clipping, repeated silhouettes, texture seams, missing collision, blind objectives and frame stalls. Replace weak assets only after license and performance review. Inspect interiors from player eye height. A passing map test establishes access, not visual quality.
+5. **Remaining experience review.** Verify title → zombie loader → menu kick with a clear lane and distant Jones → creator → barren difficulty backdrop → playable spawn. Check first-run tutorial, dialogue framing, watch pose, walk/run transitions, melee timing, enemy clustering, safe respawn, sound, radiation and save recovery on real phones and desktop. Recheck resume after each unlock. Keep a single tutorial cue visible and avoid center-screen interruption.
+
+| Location group | Acceptance check |
+|---|---|
+| Ravine, wreck, convoy, hospital, bunker and lift | Distinct silhouettes guide the first search. No prop traps or overlapping actors |
+| Harim, Burned Heights, mine, overlook and pass | Barren skyline, readable footing, visible way down, fog clears on exit |
+| Pine forest, ranger station, parking, logging and camps | Broken trails reconnect. Entrances, outhouses and interiors read from a distance. Verify park amenities individually |
+| Bridge, fallen log, falls, lake, meadow and boathouse | Banks follow water, crossings have honest collision, dry channels and alternate routes are legible |
+| Temple, ruins, wrecked helicopter, gun truck and tower | Distinct salvage purpose and aftermath, cover, approach and exit |
+| Jungle, school and underground floors | Progressively denser shoulders, clear entrance, unblocked stairs and valve path |
+| Drain, swamp, stilt village and far shore | Wetland transition, breath recovery and safe return route |
+
+## Validation
+
+Run tools/check.sh after importing with Godot 4.7. Run tests/story_playthrough.gd with -- --scavenge for campaign coverage. Use tests/outings.gd with -- views on a graphical display to inspect the phone layout. Run tests/scavenge_trial.gd with a fresh isolated user directory for a five-minute keyboard search.
+
+    XDG_DATA_HOME=$(mktemp -d /tmp/bj-ravine-XXXXXX) godot --path . --script res://tests/scavenge_trial.gd
+
+The trial starts at Flower Meadow, hides the HUD, suppresses normal loot and advances movement and camera. Find the meadow cache, find the lake cache and return another way. The smoke option only checks startup and unchanged resources. Observe whether players can explain the route and voluntarily explore a second path without payouts. If they cannot, revise the route and repeat before adding content. A human playtest remains required.
+
+Verify desktop and phone payloads against the raw export. Publish only to demo after preserving rollback and verifying checksums. GitHub and demo releases are independent.

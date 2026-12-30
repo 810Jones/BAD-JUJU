@@ -445,7 +445,10 @@ func _draw_stone(meshes:Dictionary,batches:Dictionary,label:String,reach:float)-
 
 # Group the existing low plants around trunks. Keep gaps along trails and
 # leave the meadow, dry heights, shops and quest clearings open.
-func _understory(groups:Dictionary,boxes:Dictionary,brush:Array)->void:
+func _understory(groups:Dictionary,boxes:Dictionary,leaves:Dictionary)->void:
+	var brush:Array=leaves.shrub
+	var pockets:=RandomNumberGenerator.new()
+	pockets.seed=30614
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=33157
 	# Independent stream keeps all existing ground cover in place.
@@ -453,6 +456,20 @@ func _understory(groups:Dictionary,boxes:Dictionary,brush:Array)->void:
 	understory.seed=7343
 	var rows:=FileAccess.get_file_as_bytes(Land.DIR+"trees.bin").to_float32_array()
 	for i in range(0,rows.size(),5):
+		# Cluster the existing broadleaf models underneath tropical crowns.
+		# Separate random stream preserves all collision and pine placements.
+		if rows[i]>=3:
+			var base:=Vector2(rows[i+1],rows[i+2])
+			var wet:=Land.jungle(base)
+			if wet<.35 or pockets.randf()>wet*.72:continue
+			for n in 4:
+				var site:=base+Vector2.RIGHT.rotated(rows[i+4]+pockets.randf_range(-.95,.95))*pockets.randf_range(.8,2.6)
+				if _near_trail.has(Vector2i(site.round())) or cleared(site) or Marsh.cleared(site):continue
+				if site.distance_to(Vector2(62,398))<17. or Land.grade(site)>.58 or Land.swamp(site)>.32:continue
+				var ground:=Land.height(site)
+				if Land._read(Land.levels,site)>ground-.18:continue
+				leaves["ElephantEar" if n==0 else "TropicFern01"].append(_stand(site,ground-.04,pockets.randf()*TAU,pockets.randf_range(.58,1.3)*wet))
+			continue
 		if rows[i]>1 or rng.randf()>.68:continue
 		var tree:=Vector2(rows[i+1],rows[i+2])
 		if Land.height(tree)>47 or Land.burned(tree)>.24 or Land.swamp(tree)>.25:continue
@@ -610,7 +627,7 @@ func _grow() -> void:
 			groups.fern.append(_stand(p,y-.05,verge.randf()*TAU,verge.randf_range(1.6,4.)))
 	_meadow(rng,groups,boxes)
 	_outcrops(meshes,groups,boxes)
-	_understory(groups,boxes,leaves.shrub)
+	_understory(groups,boxes,leaves)
 	_banks(groups,boxes)
 	_verges(groups,boxes)
 	# Partition after scattering so no RNG draws or collision transforms change.

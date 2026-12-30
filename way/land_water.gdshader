@@ -48,7 +48,13 @@ void fragment(){
 	color=mix(color,sky/(vec3(1.)+sky),(.065+.45*grazing)*(1.-marsh*.6));
 	ALPHA=clamp(mix(.45,.86,deep)+marsh*.12+grazing*.15,0.,1.)*smoothstep(-.02,.10,under);
 	ROUGHNESS=mix(.23,.44,marsh);
-	float rush=smoothstep(.28,1.3,drop);
+	// Use the waterfall spray texture along exposed, moving shallows.
+	float rush=smoothstep(.18,1.15,drop);
+	float bank=(1.-smoothstep(.04,.48,under))*(1.-marsh)*smoothstep(.025,.18,drop);
+	float froth=bank*smoothstep(.19,.71,texture(spray,spot.xz/3.8-flow).r);
+	color=mix(color,vec3(.42,.52,.49),froth*.48);
+	ROUGHNESS+=.16*bank+.19*rush;
+	ALPHA=mix(ALPHA,.85,froth*.55);
 	if(rush>.001){
 		vec2 uv=vec2(spot.x+spot.z*.35,spot.y-spot.z*.2+TIME*5.);
 		float foam=.55*texture(spray,uv/vec2(.83,19.)).r+.5*texture(spray,(uv+vec2(.7,TIME*2.))/vec2(1.71,31.)).r+.45*texture(spray,(uv+vec2(3.1,TIME))/vec2(5.3,13.)).r;

@@ -2825,7 +2825,8 @@ func _melee_land(zv: Variant, w: Dictionary, whov: Variant = null, melee_id: Str
 	var point: = z.impact_point()
 	audio.play("melee_hit", point, 0)
 	_sound_alert(point,Roamers.IMPACT_RANGE)
-	if who==player: play_cam_kick=maxf(play_cam_kick,0.23)
+	if who==player and profile.settings.get("camera_shake",true) and not ui.reduced_flash:
+		play_cam_kick=maxf(play_cam_kick,0.42 if w.has("knockback") else 0.30)
 	var dmg: = int(w.dmg) if w.has("dmg") else _melee_dmg()
 	_damage_zombie(z, dmg, point)
 	if z.dead:

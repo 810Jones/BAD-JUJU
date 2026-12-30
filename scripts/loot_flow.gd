@@ -12,6 +12,9 @@ var dismissed:Dictionary={}
 var bag_open: = false
 const TRUCK_PIN:="lusth_truck"
 var journal_truck:=false
+const Outing=preload("res://scripts/outing.gd")
+var routes_open:=false
+var route_actions:=[]
 var journal_open:=false
 var journal_entries:Array[LootMarker]=[]
 
@@ -145,6 +148,8 @@ func _close_loot() -> void :
 	storage_open=false
 	storage_keys.clear()
 	bag_open = false
+	routes_open=false
+	route_actions.clear()
 	journal_open=false
 	journal_entries.clear()
 	game.ui.hide_loot()
@@ -181,6 +186,13 @@ func _nearby_cache()->LootMarker:
 	return closest
 
 func toggle_storage()->void:
+	if journal_open:
+		if routes_open:
+			routes_open=false
+			journal_open=false
+			toggle_journal()
+		else:_show_routes()
+		return
 	if bag_open and not journal_open:
 		var nearby:=_nearby_cache()
 		if nearby==null:
@@ -224,6 +236,9 @@ func _store_one(i:int)->void:
 	_show_storage()
 
 func select_row(i:int)->void:
+	if routes_open:
+		_route_action(i)
+		return
 	if storage_open:
 		_store_one(i)
 		return
@@ -328,6 +343,97 @@ func _cache_leads(markers:Array)->Array[LootMarker]:
 		if nearest:leads.append(nearest)
 	return leads
 
+func _can_plan()->bool:
+	return game.world.forest_only and not (game.coop and game.coop.role==CoopSession.Role.CLIENT)
+
+func _show_routes(kits:=false)->void:
+	if not _can_plan():return
+	routes_open=true
+	route_actions.clear()
+	var data:=Outing.state(game.run)
+	var rows:=[]
+	var active:Dictionary=data.get("active",{})
+	var markers:=_loot_markers()
+	var note:="Pick a destination. Take fresh loot there to secure the trip."
+	if not kits and not active.is_empty():
+		note="Active · "+str(active.site)+". A new trip replaces this one."
+		for m:LootMarker in markers:
+			if LootTable.key(m.position)==active.key and m.cache_name==active.site:
+				route_actions.append({"marker":m})
+				rows.append({"text":"Resume · "+m.cache_name,"sub":"Pin again on your watch","color":Color("80d9de")})
+				break
+	elif data.has("last"):
+		note="Last trip · "+str(data.last)+". Take fresh loot at your next stop."
+	var upgrade:=""
+	for id in Outing.KITS:
+		if Outing.eligible(game.run,id):upgrade=id
+	if kits and upgrade!="":
+		var id:=upgrade
+		var kit:Dictionary=Outing.KITS[id]
+		var label:="Find specific supplies" if id=="index" else "Locate rare crates"
+		for cash in [false,true]:
+			var cost:="$%d"%kit.cost if cash else "%d %s"%[kit.qty,LootTable.ITEMS[kit.item].name]
+			route_actions.append({"kit":id,"cash":cash})
+			rows.append({"text":kit.name+" · "+cost,"sub":label+" · Permanent","color":Color("ffcb79")})
+	var options:=Outing.options(game.run,markers,game.player.position,game.ui.minimap.below)
+	if kits:
+		note="Install once for this campaign. Choose a payment method."
+		options.clear()
+		route_actions.append({"cancel":true})
+		rows.append({"text":"Back to routes","sub":"Keep supplies","color":Color.WHITE})
+	for option in options:
+		var m:LootMarker=option.marker
+		if active.get("key","")==LootTable.key(m.position):continue
+		var kind:String=option.get("supply",option.kind)
+		if option.get("rare",false):kind="Rare · "+kind
+		var text:="%s · %d m"%[kind,roundi(option.distance)]
+		var sub:String=m.cache_name
+		if not m.is_full(game.run.day):sub+=" · Partial"
+		route_actions.append(option)
+		rows.append({"text":text,"sub":sub,"color":Color("80d9de")})
+	if not kits and upgrade!="":
+		route_actions.insert(mini(1,route_actions.size()),{"kits":true})
+		rows.insert(mini(1,rows.size()),{"text":"Watch upgrades","sub":Outing.KITS[upgrade].name,"color":Color("ffcb79")})
+	if rows.is_empty():note="No stocked trips nearby. Check the supply journal for refill days."
+	var trips:=int(data.get("completed",0))
+	var summary:="%d %s · $%d · %d scrap · %d boards"%[trips,"trip" if trips==1 else "trips",game.profile.coins,Carry.count(game.run,"scrap"),Carry.count(game.run,"circuit_board")]
+	game.ui.show_loot("Routes",rows,summary,false,true,note,"Journal")
+
+func _route_action(i:int)->void:
+	if not _can_plan() or i<0 or i>=route_actions.size():return
+	var action:Dictionary=route_actions[i]
+	if action.has("kits"):
+		_show_routes(true)
+		return
+	if action.has("kit"):
+		if not action.get("confirmed",false):
+			var kit:Dictionary=Outing.KITS[action.kit]
+			var cost:="$%d"%kit.cost if action.cash else "%d %s"%[kit.qty,LootTable.ITEMS[kit.item].name]
+			route_actions=[{"cancel":true},{"kit":action.kit,"cash":action.cash,"confirmed":true}]
+			game.ui.show_loot("Install kit?",[{"color":Color.WHITE,"text":"Cancel","sub":"Keep supplies"},{"color":Color.GOLD,"text":"Spend "+cost,"sub":kit.name}],"Permanent for this campaign",false,true,"Choose how to proceed.","Journal")
+			return
+		if not Outing.install(game.run,game.profile,action.kit,action.cash):
+			game.ui.toast("Insufficient supplies or cash")
+			return
+		if game.bot and action.cash:game.bot.record("shop",-Outing.KITS[action.kit].cost)
+		game._update_hud()
+		game._save_run()
+		_show_routes()
+		return
+	if action.has("cancel"):
+		_show_routes()
+		return
+	var m:LootMarker=action.marker
+	if not is_instance_valid(m) or not Outing.available(game.run,m,game.ui.minimap.below):
+		game.ui.toast("Check the region or refill day")
+		return
+	Outing.begin(game.run,m)
+	game.run.supply_pin=LootTable.key(m.position)
+	game.ui.minimap.supply_target=m.position
+	game._save_run()
+	_close_loot()
+	game.ui.toast("Follow the cyan ring · "+m.cache_name)
+
 func toggle_journal()->void:
 	if not bag_open:return
 	if journal_open:
@@ -385,9 +491,12 @@ func toggle_journal()->void:
 		note="Tap the truck or a cache to mark it on your watch. Tap again to unpin."
 	var summary:="%d discovered · %d stocked"%[discovered,available]
 	if leads.size()>0:summary+=" · 1 lead" if leads.size()==1 else " · %d leads"%leads.size()
-	game.ui.show_loot("Supply journal",rows,summary,false,true,note)
+	if _can_plan():note="Pin a cache or choose Routes to plan a supply trip."
+	game.ui.show_loot("Supply journal",rows,summary,false,true,note,"Routes" if _can_plan() else "")
 
 func _show_bag() -> void :
+	routes_open=false
+	route_actions.clear()
 	journal_open=false
 	journal_entries.clear()
 	if open_loot:
@@ -532,10 +641,11 @@ func _take_loot(i: int) -> void :
 		f.amount=amount
 	else:open_loot.contents.remove_at(i)
 	_apply_find(f)
+	var receipt:=Outing.secure(game.run,open_loot,f)
 	_remember(open_loot)
 	if game.player and game.player.get("avatar"):
 		game.player.avatar.pickup_anim()
-	game.ui.toast(_find_name(f), LootTable.RARITY_COLORS[f.rarity])
+	game.ui.toast(receipt if receipt!="" else _find_name(f), LootTable.RARITY_COLORS[f.rarity])
 	if f.rarity in ["rare", "elite"] and game.get("audio") != null:
 		game.audio.play("rare_find", null, -6 if f.rarity == "rare" else -2)
 	print("loot: took %s [%s] at %s" % [_find_name(f), f.rarity, game.player.position])
@@ -620,6 +730,7 @@ func _collect(limited:bool) -> void:
 	if count==0:
 		game.ui.toast("No room. Drop an item from your bag.")
 		return
+	var receipt:=Outing.secure(game.run,open_loot,plan.picks[0]["find"])
 	_remember(open_loot)
 	if open_loot.contents.is_empty():_close_loot()
 	else:_show_loot()
@@ -627,6 +738,7 @@ func _collect(limited:bool) -> void:
 	if best>=2 and game.get("audio")!=null:game.audio.play("rare_find",null,-6 if best==2 else -2)
 	var summary:="%d finds" % count if count>1 else "1 find"
 	if cash>0:summary+=" · +$%d" % cash
+	if receipt!="":summary=receipt+" · "+summary
 	game.ui.toast(summary,LootTable.RARITY_COLORS[LootTable.RARITIES[best]])
 	game._save_run()
 	game._update_hud()
