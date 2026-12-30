@@ -137,6 +137,8 @@ func test() -> void:
 	game._respawn("night")
 	await frames(20)
 	if map().distance_to(Marsh.CAMP)>6: return fail("woke somewhere other than the survey truck")
+	# Loading the save rebuilt the story, so the earlier reference is gone.
+	marsh=game.get_node("MarshStory")
 	game.run.marsh.step=MarshStory.TITLES.size()-1
 	var balance:int=game.profile.coins
 	var tracker:=DebugBot.new()
