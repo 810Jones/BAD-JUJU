@@ -109,4 +109,25 @@ func check()->void:
 	if game.ui.play_hud.guide_up or story.tutorial_card.visible:return fail("skip left guide over notices")
 	print("PASS guided search and player pin")
 	print("PASS watch handoff, opening camera and combat tutorial")
+	game.run.lift_open=true
+	game.run.below=false
+	game._show_region(false)
+	game._clear_zombies()
+	game.cycle.start_day()
+	st.chapter=6
+	st.count=0
+	st.rendezvous=false
+	st.radio_heard=true
+	var camp:Vector3=game.world.on_terrain(ForestStory.CAMP)
+	game.player.position=camp+Vector3.RIGHT*5
+	if story._can_wait(st) or not story._camp_day_hint().contains("Reach"):return fail("outside camp")
+	game.player.position=camp
+	var blocker:Zombie=game._spawn_at("walker",camp+Vector3.RIGHT*10)
+	blocker.position=camp+Vector3.RIGHT*15.9
+	if story._can_wait(st) or not story._camp_day_hint().contains("1 infected"):return fail("unexplained wait lock")
+	blocker.position=camp+Vector3.RIGHT*16.1
+	if story._prompt()!="Wait for nightfall":return fail("wait prompt missing")
+	game.cycle.start_night()
+	if story._can_wait(st):return fail("night skip")
+	print("PASS camp wait boundary, threat count, prompt and night lock")
 	quit()

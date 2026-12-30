@@ -528,9 +528,21 @@ func _generator_shown(st:Dictionary) -> bool:
 func _can_wait(st:Dictionary) -> bool:
 	if st.step != "campaign" or st.chapter != 6 or not st.get("radio_heard",false): return false
 	if game.cycle.phase != "day" or game.player.position.distance_to(game.world.on_terrain(CAMP)) > 6: return false
+	return _near(6,0) and _wait_threats()==0
+
+func _wait_threats()->int:
+	var threats:=0
 	for z in game.zombies:
-		if not z.dead and z.position.distance_to(game.player.position) < 16: return false
-	return true
+		if not z.dead and z.position.distance_squared_to(game.player.position)<256.0:
+			threats+=1
+	return threats
+
+func _camp_day_hint()->String:
+	if not _near(6,0) or game.player.position.distance_to(game.world.on_terrain(CAMP))>6:
+		return "Reach camp to wait for nightfall"
+	var threats:=_wait_threats()
+	if threats>0:return "Clear %d infected within 16 m to wait"%threats
+	return "Wait here or explore until nightfall"
 
 func _wait_for_night() -> void:
 	game.set_meta("forest_lock",true)
@@ -1775,7 +1787,7 @@ func _campaign(delta:float,st:Dictionary) -> void:
 			return
 		else:
 			watch=0
-			task="Return at night • Hold camp for 60 s"
+			task=_camp_day_hint()
 		st.watch=watch
 	var heading := ""
 	if distance > 4 and trail_hint.is_empty():
