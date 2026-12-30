@@ -7,10 +7,10 @@ Every district and its connecting trails must meet the same quality standard. Co
 | Opening ravine | Campaign traversed, watch and combat guide tested | Review wreck ground contact, trail shoulders, bunker approach and vegetation transitions |
 | Burned Heights and pass | Navigation and terrain checks passed | Inspect barren ground materials, ridge silhouettes, descent and fog transition |
 | Ranger grounds | Accessible cabin and camp | Replace assembled cabin and foundation with an appropriate finished asset, inspect interior and camp staging |
-| Parking and road end | Walking access verified | Replace assembled signs, inspect road edges and vehicle placement |
+| Parking and road end | Sourced board inspected from road, access verified | Inspect road edges and vehicle placement |
 | Deep forest and river valley | Crossings and trails traversed | Inspect broken trails, dense shoulders, dry channels, alternate routes and water edges |
 | Meadow and Mirror Lake | Complete CC0 boathouse added, daylight views and crate access checked | Review water-facing entrance, interior use, shoreline and pier materials together |
-| Logging camp | Windmill and wagon replace duplicate cabin, approaches and cache access checked | Replace assembled sign, inspect ground wear and vegetation around the yard |
+| Logging camp | Windmill and wagon replace duplicate cabin, approaches and cache access checked | Inspect ground wear and vegetation around the yard |
 | Ruins and temple | Walking access and campaign route verified | Review interiors, cover, rubble contact and approach readability |
 | Helicopter and radio grounds | Campaign completed | Inspect crash aftermath, terrain contact, enemy approaches and retreat paths |
 | School and overgrown approach | School descent and swamp entry completed | Review density transition, exterior proportions, interior lighting and stairs |
@@ -22,7 +22,7 @@ Review movement, animation and camera on every terrain type. Confirm melee timin
 
 ## Current open work
 
-The camp waiting objective now explains when infected prevent skipping to nightfall. The focused test checks the camp boundary, the 16 metre threat radius and the night lock. This change is local until its release is built and published. Tutorial build 2.2.8 was staged, but its publication was interrupted and must be checked against the actual server before retrying.
+The camp waiting objective now explains when infected prevent skipping to nightfall. The focused test checks the camp boundary, the 16 metre threat radius and the night lock. This change is local until its release is built and published. Demo release 2.2.9 includes the tutorial and camp waiting fixes. The subsequent shoreline and school ground-cover changes are prepared for 2.2.10.
 
 Four park sign structures now use the complete Tevy CC0 notice board. Names remain text on the board. Original board geometry and eleven decoded source textures are included. Navigation was rebuilt and the crate and cabin reach test passed. Daylight approaches were inspected at the ranger station and logging camp. The board's lettering still needs a close readability pass at the parking and lake approaches before release.
 
