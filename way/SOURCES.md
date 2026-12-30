@@ -2,6 +2,8 @@
 
 ## Used locally
 
+- [Falu Red Boathouse v2](https://tevy.dev/models/boathouse), Tevy, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Mirror Lake uses the complete [LOD0 source](https://tevy.dev/models/boathouse/v2/lod0.glb). Meshopt and quantization were decoded with glTF Transform. The three original KTX2 textures were decoded to PNG with Basis Universal.
+
 - [3TD Starter Pack 1](https://opengameart.org/content/3td-starter-pack-1), Ron Kapaun / 3TD Studios, CC0. Old Logging Camp uses the original windmill and broken wagon in assets/env/3td with their supplied textures and a local weathering tint.
 
 - [Outhouse v2](https://tevy.dev/models/outhouse), Tevy, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Both camps use the complete [LOD0 source](https://tevy.dev/models/outhouse/v2/lod0.glb). Meshopt and quantization decoded with glTF Transform, original KTX2 textures decoded to PNG with Basis Universal, tinted in engine.

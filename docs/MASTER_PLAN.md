@@ -97,3 +97,9 @@ Run tests/story_playthrough.gd with isolated storage and `-- --invest` to check 
 The eastern trail now faces a readable sign and the broad side of a stationary windmill. A broken wagon marks the west side of the yard. These replace the duplicate cabin and its foundation. The two original crate positions remain unchanged for saved inventories. The first aid note leads west to the mill for nails, useful for repairs. The school bank has a partially screened view across the river.
 
 Use the mill_east, mill_school and mill_yard viewpoints in tests/landscape_views.gd. The reach check walks from Xylo to the workbench cache and back and checks the tower's materials. The count falls from 22 to 21 crate and cabin targets because the duplicate cabin interior is gone. The ranger and lake cabins still share a plan. Review their interiors and sightlines separately.
+
+## 2.2.7 Mirror Lake boathouse
+
+Mirror Lake now uses Tevy's complete CC0 boathouse in place of the ranger station cabin plan. The water-side silhouette is visible across the lake. The source and conversion are recorded in credits.json and way/SOURCES.md. The pier, boats and cache stay at their existing positions so saved inventories retain their location. Navigation was rebaked. Verify the bank and door at player height, then check cache access and both sides of the pier. The ranger station still uses the existing cabin plan.
+
+The 2.2.7 browser package reuses byte identical compressed blocks from 2.2.6. tools/web/reuse.py compares the complete raw pack against decompressed prior blocks, writes only uncovered spans and verifies the result against the raw export. This reduced the changed demo upload from 103 MB to 19 MB. Keep the previous blocks available while this page is live. The gameplay asset itself remains the same on desktop and phone.

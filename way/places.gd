@@ -7,6 +7,7 @@ extends SetPiece
 # After moving anything solid here, run tools/map/bake.gd again.
 
 const OUTHOUSE:=preload("res://way/frontier/outhouse.glb")
+const BOATHOUSE_MODEL:=preload("res://way/frontier/boathouse.glb")
 const PICKUP = preload("res://way/frontier/wrecked-pickup.glb")
 const CAB = preload("res://way/frontier/burnt-truck-cab.glb")
 const BARREL = preload("res://assets/cc0/models/barrel_03/barrel_03_1k.gltf")
@@ -45,7 +46,7 @@ func build(host:World) -> void:
 	await _ranger_station()
 	_parking_lot()
 	_ruins()
-	await _boathouse()
+	_boathouse()
 	_logging_camp()
 	_campsite(SITE_1,[Vector2(-6.3,-5.2),.95],Vector2(-2.6,-5.6),[Vector2(-.6,-6.6),Vector2(-1.2,-4.1),Vector2(-4,-7)],Vector2(1.6,6.2),Vector2(-7.6,-2.0))
 	_campsite(SITE_2,[Vector2(-3.4,-5.4),.35],Vector2(1.2,-4.4),[Vector2(2.9,-5.4),Vector2(2.6,-3.0),Vector2(0,-6)],Vector2(-2.4,4.6),Vector2(-5.6,-3.9))
@@ -255,7 +256,8 @@ func _ruins() -> void:
 
 func _boathouse() -> void:
 	# The lake cabin, and the roofed jetty with its boats in front of it.
-	await _house(BOATHOUSE,PI/2,Land.height(BOATHOUSE+Vector2(3.4,0))+.02)
+	var building:=_prop(BOATHOUSE_MODEL,BOATHOUSE,Land.height(BOATHOUSE),Basis(Vector3.UP,PI/2),true)
+	building.add_to_group("park_boathouse")
 	_deck(_at(Vector2(309.0,396.0),11.05),_at(Vector2(324.75,396.0),11.05),false)
 	_deck(_at(Vector2(319.4,396.0),11.05),_at(Vector2(335.1,396.0),11.05),true)
 	for row in [[Vector2(316.6,392.3),1.3],[Vector2(326.4,392.0),1.9],[Vector2(312.9,400.4),.5]]:
