@@ -582,6 +582,12 @@ func _grow() -> void:
 		mesh.surface_set_material(0,mat)
 		meshes[id]=mesh
 	for id in ["fern","grass","roots","rock_a","rock_b","dead_tree"]: meshes[id]=EnvPolyhaven.mesh(id,1)
+	var snag:=EnvPBR.tree("fir_b","fir",Color(.41,.36,.32)).duplicate() as ArrayMesh
+	for surface in range(snag.get_surface_count()-1,-1,-1):
+		var material:=snag.surface_get_material(surface) as BaseMaterial3D
+		if material and material.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+			snag.surface_remove(surface)
+	meshes.burned_snag=snag
 	var groups := {}
 	var boxes := {}
 	for id in meshes:
@@ -644,6 +650,18 @@ func _grow() -> void:
 			leaves["ElephantEar" if i%8==0 else "TropicFern01"].append(_stand(p,y-.08,verge.randf()*TAU,verge.randf_range(.7,1.25)))
 		else:
 			groups.fern.append(_stand(p,y-.05,verge.randf()*TAU,verge.randf_range(1.6,4.)))
+	# Preserve recognizable burned stands beside the high trail.
+	for centre in [Vector2(292,162),Vector2(307,145),Vector2(282,133)]:
+		for offset in [Vector2(-3,1),Vector2(2,3),Vector2(1,-3)]:
+			var p:Vector2=centre+offset
+			if _near_trail.has(Vector2i(p.round())) or cleared(p) or Land.grade(p)>.55:continue
+			if Land.height(p)<45 or Land.burned(p)<.3:continue
+			var height:=rng.randf_range(6.,9.)
+			groups.burned_snag.append(_fit(rng,_ground(p),Vector3.UP,height,boxes.burned_snag))
+			var trunk:=CylinderShape3D.new()
+			trunk.radius=.19
+			trunk.height=height*.8
+			_shape(trunk,Transform3D(Basis(),_ground(p,height*.32)))
 	_meadow(rng,groups,boxes)
 	_outcrops(meshes,groups,boxes)
 	_understory(groups,boxes,leaves)
@@ -660,7 +678,7 @@ func _grow() -> void:
 		groups[id]=low
 		if not high_rocks.is_empty():alpine[id]=high_rocks
 	_draw_stone(meshes,alpine,"Alpine_",42)
-	var seen := {"prairie_flower":34,"field_grass":24,"small_rock":18,"moss_rock":22,"fern":20,"grass":12,"roots":12,"rock_a":42,"rock_b":42,"dead_tree":34}
+	var seen := {"prairie_flower":34,"field_grass":24,"small_rock":18,"moss_rock":22,"fern":20,"grass":12,"roots":12,"rock_a":42,"rock_b":42,"dead_tree":34,"burned_snag":100}
 	for id in groups: EnvPolyhaven.cells(self,meshes[id],groups[id],"Low_"+id,0,seen[id],24)
 	for species in leaves:
 		for part in Plants._meshes("res://way/"+species+".glb"):
