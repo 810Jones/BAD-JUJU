@@ -21,7 +21,7 @@ else
 	list='180 clothing_stores
 180 farangi
 180 player_moves
-180 walk_map
+420 walk_map
 180 lake_access
 180 temple_access
 180 play_hud
