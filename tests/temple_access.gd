@@ -1,0 +1,35 @@
+extends SceneTree
+func _initialize()->void:
+	if not OS.get_user_data_dir().begins_with("/tmp/bj-ravine-"):
+		quit(2)
+		return
+	check.call_deferred()
+
+func check()->void:
+	var game=load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	while not game._town_ready:await process_frame
+	game.set_process(false)
+	game.set_physics_process(false)
+	var body:Player=game.player
+	var stops:=[Vector2(60,286),Vector2(58,281),Vector2(58,276),Vector2(53,276),Vector2(53,281),Vector2(52.6,281.6),Vector2(64.2,273)]
+	body.position=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(stops[0].x,0,stops[0].y))
+	if get_nodes_in_group("temple_colonnade").size()!=1:
+		quit(3)
+		return
+	for stop:Vector2 in stops.slice(1):
+		var reached:=false
+		for frame in 1800:
+			await physics_frame
+			var d:=stop-Vector2(body.position.x-PineForestBase.MAP_OFFSET.x,body.position.z-PineForestBase.MAP_OFFSET.z)
+			if d.length()<.7:
+				reached=true
+				break
+			body.move(d.normalized(),1./60.)
+		print("TEMPLE ",stop," actual ",body.position-PineForestBase.MAP_OFFSET," reached ",reached)
+		if not reached:
+			printerr("FAIL temple access")
+			quit(1)
+			return
+	print("PASS temple aisle, exits and supply approaches")
+	quit()

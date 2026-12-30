@@ -23,6 +23,7 @@ else
 180 player_moves
 180 walk_map
 180 lake_access
+180 temple_access
 180 play_hud
 180 wardrobe
 180 lab_walk

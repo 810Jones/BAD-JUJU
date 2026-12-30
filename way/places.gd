@@ -173,16 +173,9 @@ func _sign(p:Vector2, yaw:float, words:String) -> void:
 	add_child(label)
 
 func _temple() -> void:
-	var ruin := MapTemple.new(true)
-	ruin.position=_ground(TEMPLE)
-	add_child(ruin)
-	for body in ruin.find_children("*","StaticBody3D",true,false):
-		body.add_to_group(World.NAV_GROUP)
-		# The paved floor carries people just as the ground does.
-		body.collision_layer=1|PineForestBase.GROUND
-	# The seven rings of the marsh, cut into the temple floor.
-	Marsh.rings(self,_ground(TEMPLE+Vector2(1.4,4.4),.09),4.2)
-	_lamp(_ground(TEMPLE+Vector2(0,-1.6),2.6),10,1.6,Color("ffb15a"))
+	var ruin:=_prop(load("res://way/frontier/temple-colonnade.glb"),TEMPLE,Land.height(TEMPLE)-.1,Basis().scaled(Vector3.ONE*.6))
+	ruin.add_to_group("temple_colonnade")
+	SetPiece.weather(ruin,Color(.45,.47,.42))
 	_crate(TEMPLE+Vector2(-5.4,5.6),.3,"rare",.06)
 	_crate(TEMPLE+Vector2(6.2,-3.0),1.9,"common",.06)
 

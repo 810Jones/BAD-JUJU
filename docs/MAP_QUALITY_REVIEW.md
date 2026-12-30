@@ -55,3 +55,9 @@ Burned Heights review found broad open stretches with few recognizable tree silh
 The renderer previously began at LOD1. It now uses the available close model within 12 metres, LOD1 to 30 metres, LOD2 to 60 metres and the existing distant model to 170 metres. Original tree positions, sizes and trunk collisions are unchanged. Daylight views inspected the forest edge and river woods.
 
 The optional --profile argument in landscape_views renders 30 warmup frames and measures 180 frames per viewpoint. On this desktop, the new forest edge averaged 16.70 ms/frame against 16.93 previously, and river woods averaged 16.76 against 16.77. Both appear display limited. At the forest edge, triangles increased from 739707 to 830627 and draws from 456 to 510. River woods increased from 955352 to 1003477 triangles and 497 to 538 draws. This establishes the added geometry cost, without proving performance on a phone. Physical phone review remains open. No navigation rebake is required because this change only alters rendered tree detail.
+
+### Complete temple replacement
+
+Replace the assembled above-ground temple with Tevy's complete CC0 Ruined Colonnade v1. Preserve both supply crate positions. The complete source includes broken columns, steps, beams and fallen masonry. Scale the model uniformly to 60 percent and apply a subdued weathering tint. The previous generated floor rings and artificial orange light are removed with the assembled structure. The swamp's functional rings are unchanged.
+
+The temple access test walks the central aisle, both exits and supply approaches using player collision. Navigation was rebuilt and the 20 crate/cabin reach checks passed. Local sustained rendering averaged 16.76 ms/frame, with 687259 triangles and 384 draws in the interior viewpoint. This is desktop evidence and does not establish phone performance. Added temple_access to the quick checks. The ruins across the river remain a separate review item.
