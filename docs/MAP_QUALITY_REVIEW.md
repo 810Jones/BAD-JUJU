@@ -27,3 +27,13 @@ The camp waiting objective now explains when infected prevent skipping to nightf
 Four park sign structures now use the complete Tevy CC0 notice board. Names remain text on the board. Original board geometry and eleven decoded source textures are included. Navigation was rebuilt and the crate and cabin reach test passed. Daylight approaches were inspected at the ranger station and logging camp. The board's lettering still needs a close readability pass at the parking and lake approaches before release.
 
 Parking and lake notice boards were inspected from the trail at player height. Road's End was readable. Mirror Lake's former position was blocked by a pier post and sat above a steep approach. Move it to the bank beside the existing supply cache. The revised view shows the name, grounded posts and an open route past it. Navigation was rebaked after relocation. Confirmed that demo still serves 2.2.7 before preparing the next combined release.
+
+### Ranger replacement evaluation
+
+The complete Tevy Sheriff's Office and Jail was downloaded under CC0 and converted with all 49 source textures. A scratch scene replaced the current cabin and was rendered from the camp. Its brick parapet, boardwalk and cells read as an Old West jail, so it was rejected for the forest park. No candidate files were added to the game. The Falu Red Cottage was also excluded because its publisher describes it as exterior only. Keep searching for a finished park building with an accessible interior. Do not replace the current station merely to close this row.
+
+Sources checked
+- https://tevy.dev/models/sheriff-office
+- https://tevy.dev/models/red-cottage
+
+The candidate conversion and rendered comparison are under /tmp/bj-amenities and /tmp/bj-loop/rangerproposal.log. Restore way/places.gd from the checkout before any scratch tests or release builds. The authoritative checkout retains the existing station.
