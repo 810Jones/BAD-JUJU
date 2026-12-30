@@ -647,7 +647,19 @@ func _grow() -> void:
 		for part in Plants._meshes("res://way/"+species+".glb"):
 			var list := []
 			for xf:Transform3D in leaves[species]: list.append(xf*part.xf)
-			EnvPolyhaven.cells(self,part.mesh,list,"Low_"+species,0,24,24)
+			# Keep the imported leaf masks. Avoid reflective, lime-green clusters
+			# on the transition from pine shade to the wetland.
+			var canopy:Mesh=part.mesh.duplicate()
+			for i in canopy.get_surface_count():
+				var src:=canopy.surface_get_material(i) as BaseMaterial3D
+				if not src:continue
+				var leaf:=src.duplicate() as BaseMaterial3D
+				leaf.metallic=0.
+				leaf.metallic_specular=.14
+				leaf.roughness=.92
+				leaf.albedo_color*=Color(.78,.76,.69) if species!="shrub" else Color(.87,.87,.81)
+				canopy.surface_set_material(i,leaf)
+			EnvPolyhaven.cells(self,canopy,list,"Low_"+species,0,28,24)
 	_near_trail.clear()
 
 # Livadi: drifts of flowers in tall grass, thinning toward the trees.

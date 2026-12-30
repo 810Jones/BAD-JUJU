@@ -82,8 +82,15 @@ void fragment(){
 		bump=mix(bump,(texture(snow_02_nor_gl,p/5.).xy*2.-1.)*.72,snow);
 	}
 	// Broken margins between exposed trail, leaf litter and wet banks.
-	float path=smoothstep(.12,.74,zone.r+(patch-.18)*.26);
-	color=mix(color,mix(soil,trail,.8)*vec3(.61,.55,.48),path*(1.-snow*.4)*(1.-ash*.35));
+	// Break the straight path edges with the luminance of the imported
+	// leaf litter, leaving the central route readable in canopy shade.
+	float litter=texture(forest_leaves_04,p.yx/1.55).g;
+	float fringe=4.*zone.r*(1.-zone.r);
+	float path=smoothstep(.05,.87,zone.r+(patch-.18)*.31+fringe*clamp((litter-.15)*1.45,-.20,.27));
+	vec3 fines=texture(rocky_trail,p.yx/1.22).rgb;
+	trail=mix(trail,fines,.32);
+	color=mix(color,soil*vec3(.62,.54,.41),fringe*.46*(1.-snow)*(1.-zone.a));
+	color=mix(color,mix(soil,trail,.8)*vec3(.58,.55,.51),path*(1.-snow*.4)*(1.-ash*.35));
 	color=mix(color,mix(moss,soil,.37)*vec3(.38,.45,.39),smoothstep(.03,.6,soak)*(1.-zone.a));
 	color=mix(color,moss*vec3(.52,.5,.42),soak*(1.-zone.a)*.8);
 	// Cliffs take the rock from the side, so it does not smear down the face.
@@ -111,6 +118,10 @@ void fragment(){
 	color=mix(color,soil*vec3(.49,.43,.32),shade*.42*(1.-path)*(1.-snow)*(1.-zone.a));
 	color*=mix(vec3(1.),vec3(.57,.64,.69),shade);
 	color*=mix(vec3(1.),vec3(.68,.72,.76),shelter);
+	// Expose the bank at the waterline in the low marsh instead of
+	// tinting the entire island with one uniformly dry mud material.
+	float bank=zone.a*(1.-smoothstep(.08,.94,spot.y+patch*.45));
+	color=mix(color,mix(moss,soil,.52)*vec3(.28,.34,.25),bank*.74);
 	float damp=smoothstep(.04,.88,soak+(patch-.18)*soak*.55);
 	ALBEDO=color*(1.-.39*damp)*(1.-.12*wetness);
 

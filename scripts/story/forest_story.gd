@@ -1047,7 +1047,7 @@ func _tutorial_tick(st: Dictionary) -> void:
 		"Push the stick to move along the trail." if touch else "Move along the trail with W A S D.",
 		"Push the stick fully forward to sprint. Tap crouch to sneak past roamers." if touch else "Hold Shift to sprint. Press C to sneak past roamers.",
 		"Walk up to a glowing crate. Choose “Take what fits” to avoid overloading your pack.",
-		"Tap Bag → Supplies. Pin a lead or crate on your watch." if touch else "Press I → Supplies. Pin a lead or crate on your watch.",
+		"Bag → Supplies → Routes. Pick a trip, then take fresh loot at the cyan ring." if touch else "I → Supplies → Routes. Pick a trip, then take fresh loot at the cyan ring.",
 		"Move close and hold the bat button to swing." if touch else "Move close and hold left click or Space to swing.",
 		"Defeat the nearby infected. The count is in the objective at the top left.",
 		("Tap the button that appears" if touch else "Press E when a prompt appears") + " to use things. The arrow by the objective points the way.",
@@ -1136,7 +1136,7 @@ const FOOD_TRUCK = PineForestBase.MAP_OFFSET + Vector3(296,70,146)
 const GEN = CAMP + Vector3(6,0,-3)
 const NEST = MAP + Vector3(332,0,424)        # above Bolan, the Swallowing Hole
 const GOALS = [2,5,2,2,4,2,1,5,7,3]
-const CHAPTER_PAY = [100,150,200,250,350,450,600,800,1000,1400]
+const CHAPTER_PAY = [100,150,200,250,350,450,550,700,950,1300]
 var cooldown := 0.0
 var beacon: OmniLight3D
 var actor: Node3D

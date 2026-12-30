@@ -310,9 +310,16 @@ const LOCAL_SUPPLIES := {
 	"The Swamp":["bandages",3], "Abandoned School":["medicine",2]
 }
 
-static func provision_cache(finds:Array,site:String,first:bool,rare:bool)->void:
+# One large pocket of cash per named location. Repeated crates at a
+# campsite retain their smaller first-open roll. No refill pays it again.
+static func first_pay(rare:bool,new_site:bool,ravine:bool)->int:
+	if not new_site:return 100 if rare else 40
+	if ravine:return 180 if rare else 125
+	return 600 if rare else 480
+
+static func provision_cache(finds:Array,site:String,first:bool,rare:bool,new_site:=false,ravine:=false)->void:
 	var supply:Array=LOCAL_SUPPLIES.get(site,["bandages",2])
 	var valuable:bool=ITEMS[supply[0]].value>=40
 	finds.append(find(supply[0],supply[1],"rare" if valuable else "uncommon"))
 	if first:
-		finds.push_front(find("cash",100 if rare else 40,"rare" if rare else "uncommon"))
+		finds.push_front(find("cash",first_pay(rare,new_site,ravine),"rare" if rare else "uncommon"))

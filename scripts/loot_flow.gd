@@ -67,10 +67,11 @@ func _update_loot() -> void :
 					finds.append(LootTable.find("medicine",1,"uncommon"))
 				if game.profile.add_xp(100): game._on_level_up()
 			if not m.cache_name.is_empty():
+				var new_site:bool=_can_plan() and not game.run.get("supply_sites",{}).has(m.cache_name)
 				if Carry.discover(game.run,m.cache_name):
 					game.ui.toast("Pack upgraded · Capacity %d (+%d)"%[Carry.capacity(game.run),Carry.PACK_GAIN])
 				if game.run.has("forest_story"):game.run.forest_story.found_cache=true
-				LootTable.provision_cache(finds,m.cache_name,m.searched_day<0,m.tier=="rare")
+				LootTable.provision_cache(finds,m.cache_name,m.searched_day<0,m.tier=="rare",new_site,_in_ravine(m))
 			if not m.cache_name.is_empty():
 				for stack in m.contents:
 					if stack.get("stored",false):finds.append(stack)
@@ -208,14 +209,30 @@ func toggle_storage()->void:
 func _show_storage()->void:
 	storage_keys.clear()
 	var rows:=[]
-	for key in Carry.droppable(game.run):
-		if not LootTable.ITEMS.has(key) or LootTable.ITEMS[key].kind not in ["food","medicine","material","valuable"] or key=="cash":continue
-		var count:=int(game.run[key]) if key in ["food","medicine"] else Carry.count(game.run,key)
-		if count<1:continue
+	for key in _storable_keys():
+		var count:=_stock_count(key)
 		storage_keys.append(key)
 		rows.append({"text":"%s ×%d"%[LootTable.ITEMS[key].name,count],"sub":"Store one · weight %d"%Carry.item_weight(key),"color":Color.WHITE})
 	if rows.is_empty():rows.append({"text":"No spare supplies","sub":"Equipment stays in your bag.","color":Color.WHITE})
 	game.ui.show_loot(open_loot.cache_name,rows,"Carrying %d/%d"%[Carry.weight(game.run),Carry.capacity(game.run)],false,true,"Stored items survive refills. Select them individually to retrieve them.","Back")
+
+func _stock_count(key:String)->int:
+	return int(game.run[key]) if key in ["food","medicine"] else Carry.count(game.run,key)
+
+func _storable_keys()->Array[String]:
+	var keys:Array[String]=[]
+	for key in Carry.droppable(game.run):
+		if not LootTable.ITEMS.has(key) or LootTable.ITEMS[key].kind not in ["food","medicine","material","valuable"] or key=="cash":continue
+		if _stock_count(key)>0:keys.append(key)
+	return keys
+
+func _deposit(cache:LootMarker,item:Dictionary)->void:
+	item.stored=true
+	for stack in cache.contents:
+		if stack.get("stored",false) and stack.item==item.item:
+			stack.amount+=item.amount
+			return
+	cache.contents.append(item)
 
 func _store_one(i:int)->void:
 	if not _can_store() or i<0 or i>=storage_keys.size():return
@@ -223,13 +240,7 @@ func _store_one(i:int)->void:
 	if key not in Carry.droppable(game.run):return
 	var item:=Carry.take_out(game.run,key)
 	if item.is_empty():return
-	item.stored=true
-	for stack in open_loot.contents:
-		if stack.get("stored",false) and stack.item==key:
-			stack.amount+=item.amount
-			item={}
-			break
-	if not item.is_empty():open_loot.contents.append(item)
+	_deposit(open_loot,item)
 	_remember(open_loot)
 	game._save_run()
 	game._update_hud()
@@ -361,6 +372,9 @@ func _show_routes(kits:=false)->void:
 			if LootTable.key(m.position)==active.key and m.cache_name==active.site:
 				route_actions.append({"marker":m})
 				rows.append({"text":"Resume · "+m.cache_name,"sub":"Pin again on your watch","color":Color("80d9de")})
+				if _dispatch_allowed(m):
+					route_actions.append({"dispatch":m})
+					rows.append({"text":"Send supplies ahead","sub":"Radio courier · $%d per stack"%DELIVERY_FEE,"color":Color("ffcb79")})
 				break
 	elif data.has("last"):
 		note="Last trip · "+str(data.last)+". Take fresh loot at your next stop."
@@ -389,6 +403,8 @@ func _show_routes(kits:=false)->void:
 		var text:="%s · %d m"%[kind,roundi(option.distance)]
 		var sub:String=m.cache_name
 		if not m.is_full(game.run.day):sub+=" · Partial"
+		elif m.searched_day<0 and not game.run.get("supply_sites",{}).has(m.cache_name):
+			sub+=" · $%d"%LootTable.first_pay(m.tier=="rare",true,_in_ravine(m))
 		route_actions.append(option)
 		rows.append({"text":text,"sub":sub,"color":Color("80d9de")})
 	if not kits and upgrade!="":
@@ -399,9 +415,60 @@ func _show_routes(kits:=false)->void:
 	var summary:="%d %s · $%d · %d scrap · %d boards"%[trips,"trip" if trips==1 else "trips",game.profile.coins,Carry.count(game.run,"scrap"),Carry.count(game.run,"circuit_board")]
 	game.ui.show_loot("Routes",rows,summary,false,true,note,"Journal")
 
+const DELIVERY_FEE:=65
+
+func _dispatch_allowed(m:LootMarker)->bool:
+	if not is_instance_valid(m) or not _can_plan():return false
+	if not game.run.get("forest_story",{}).get("radio_unlocked",false):return false
+	var active:Dictionary=Outing.state(game.run).get("active",{})
+	return active.get("key","")==LootTable.key(m.position) and active.get("site","")==m.cache_name and m.position.distance_to(game.player.position)>=10. and Outing.available(game.run,m,game.ui.minimap.below)
+
+func _dispatch(action:Dictionary)->void:
+	var m:LootMarker=action.dispatch
+	if not _dispatch_allowed(m):
+		_show_routes()
+		return
+	var key:String=action.get("item","")
+	var rows:=[{"text":"Back to routes","sub":"Keep my supplies","color":Color.WHITE}]
+	route_actions=[{"cancel":true}]
+	var note:="Store one stack at "+m.cache_name+". Collect it there by hand."
+	if key.is_empty():
+		for id in _storable_keys():
+			var qty:=_stock_count(id)
+			rows.append({"text":"%s ×%d"%[LootTable.ITEMS[id].name,qty],"sub":"Free %d pack weight"%(qty*Carry.item_weight(id)),"color":Color.WHITE})
+			route_actions.append({"dispatch":m,"item":id,"amount":qty})
+		if rows.size()==1:note="No loose supplies in your bag."
+	elif not key in _storable_keys() or _stock_count(key)!=int(action.amount):
+		note="Inventory changed. Select a stack again."
+	elif not action.get("confirmed",false):
+		rows.append({"text":"Pay $%d and send"%DELIVERY_FEE,"sub":"%s ×%d"%[LootTable.ITEMS[key].name,action.amount],"color":Color.GOLD})
+		route_actions.append({"dispatch":m,"item":key,"amount":action.amount,"confirmed":true})
+	elif game.profile.coins<DELIVERY_FEE:
+		note="Insufficient cash. Nearby storage is free."
+	else:
+		var item:=Carry.take_out(game.run,key)
+		if item.is_empty():
+			_show_routes()
+			return
+		for i in range(1,int(action.amount)):Carry.take_out(game.run,key)
+		item.amount=int(action.amount)
+		_deposit(m,item)
+		_remember(m)
+		game.profile.coins-=DELIVERY_FEE
+		if game.bot:game.bot.record("shop",-DELIVERY_FEE)
+		game._save_run()
+		game._update_hud()
+		_show_routes()
+		game.ui.toast("Stored at "+m.cache_name)
+		return
+	game.ui.show_loot("Radio courier",rows,"$%d · $%d per stack"%[game.profile.coins,DELIVERY_FEE],false,true,note,"Journal")
+
 func _route_action(i:int)->void:
 	if not _can_plan() or i<0 or i>=route_actions.size():return
 	var action:Dictionary=route_actions[i]
+	if action.has("dispatch"):
+		_dispatch(action)
+		return
 	if action.has("kits"):
 		_show_routes(true)
 		return
@@ -444,7 +511,11 @@ func toggle_journal()->void:
 	var origin:Vector3=game.player.position
 	var markers:=_loot_markers()
 	for m:LootMarker in markers:
-		if m.cache_name!="" and m.searched_day>=0:journal_entries.append(m)
+		if m.cache_name.is_empty():continue
+		# A remote delivery needs a recoverable pin even if the trip changes
+		# before the player reaches this location for the first time.
+		if m.searched_day>=0 or m.contents.any(func(f):return f.get("stored",false)):
+			journal_entries.append(m)
 	journal_entries.sort_custom(func(a,b):
 		if _same_region(a)!=_same_region(b):return _same_region(a)
 		return origin.distance_squared_to(a.position)<origin.distance_squared_to(b.position))
@@ -457,7 +528,7 @@ func toggle_journal()->void:
 		var sub:="Refills on day %d"%(m.searched_day+LootMarker.REFILL_DAYS)
 		var color:=Color("adada6")
 		if ready:
-			sub="Restocked"
+			sub="Delivered" if m.searched_day<0 else "Restocked"
 			color=Color("8fd694")
 		elif not m.contents.is_empty():
 			var best:Dictionary=m.contents[0]
@@ -472,11 +543,11 @@ func toggle_journal()->void:
 			if stack.get("stored",false):stored+=int(stack.amount)
 		if stored>0:sub="Stored ×%d · "%stored+sub
 		if pinned:text="★ "+text
-		if not _same_region(m):sub="Ravine" if _in_ravine(m) else "Upper park"
+		if not _same_region(m):sub=("Ravine" if _in_ravine(m) else "Upper park")+(" · Stored ×%d"%stored if stored>0 else "")
 		rows.append({"text":text,"sub":sub,"color":color})
-	var discovered:=journal_entries.size()
-	var leads:=_cache_leads(markers)
-	for m in leads:
+	var discovered:=journal_entries.filter(func(m):return m.searched_day>=0).size()
+	var leads:=_cache_leads(markers).filter(func(m):return m not in journal_entries)
+	for m:LootMarker in leads:
 		var title:="Lead · "+m.cache_name+" · %d m"%roundi(origin.distance_to(m.position))
 		if game.run.get("supply_pin","")==LootTable.key(m.position):title="★ "+title
 		var sub:String=LootTable.CACHE_NOTES[LootTable.CACHE_LEADS.find_key(m.cache_name)]
@@ -491,7 +562,15 @@ func toggle_journal()->void:
 		note="Tap the truck or a cache to mark it on your watch. Tap again to unpin."
 	var summary:="%d discovered · %d stocked"%[discovered,available]
 	if leads.size()>0:summary+=" · 1 lead" if leads.size()==1 else " · %d leads"%leads.size()
-	if _can_plan():note="Pin a cache or choose Routes to plan a supply trip."
+	if _can_plan():
+		var trip:Dictionary=Outing.state(game.run).get("active",{})
+		note="Choose Routes to earn cash at new locations."
+		if not trip.is_empty():
+			note="Trip · "+str(trip.site)+". Resume in Routes."
+			if game.run.get("forest_story",{}).get("radio_unlocked",false):
+				note="Trip · "+str(trip.site)+". Send supplies ahead in Routes."
+		elif int(Outing.state(game.run).get("completed",0))>0:
+			note="Choose Routes to plan another trip or upgrade your watch."
 	game.ui.show_loot("Supply journal",rows,summary,false,true,note,"Routes" if _can_plan() else "")
 
 func _show_bag() -> void :

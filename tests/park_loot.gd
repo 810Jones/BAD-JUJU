@@ -87,18 +87,18 @@ func check()->void:
 	target.restore_cache(discovered.get("run",{}))
 	if target.contents!=first_roll:quit(28);return
 	if game.ui.loot_note.text!=LootTable.CACHE_NOTES[target.cache_name]:quit(13);return
-	if flow.open_loot!=target or target.contents[0].amount!=100:quit(5);return
+	if flow.open_loot!=target or target.contents[0].amount!=600:quit(5);return
 	await process_frame
 	await process_frame
 	print("PANEL ",game.ui.loot_panel.get_global_rect()," root ",game.ui.root.size)
 	if not game.ui.root.get_global_rect().encloses(game.ui.loot_panel.get_global_rect()):quit(6);return
 	var balance:int=game.profile.coins
 	flow._take_loot(0)
-	if game.profile.coins!=balance+100:quit(7);return
+	if game.profile.coins!=balance+600:quit(7);return
 	var rest:=target.contents.duplicate(true)
 	var partial:Dictionary=Profile.read_with_backup(game.run_path)
 	target.restore_cache(partial.run)
-	if target.contents!=rest or int(Profile.read_with_backup(game.profile.path).coins)!=balance+100:quit(29);return
+	if target.contents!=rest or int(Profile.read_with_backup(game.profile.path).coins)!=balance+600:quit(29);return
 	if rest.back().item!="ring":quit(14);return
 	game.ui.loot_close.emit()
 	flow._update_loot()

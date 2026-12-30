@@ -2921,6 +2921,8 @@ func _damage_zombie(z: Zombie, dmg: int, point: Vector3, hits: = 1, quiet: = fal
 			get_node("MarshStory").credited(z)
 		run.night_kills += 1
 		var reward: = int(z.get_meta("elite_pay", Progression.kill_pay(z.type, run.day)))
+		# In the park, combat protects the haul. Preserve legacy modes and XP.
+		if world.forest_only and reward>0:reward=maxi(1,roundi(float(reward)*.25))
 		profile.coins += reward
 		if bot:
 			bot.record("kills", reward)

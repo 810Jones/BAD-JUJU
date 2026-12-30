@@ -44,7 +44,8 @@ func check()->void:
 	if flow.Outing.available(game.run,target,game.ui.minimap.below):quit(15);return
 	print("PASS saved route, fresh collection and duplicate protection")
 	flow._close_loot()
-	game.run.items.scrap=2
+	var earned:int=game.profile.coins
+	if earned<155:quit(26);return
 	game.ui.bag_pressed.emit()
 	game.ui.cache_toggle_btn.pressed.emit()
 	game.ui.storage_btn.pressed.emit()
@@ -56,13 +57,56 @@ func check()->void:
 	for confirm in [0,1]:
 		var idx:=flow.route_actions.find_custom(func(a):return a.has("kits"))
 		if idx<0:quit(24);return
-		for i in [idx,0,confirm]:game.ui.loot_rows.get_child(i).pressed.emit()
-		if confirm==0 and Carry.count(game.run,"scrap")!=2:quit(25);return
-	if not game.run.outings.get("index",false) or Carry.count(game.run,"scrap")!=0:quit(16);return
+		for i in [idx,1,confirm]:game.ui.loot_rows.get_child(i).pressed.emit()
+		if confirm==0 and game.profile.coins!=earned:quit(25);return
+	if not game.run.outings.get("index",false) or game.profile.coins!=earned-90:quit(16);return
 	if flow.Outing.install(game.run,game.profile,"index",true):quit(17);return
-	game.profile.coins=180
+	var alt:={"items":{"scrap":2},"outings":{"completed":1}}
+	if not flow.Outing.install(alt,game.profile,"index",false) or Carry.count(alt,"scrap")!=0:quit(27);return
+	var supply:=flow.route_actions.find_custom(func(a):return a.has("supply") or a.get("kind","") in ["Bandages","Canned food","Medicine","Water bottle"])
+	if supply<0:quit(28);return
+	var next:LootMarker=flow.route_actions[supply].marker
+	game.ui.loot_rows.get_child(supply).pressed.emit()
+	plan(game)
+	if flow.route_actions.any(func(a):return a.has("dispatch")):quit(29);return
+	flow._close_loot()
 	if flow.Outing.install(game.run,game.profile,"scanner",true):quit(18);return
+	# Isolate the radio gate. The truck and main story have separate playthroughs.
 	game.run.forest_story.radio_unlocked=true
+	var sent:int=game.run.food
+	if sent<1:quit(30);return
+	plan(game)
+	for confirm in [0,1]:
+		var idx:=flow.route_actions.find_custom(func(a):return a.has("dispatch"))
+		if idx<0:quit(31);return
+		game.ui.loot_rows.get_child(idx).pressed.emit()
+		var stack:=flow.route_actions.find_custom(func(a):return a.get("item","")=="food")
+		if stack<0:quit(32);return
+		game.ui.loot_rows.get_child(stack).pressed.emit()
+		game.ui.loot_rows.get_child(confirm).pressed.emit()
+		if confirm==0 and (game.run.food!=sent or game.profile.coins!=earned-90):quit(33);return
+	if game.profile.coins!=earned-155 or game.run.food!=0:quit(34);return
+	if int(Profile.read_with_backup(game.profile.path).coins)!=earned-155:quit(35);return
+	flow._close_loot()
+	if not game._load_run():quit(36);return
+	flow._restore_loot_state()
+	if not game.run.outings.index or game.run.outings.active.key!=LootTable.key(next.position):quit(37);return
+	if next.contents.size()!=1 or not next.contents[0].stored or next.contents[0].amount!=sent:quit(38);return
+	game.ui.bag_pressed.emit()
+	game.ui.cache_toggle_btn.pressed.emit()
+	if flow.journal_entries.count(next)!=1 or next.searched_day>=0:quit(43);return
+	flow._close_loot()
+	game.player.position=next.position
+	flow._update_loot()
+	if flow.open_loot!=next:quit(39);return
+	var stored:=next.contents.find_custom(func(f):return f.get("stored",false))
+	if stored<0:quit(40);return
+	game.ui.loot_take.emit(stored)
+	if game.run.food!=sent or game.run.outings.completed!=1:quit(41);return
+	game.ui.loot_fit.emit()
+	if game.run.outings.completed!=2:quit(42);return
+	print("PASS cash earned, targeted second trip, courier cancellation, reload, retrieval and second settlement")
+	game.profile.coins=180
 	if not flow.Outing.install(game.run,game.profile,"scanner",true) or game.profile.coins!=0:quit(19);return
 	game._save_run()
 	if not Profile.read_with_backup(game.run_path).run.outings.scanner:quit(20);return
@@ -78,3 +122,8 @@ func check()->void:
 	print("PASS ",seen.size()," unique upper park choices including rare stock")
 	print("PASS kit confirmation, scrap, radio gate, cash and persistence")
 	quit()
+
+func plan(game:Node)->void:
+	game.ui.bag_pressed.emit()
+	game.ui.cache_toggle_btn.pressed.emit()
+	game.ui.storage_btn.pressed.emit()

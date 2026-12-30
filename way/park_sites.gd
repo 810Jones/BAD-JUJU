@@ -21,7 +21,7 @@ func stock(world:Node3D) -> void:
 	_prop(world,BENCH,"CampBench",ForestStory.CAMP+Vector3(4.2,0,3.6),-2.2)
 	var school:=_prop(world,BUILDING,"AbandonedSchool",SCHOOL,0,SCHOOL_SCALE)
 	school.position.y+=.08
-	SetPiece.weather(school,Color(.59,.61,.56))
+	SetPiece.weather(school,Color(.49,.53,.49))
 	_tower(world)
 	_helicopter(world)
 
@@ -117,14 +117,14 @@ func _helicopter(world:Node3D) -> void:
 			skin.roughness=.31
 			skin.metallic=.18
 		else:
-			skin.albedo_texture=preload("res://assets/cc0/materials/Metal032/diff.jpg")
-			skin.normal_enabled=true
-			skin.normal_texture=preload("res://assets/cc0/materials/Metal032/nor_gl.jpg")
-			skin.uv1_triplanar=true
-			skin.uv1_scale=Vector3.ONE*2.6/mesh.mesh.get_aabb().size.length()
-			skin.albedo_color=Color("bd7242") if base.albedo_color.r>base.albedo_color.g*1.4 else Color("77726a")
-			skin.roughness=.76
-			skin.metallic=.27
+			var painted:=base.albedo_color.r>base.albedo_color.g*1.4
+			skin=Cc0Surfaces.copy("rusty_metal")
+			skin.uv1_scale=Vector3.ONE*(.36 if painted else .84)
+			skin.albedo_color=Color("b5aca4") if painted else Color("615f5c")
+			skin.normal_scale=1.15
+			skin.roughness=.95
+			skin.metallic=.09
+			skin.metallic_specular=.18
 		mesh.set_surface_override_material(i,skin)
 	hull.rotation=Vector3(.05,.25,.35)
 	LootPropKit.sit_on_ground(hull)
@@ -133,7 +133,7 @@ func _helicopter(world:Node3D) -> void:
 	wreck.position=world.on_terrain(ForestStory.HELI+Vector3(-4,0,0),-.25)
 	var smoke:=OmniLight3D.new()
 	smoke.light_color=Color("ff8a3c")
-	smoke.light_energy=1.6
+	smoke.light_energy=.42
 	smoke.omni_range=6
 	smoke.position=Vector3(1.5,1,0)
 	wreck.add_child(smoke)
