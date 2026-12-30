@@ -103,3 +103,9 @@ Use the mill_east, mill_school and mill_yard viewpoints in tests/landscape_views
 Mirror Lake now uses Tevy's complete CC0 boathouse in place of the ranger station cabin plan. The water-side silhouette is visible across the lake. The source and conversion are recorded in credits.json and way/SOURCES.md. The pier, boats and cache stay at their existing positions so saved inventories retain their location. Navigation was rebaked. Verify the bank and door at player height, then check cache access and both sides of the pier. The ranger station still uses the existing cabin plan.
 
 The 2.2.7 browser package reuses byte identical compressed blocks from 2.2.6. tools/web/reuse.py compares the complete raw pack against decompressed prior blocks, writes only uncovered spans and verifies the result against the raw export. This reduced the changed demo upload from 103 MB to 19 MB. Keep the previous blocks available while this page is live. The gameplay asset itself remains the same on desktop and phone.
+
+## 2.2.8 Field guide
+
+Require a damaging melee strike or existing combat progress before advancing the swing lesson. A named cache supplies the pickup lesson only after a fresh item is taken. A journal pin or a preview alone never completes the trip lesson. Track the active destination until collecting there unlocks the supply index. Players can still advance manually or skip. Radiation danger temporarily takes precedence over the guide.
+
+The watch handoff test exercises a missed swing, a damaging hit, a warning interrupt, preview and return, a saved journal pin, route selection and collection. Portrait review at 390 × 844 logical pixels showed the tutorial, shop prompt and combat controls without the clipping seen when the window manager constrained the taller capture. Physical phone review is still open.

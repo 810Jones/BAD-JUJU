@@ -504,6 +504,12 @@ func set_notice(id: String, text: String, color := TEXT) -> void:
 	l.add_theme_color_override("font_color", color)
 
 
+func urgent_notice() -> bool:
+	for label:Label in _notice.values():
+		if label.visible and label.get_theme_color("font_color")==DANGER:return true
+	return false
+
+
 func set_prompt(text: String) -> void:
 	_prompt_text = text
 

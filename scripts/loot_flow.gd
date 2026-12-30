@@ -76,7 +76,6 @@ func _update_loot() -> void :
 				var new_site:bool=_can_plan() and not game.run.get("supply_sites",{}).has(m.cache_name)
 				if Carry.discover(game.run,m.cache_name):
 					game.ui.toast("Pack upgraded · Capacity %d (+%d)"%[Carry.capacity(game.run),Carry.PACK_GAIN])
-				if game.run.has("forest_story"):game.run.forest_story.found_cache=true
 				LootTable.provision_cache(finds,m.cache_name,m.searched_day<0,m.tier=="rare",new_site,_in_ravine(m))
 			if not m.cache_name.is_empty():
 				for stack in m.contents:

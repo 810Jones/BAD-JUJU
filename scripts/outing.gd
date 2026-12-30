@@ -134,6 +134,7 @@ static func begin(run:Dictionary,m:LootMarker,order:="")->void:
 # from the same roll cannot advance progress even if the player pins it again.
 static func secure(run:Dictionary,m:LootMarker,stack:Dictionary)->String:
 	if stack.get("stored",false) or m.cache_name.is_empty():return ""
+	if run.has("forest_story"):run.forest_story.collected_cache=true
 	var data:=state(run)
 	var key:=LootTable.key(m.position)
 	if data.get("active",{}).get("key","")!=key:return ""

@@ -43,7 +43,18 @@ func check()->void:
 	st.tutorial_stage=1
 	story._tutorial_tick(st)
 	if not story.tutorial_label.text.contains("swing"):return fail("wrong first combat lesson")
-	st.count=1
+	game.ui.play_hud.set_notice("machine","Radiation",PlayHud.DANGER)
+	story._tutorial_tick(st)
+	if story.tutorial_card.visible or game.ui.play_hud.guide_up:return fail("radiation warning covered")
+	game.ui.play_hud.set_notice("machine","")
+	story._tutorial_tick(st)
+	if not story.tutorial_card.visible or st.tutorial_stage!=1:return fail("lesson lost after warning")
+	game.run.fire_cd=.4
+	story._tutorial_tick(st)
+	if st.tutorial_stage!=1:return fail("miss credited")
+	var target:Zombie=game.zombies.filter(func(z):return z.get_meta("forest_wave",-1)==0)[0]
+	target.position=game.player.position+game.player.basis.z*.85
+	game._melee_land(target,{"dmg":1},game.player,game._combat_melee_id())
 	story._tutorial_tick(st)
 	if st.tutorial_stage!=2:return fail("first hit not credited")
 	st.rendezvous=true
@@ -65,12 +76,34 @@ func check()->void:
 	game.loot._update_loot()
 	game.loot._close_loot()
 	story._tutorial_tick(st)
+	if st.tutorial_stage!=4:return fail("preview counted as pickup")
+	game.player.position+=Vector3.RIGHT*5
+	game.loot._update_loot()
+	game.player.position=crate.position
+	game.loot._update_loot()
+	if game.loot.open_loot!=crate:return fail("cannot reopen")
+	game.ui.loot_fit.emit()
+	game.loot._close_loot()
+	story._tutorial_tick(st)
 	if st.tutorial_stage!=5 or game.ui.minimap.supply_target!=Vector3.INF:return fail("cache lesson incomplete")
 	game.ui.bag_pressed.emit()
 	game.ui.cache_toggle_btn.pressed.emit()
 	game.ui.loot_rows.get_child(0).pressed.emit()
 	story._tutorial_tick(st)
-	if st.tutorial_stage!=6 or game.ui.minimap.supply_target!=crate.position:return fail("journal pin overwritten")
+	if st.tutorial_stage!=5 or game.ui.minimap.supply_target!=crate.position:return fail("journal pin counted or overwritten")
+	game.ui.bag_pressed.emit()
+	game.ui.cache_toggle_btn.pressed.emit()
+	game.ui.storage_btn.pressed.emit()
+	var trip:LootMarker=game.loot.route_actions[0].marker
+	game.ui.loot_rows.get_child(0).pressed.emit()
+	story._tutorial_tick(st)
+	if st.tutorial_stage!=5 or not story.tutorial_label.text.contains(trip.cache_name):return fail("trip cue")
+	game.player.position=trip.position
+	game.loot._update_loot()
+	game.ui.loot_fit.emit()
+	game.loot._close_loot()
+	story._tutorial_tick(st)
+	if st.tutorial_stage!=6:return fail("trip completion")
 	story._tutorial_tick(st)
 	story._tutorial_skip()
 	if game.ui.play_hud.guide_up or story.tutorial_card.visible:return fail("skip left guide over notices")

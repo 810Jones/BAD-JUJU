@@ -1007,24 +1007,25 @@ func _clear_guide_route() -> void:
 		game.ui.minimap.supply_target=Vector3.INF
 	guide_cache=null
 
-func _guide_to_cache() -> bool:
+func _guide_to_cache() -> void:
 	# Loose drops and unnamed containers do not create journal entries.
 	if not is_instance_valid(guide_cache) or not game.loot._same_region(guide_cache):
 		_clear_guide_route()
 		var nearest:=INF
 		for marker:LootMarker in game.loot._loot_markers():
 			if marker.cache_name.is_empty():continue
-			if marker.searched_day>=0:return true
+			if marker.searched_day>=0 and not marker.contents.any(func(f):return not f.get("stored",false)):continue
 			if not game.loot._same_region(marker):continue
 			var distance:float=game.player.position.distance_squared_to(marker.position)
 			if distance<nearest:
 				nearest=distance
 				guide_cache=marker
-	if not is_instance_valid(guide_cache):return false
-	if guide_cache.searched_day>=0:return true
+	if not is_instance_valid(guide_cache):return
+	if guide_cache.searched_day>=0 and not guide_cache.contents.any(func(f):return not f.get("stored",false)):
+		_clear_guide_route()
+		return
 	if not game.run.has("supply_pin") and game.ui.minimap.supply_target!=guide_cache.position:
 		game.ui.minimap.supply_target=guide_cache.position
-	return false
 
 
 func _hide_guide() -> void:
@@ -1035,7 +1036,7 @@ func _tutorial_tick(st: Dictionary) -> void:
 	if tutorial_card == null:
 		return
 	var stage: int = int(st.tutorial_stage)
-	tutorial_card.visible = stage < GUIDE_SIZE and not game.ui.loot_panel.visible and st.step == "campaign" and _dialogue_kind == "" and game.mode == "play" and not game.ui.loading_hold and not game.ui.more_open
+	tutorial_card.visible = stage < GUIDE_SIZE and not game.ui.play_hud.urgent_notice() and not game.ui.loot_panel.visible and st.step == "campaign" and _dialogue_kind == "" and game.mode == "play" and not game.ui.loading_hold and not game.ui.more_open
 	game.ui.play_hud.guide_up = tutorial_card.visible
 	if not tutorial_card.visible:
 		return
@@ -1048,7 +1049,7 @@ func _tutorial_tick(st: Dictionary) -> void:
 		"Push the stick fully forward to sprint. Tap crouch to sneak past roamers." if touch else "Hold Shift to sprint. Press C to sneak past roamers.",
 		"Walk up to a glowing crate. Choose “Take what fits” to avoid overloading your pack.",
 		"Bag → Supplies → Routes. Pick a trip, then take fresh loot at the cyan ring." if touch else "I → Supplies → Routes. Pick a trip, then take fresh loot at the cyan ring.",
-		"Move close and hold the bat button to swing." if touch else "Move close and hold left click or Space to swing.",
+		"Face an infected up close. Hold the bat button to land a swing." if touch else "Face an infected up close. Hold left click or Space to land a swing.",
 		"Defeat the nearby infected. The count is in the objective at the top left.",
 		("Tap the button that appears" if touch else "Press E when a prompt appears") + " to use things. The arrow by the objective points the way.",
 		"Orange marks your objective. Yellow rings show infected investigating noise. Break sight and move quietly.",
@@ -1065,12 +1066,17 @@ func _tutorial_tick(st: Dictionary) -> void:
 		0: done = game.player.position.distance_to(tutorial_origin) >= 3.0
 		1: done = game.player.motion.sprinting
 		2:
-			done = st.get("found_cache",false) or game.run.has("supply_pin") or _guide_to_cache()
-			if not done and is_instance_valid(guide_cache):
+			done = st.get("collected_cache",false) or game.run.get("outings",{}).get("completed",0)>0
+			if not done and not game.run.has("supply_pin"):_guide_to_cache()
+			if not done and not game.run.has("supply_pin") and is_instance_valid(guide_cache):
 				var metres:=roundi(game.player.position.distance_to(guide_cache.position))
 				tutorial_label.text="FIELD GUIDE %d/%d  •  %s · %d m\nFollow the cyan ring. Choose “Take what fits”."%[stage+1,GUIDE_SIZE,guide_cache.cache_name,metres]
-		3: done = game.run.has("supply_pin")
-		4: done = st.chapter>0 or st.count>0 or float(game.run.get("fire_cd", 0.0)) > 0.0
+		3:
+			var trips:Dictionary=game.run.get("outings",{})
+			done=int(trips.get("completed",0))>0
+			if not done and trips.has("active"):
+				tutorial_label.text="FIELD GUIDE %d/%d  •  %s\nTake fresh loot there to unlock watch upgrades."%[stage+1,GUIDE_SIZE,trips.active.site]
+		4: done = st.chapter>0 or st.count>0 or st.get("landed_melee",false)
 		5: done = st.chapter >= 1 or st.get("rendezvous",false)
 	if done:
 		_tutorial_advance()

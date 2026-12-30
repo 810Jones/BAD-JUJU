@@ -2828,7 +2828,10 @@ func _melee_land(zv: Variant, w: Dictionary, whov: Variant = null, melee_id: Str
 	if who==player and profile.settings.get("camera_shake",true) and not ui.reduced_flash:
 		play_cam_kick=maxf(play_cam_kick,0.42 if w.has("knockback") else 0.30)
 	var dmg: = int(w.dmg) if w.has("dmg") else _melee_dmg()
+	var previous_hp:=z.hp
 	_damage_zombie(z, dmg, point)
+	if who==player and run.has("forest_story") and (z.dead or z.hp<previous_hp):
+		run.forest_story.landed_melee=true
 	if z.dead:
 		return
 	if melee_id == "" or not MELEE.has(melee_id):
