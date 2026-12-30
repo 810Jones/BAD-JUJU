@@ -75,6 +75,15 @@ func check():
 			quit(1)
 			return
 		print("VIEW ",label," ",cam.position-off)
+		if "--profile" in OS.get_cmdline_user_args():
+			RenderingServer.render_loop_enabled=true
+			for frame in 30:await RenderingServer.frame_post_draw
+			var start:=Time.get_ticks_usec()
+			for frame in 180:await RenderingServer.frame_post_draw
+			print("PROFILE ",label," ms/frame ",(Time.get_ticks_usec()-start)/180000.,
+				" triangles ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+				" draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			RenderingServer.render_loop_enabled=false
 	quit()
 
 func _above(game:Node, cam:Camera3D, env:Environment, folder:String) -> void:

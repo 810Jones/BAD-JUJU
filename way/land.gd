@@ -376,14 +376,14 @@ func grow() -> void:
 	soil.set_shader_parameter("canopy",ImageTexture.create_from_image(cover))
 	_cover.clear()
 	for key in ["pine","fir"]:
-		for lod in [1,2,3]:
+		for lod in [0,1,2,3]:
 			var mesh := _canopy(key,lod)
 			var fitted := []
 			var height_scale:=1./mesh.get_aabb().size.y
 			for xf:Transform3D in groups[key]:
 				var width_scale:=1.28 if key=="fir" else 1.15
 				fitted.append(xf.scaled_local(Vector3(width_scale,1.,width_scale)*height_scale))
-			EnvPolyhaven.cells(self,mesh,fitted,"PH_"+key+str(lod),[0,0,16,36][lod],[0,16,36,170][lod],24 if lod==3 else 16,lod==1)
+			EnvPolyhaven.cells(self,mesh,fitted,"PH_"+key+str(lod),[0,12,30,60][lod],[12,30,60,170][lod],24 if lod==3 else 12,lod<=1)
 	# The old slot put a 30 cm high fallen branch on an upright trunk
 	# collider. Retain the bark and bare limbs of the imported fir instead.
 	var snag:=EnvPBR.tree("fir_b","fir",Color(.41,.36,.32)).duplicate() as ArrayMesh
