@@ -296,6 +296,60 @@ func check()->void:
 		if stack.get("stored",false):quit(53);return
 	if Carry.count(game.run,"ring")!=rings+2:quit(54);return
 	print("PASS storage, bulk protection, refill and reload")
+	# Replay a full campaign pack. A changed count invalidates the preview.
+	game.run.food=7
+	game.run.medicine=9
+	game.run.items={"water":4,"bandages":5,"ring":1,"circuit_board":1}
+	game.player.position=target.position
+	flow._update_loot()
+	if flow.open_loot!=target:quit(90);return
+	game.ui.storage_btn.pressed.emit()
+	if flow.storage_keys[0]!=LootFlow.STORE_EXTRAS:quit(91);return
+	game.run.food-=1
+	game.ui.loot_rows.get_child(0).pressed.emit()
+	if not flow.storage_open or game.run.medicine!=9 or game.run.food!=6:quit(92);return
+	var before_extras:=Carry.weight(game.run)
+	if render:
+		RenderingServer.render_loop_enabled=true
+		for frame in 4:await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("user://extras.png")
+		RenderingServer.render_loop_enabled=false
+	game.ui.loot_rows.get_child(0).pressed.emit()
+	if flow.storage_open or before_extras-Carry.weight(game.run)!=18:quit(93);return
+	if game.run.food!=2 or game.run.medicine!=2 or game.run.items!={"water":3,"bandages":3,"ring":1,"circuit_board":1}:quit(94);return
+	if not game._load_run():quit(95);return
+	flow._restore_loot_state()
+	var saved_extras:={}
+	for stack in target.contents:
+		if stack.get("stored",false):saved_extras[stack.item]=int(stack.amount)
+	if saved_extras!={"food":4,"medicine":7,"water":1,"bandages":2} or not flow._extras().is_empty():quit(96);return
+	print("PASS exact surplus preview, stale inventory, protected reserve, equipment and reload")
+	# An ordinary full-pack drop remains inspectable via Bag. Moving
+	# away before pressing its row must not discard a carried item.
+	flow._close_loot()
+	game.player.position=target.position+Vector3.RIGHT*6.
+	var drop:=LootMarker.new()
+	drop.tier="drop"
+	drop.position=game.player.position
+	drop.contents=[LootTable.find("food",1,"common")]
+	game.add_child(drop)
+	drop.set_searched(game.run.day)
+	game.run.items.nails=Carry.capacity(game.run)-Carry.weight(game.run)
+	flow._update_loot()
+	if is_instance_valid(flow.open_loot) or drop.contents.size()!=1:quit(97);return
+	game.ui.bag_pressed.emit()
+	if flow.nearby_drops.size()!=1:quit(98);return
+	var untouched:Dictionary=game.run.duplicate(true)
+	game.player.position+=Vector3.RIGHT*3.
+	game.ui.loot_rows.get_child(0).pressed.emit()
+	if not flow.nearby_drops.is_empty() or game.run!=untouched:quit(99);return
+	game.ui.loot_close.emit()
+	game.player.position=drop.position
+	game.ui.bag_pressed.emit()
+	game.ui.loot_rows.get_child(0).pressed.emit()
+	if flow.open_loot!=drop or not game.ui.loot_fit_btn.disabled:quit(100);return
+	game.ui.loot_close.emit()
+	print("PASS ordinary full-pack drop stays in world, manual inspection and stale row protection")
 	print("PASS overlapping crate and drop stay dismissed until return")
 	print("PASS park loot discovery, saved partial collection, leave, refill and weight limits")
 	quit()

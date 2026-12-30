@@ -31,6 +31,7 @@ else
 180 recovery
 180 roamer_hearing
 180 trading
+180 return_trip
 180 watch_handoff'
 fi
 

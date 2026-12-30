@@ -120,6 +120,21 @@ func ravine() -> void:
 
 # Every crate that was set down at a place, and the inside of every cabin, has a way in.
 func reach() -> void:
+	var facilities:=get_nodes_in_group("park_outhouses")
+	if facilities.size()!=2:fail("Missing park facilities")
+	var first_aid:=0
+	for marker:LootMarker in get_nodes_in_group("loot"):
+		if marker.cache_name!="Camp first aid":continue
+		first_aid+=1
+		var near:=facilities.filter(func(n):return n.global_position.distance_to(marker.position)<2.5)
+		if near.size()!=1:fail("First aid kit is separated from its landmark")
+		var camp:Vector3=spot("Campsite 1" if Land.plan(marker.position).y<400 else "Campsite 2")
+		var approach:=PineForestBase.route(game.get_world_3d().navigation_map,camp,marker.position)
+		body.position=camp
+		for i in 3:await physics_frame
+		if approach.is_empty() or not await follow(approach,open) or body.position.distance_to(marker.position)>1.6:
+			fail("Cannot walk up to first aid at %s"%marker.position)
+	if first_aid!=2:fail("Missing campsite first aid")
 	var goals := {}
 	for m in game.world.get_children():
 		if m is LootMarker: goals["crate at %s" % (m.position-PineForestBase.MAP_OFFSET).round()]=m.position

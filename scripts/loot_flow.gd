@@ -19,8 +19,14 @@ var journal_open:=false
 var journal_entries:Array[LootMarker]=[]
 
 var storage_open:=false
+const TRAIL_RESERVE:={"food":2,"medicine":2,"water":3,"bandages":3}
+const EXTRA_LABELS:={"food":"food","medicine":"meds","water":"water","bandages":"wraps"}
+const STORE_EXTRAS:="@extras"
+var offered_extras:={}
+
 var storage_keys:Array[String]=[]
 var bag_keys: Array = []
+var nearby_drops:Array[LootMarker]=[]
 var loot_area: = ""
 
 func _loot_markers() -> Array:
@@ -83,9 +89,19 @@ func _update_loot() -> void :
 			# Persist the first roll and its XP before the player can leave or reload.
 			if m.cache_name!="" or (m.theme=="forest" and m.tier=="common"):
 				game._save_run()
-			game.audio.play("ui_click", null, -6, 0.05)
+			if m.tier!="drop":game.audio.play("ui_click", null, -6, 0.05)
 		elif m.contents.is_empty():
 			continue
+		if m.tier=="drop":
+			# Preserve the actual roll and its prop. Avoid repeatedly opening
+			# a panel with no safe pickup, or covering an active melee fight.
+			if game.zombies.any(func(z):return is_instance_valid(z) and not z.dead and z.position.distance_squared_to(game.player.position)<25.):
+				dismissed[m]=null
+				continue
+			if _pickup_plan(game.run,m.contents,true).picks.is_empty():
+				dismissed[m]=Carry.capacity(game.run)-Carry.weight(game.run)
+				continue
+			game.audio.play("ui_click",null,-6,.05)
 		open_loot = m
 		_show_loot()
 		return
@@ -107,12 +123,17 @@ func _show_loot() -> void :
 		rows.append({"text":title, "sub":detail,
 			"color": LootTable.RARITY_COLORS[f.rarity]})
 	var limit:=Carry.capacity(game.run)
-	var safe:=_pickup_plan(game.run,open_loot.contents,true)
+	var order:=Outing.focus(game.run,open_loot)
+	var safe:=_pickup_plan(game.run,open_loot.contents,true,order)
 	var all:=_pickup_plan(game.run,open_loot.contents,false)
 	var warn:bool=all.weight>limit and all.weight>w
 	var label:="Pack %d/%d"%[w,limit]
 	if warn:label+=" · Take all slows you"
-	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, label, warn or w>limit, false, LootTable.CACHE_NOTES.get(open_loot.cache_name,""), "Store" if _can_store() else "")
+	var note:String=LootTable.CACHE_NOTES.get(open_loot.cache_name,"")
+	if order!="":
+		var job:Dictionary=ShopStock.ORDERS[order]
+		note="Take what fits prioritizes %d %s for Lusth · $%d"%[Outing.needed(game.run,order),LootTable.ITEMS[job.item].name,job.pay]
+	game.ui.show_loot(_loot_title(open_loot, open_loot.search_tier), rows, label, warn or w>limit, false, note, "Store" if _can_store() else "")
 	var button:Button=game.ui.loot_fit_btn
 	var sub:=button.get_meta("sub") as Label
 	sub.visible=true
@@ -149,6 +170,7 @@ func _close_loot() -> void :
 	storage_open=false
 	storage_keys.clear()
 	bag_open = false
+	nearby_drops.clear()
 	routes_open=false
 	route_actions.clear()
 	journal_open=false
@@ -206,15 +228,33 @@ func toggle_storage()->void:
 	if storage_open:_show_storage()
 	else:_show_loot()
 
+func _extras()->Dictionary:
+	var result:={}
+	for key in TRAIL_RESERVE:
+		var extra:=_stock_count(key)-int(TRAIL_RESERVE[key])
+		if extra>0:result[key]=extra
+	return result
+
 func _show_storage()->void:
 	storage_keys.clear()
 	var rows:=[]
+	offered_extras=_extras()
+	var note:="Stored items survive refills. Select them individually to retrieve them."
+	if not offered_extras.is_empty():
+		var parts:=PackedStringArray()
+		var freed:=0
+		for key in offered_extras:
+			parts.append("%d %s"%[offered_extras[key],EXTRA_LABELS[key]])
+			freed+=int(offered_extras[key])*Carry.item_weight(key)
+		storage_keys.append(STORE_EXTRAS)
+		rows.append({"text":"Store extras · Free %d"%freed,"sub":" · ".join(parts),"color":Color("80d9de")})
+		note="Keep up to 2 food, 2 meds, 3 water and 3 bandages. Store the rest here."
 	for key in _storable_keys():
 		var count:=_stock_count(key)
 		storage_keys.append(key)
 		rows.append({"text":"%s ×%d"%[LootTable.ITEMS[key].name,count],"sub":"Store one · weight %d"%Carry.item_weight(key),"color":Color.WHITE})
 	if rows.is_empty():rows.append({"text":"No spare supplies","sub":"Equipment stays in your bag.","color":Color.WHITE})
-	game.ui.show_loot(open_loot.cache_name,rows,"Carrying %d/%d"%[Carry.weight(game.run),Carry.capacity(game.run)],false,true,"Stored items survive refills. Select them individually to retrieve them.","Back")
+	game.ui.show_loot(open_loot.cache_name,rows,"Carrying %d/%d"%[Carry.weight(game.run),Carry.capacity(game.run)],false,true,note,"Back")
 
 func _stock_count(key:String)->int:
 	return int(game.run[key]) if key in ["food","medicine"] else Carry.count(game.run,key)
@@ -234,9 +274,29 @@ func _deposit(cache:LootMarker,item:Dictionary)->void:
 			return
 	cache.contents.append(item)
 
+# Only loose supplies qualify. Never transfer a different stack from the
+# one the player reviewed, even if inventory changed with the panel open.
+func _store_extras()->void:
+	if offered_extras.is_empty() or _extras()!=offered_extras:
+		_show_storage()
+		return
+	for id in offered_extras:
+		var amount:=int(offered_extras[id])
+		Carry.add_item(game.run,id,-amount)
+		_deposit(open_loot,LootTable.find(id,amount,"common"))
+	offered_extras.clear()
+	_remember(open_loot)
+	game._save_run()
+	game._update_hud()
+	storage_open=false
+	_show_loot()
+
 func _store_one(i:int)->void:
 	if not _can_store() or i<0 or i>=storage_keys.size():return
 	var key:=storage_keys[i]
+	if key==STORE_EXTRAS:
+		_store_extras()
+		return
 	if key not in Carry.droppable(game.run):return
 	var item:=Carry.take_out(game.run,key)
 	if item.is_empty():return
@@ -282,7 +342,19 @@ func select_row(i:int)->void:
 			game.ui.minimap.supply_target=m.position
 		game._save_run()
 		_close_loot()
-	elif bag_open:_drop_item(i)
+	elif bag_open:
+		if i<0:return
+		if i>=nearby_drops.size():
+			_drop_item(i-nearby_drops.size())
+			return
+		var drop:=nearby_drops[i]
+		if not _in_reach(drop):
+			_show_bag()
+			return
+		_close_loot()
+		dismissed.erase(drop)
+		open_loot=drop
+		_show_loot()
 	else:_take_loot(i)
 
 func _in_ravine(m:LootMarker)->bool:
@@ -405,6 +477,10 @@ func _show_routes(kits:=false)->void:
 		if not m.is_full(game.run.day):sub+=" · Partial"
 		elif m.searched_day<0 and not game.run.get("supply_sites",{}).has(m.cache_name):
 			sub+=" · $%d"%LootTable.first_pay(m.tier=="rare",true,_in_ravine(m))
+		if option.has("order"):
+			var order:Dictionary=ShopStock.ORDERS[option.order]
+			text="Order · %d %s · $%d"%[Outing.needed(game.run,option.order),LootTable.ITEMS[order.item].name,order.pay]
+			sub="%s · %d m"%[m.cache_name,roundi(option.distance)]
 		route_actions.append(option)
 		rows.append({"text":text,"sub":sub,"color":Color("80d9de")})
 	if not kits and upgrade!="":
@@ -494,7 +570,12 @@ func _route_action(i:int)->void:
 	if not is_instance_valid(m) or not Outing.available(game.run,m,game.ui.minimap.below):
 		game.ui.toast("Check the region or refill day")
 		return
-	Outing.begin(game.run,m)
+	var job:String=action.get("order","")
+	if job!="" and (Outing.needed(game.run,job)==0 or Outing.supply_count(game.run,m,ShopStock.ORDERS[job].item)<Outing.needed(game.run,job)):
+		_show_routes()
+		game.ui.toast("Order changed · Routes refreshed")
+		return
+	Outing.begin(game.run,m,job)
 	game.run.supply_pin=LootTable.key(m.position)
 	game.ui.minimap.supply_target=m.position
 	game._save_run()
@@ -573,6 +654,9 @@ func toggle_journal()->void:
 			note="Choose Routes to plan another trip or upgrade your watch."
 	game.ui.show_loot("Supply journal",rows,summary,false,true,note,"Routes" if _can_plan() else "")
 
+func _in_reach(drop:LootMarker)->bool:
+	return is_instance_valid(drop) and not drop.is_queued_for_deletion() and drop.tier=="drop" and not drop.contents.is_empty() and drop.position.distance_to(game.player.position)<=1.6
+
 func _show_bag() -> void :
 	routes_open=false
 	route_actions.clear()
@@ -584,6 +668,14 @@ func _show_bag() -> void :
 	bag_keys = _bag_keys(game.run)
 	var w: = Carry.weight(game.run)
 	var rows: = []
+	nearby_drops.clear()
+	if not (game.coop and game.coop.role==CoopSession.Role.CLIENT):
+		for drop:LootMarker in _loot_markers():
+			if not _in_reach(drop):continue
+			nearby_drops.append(drop)
+			var detail:="Inspect · "+_find_name(drop.contents[0])
+			if drop.contents.size()>1:detail+=" +%d"%(drop.contents.size()-1)
+			rows.append({"text":"Nearby zombie drop","sub":detail,"color":Color("80d9de")})
 	for k in bag_keys:
 		if k.begins_with("off:"):
 			var worn_id: String = game.run.worn[k.substr(4)]
@@ -772,14 +864,38 @@ static func _priority(f:Dictionary)->int:
 
 # Calculate the whole pickup in order. Two stacks may fit separately but
 # compete for the last slot, and duplicate guns can turn into ammunition.
-static func _pickup_plan(run:Dictionary,contents:Array,limited:bool)->Dictionary:
+static func _pickup_plan(run:Dictionary,contents:Array,limited:bool,order:="")->Dictionary:
 	var preview:=_inventory_copy(run)
 	var picks:=[]
 	var cash:=0
 	var pending:=contents.filter(func(stack):return not stack.get("stored",false))
-	if limited:pending.sort_custom(func(a,b):return _priority(a)>_priority(b))
-	for stack in pending:
+	var reserved:={}
+	if limited:
+		pending.sort_custom(func(a,b):return _priority(a)>_priority(b))
+		# Keep only the missing order quantity ahead of higher-rarity finds.
+		# Remember each source index so the same stack can never be taken twice.
+		var need:=Outing.needed(run,order) if order!="" else 0
+		for i in pending.size():
+			if need<=0:break
+			var stack:Dictionary=pending[i]
+			if stack.item!=ShopStock.ORDERS[order].item:continue
+			var n:=mini(need,fitting_count(preview,stack))
+			if n<=0:break
+			var part:=stack.duplicate()
+			part.amount=n
+			_store_item(preview,part)
+			reserved[i]=part
+			picks.append({"stack":stack,"find":part})
+			need-=n
+	for i in pending.size():
+		var stack:Dictionary=pending[i]
 		var amount:=fitting_count(preview,stack) if limited else int(stack.amount)
+		if reserved.has(i):
+			var n:=mini(amount,int(stack.amount)-int(reserved[i].amount))
+			if n>0:
+				reserved[i].amount+=n
+				Carry.add_item(preview,stack.item,n)
+			continue
 		if amount<=0:continue
 		var f:Dictionary=stack.duplicate()
 		f.amount=amount
@@ -790,7 +906,8 @@ static func _pickup_plan(run:Dictionary,contents:Array,limited:bool)->Dictionary
 
 func _collect(limited:bool) -> void:
 	if storage_open or not is_instance_valid(open_loot) or open_loot.contents.is_empty():return
-	var plan:=_pickup_plan(game.run,open_loot.contents,limited)
+	var order:=Outing.focus(game.run,open_loot)
+	var plan:=_pickup_plan(game.run,open_loot.contents,limited,order)
 	var count:=0
 	var best:=0
 	var cash:int=plan.cash
@@ -818,6 +935,9 @@ func _collect(limited:bool) -> void:
 	var summary:="%d finds" % count if count>1 else "1 find"
 	if cash>0:summary+=" · +$%d" % cash
 	if receipt!="":summary=receipt+" · "+summary
+	if order!="" and Outing.needed(game.run,order)==0:
+		summary="Order ready · Pin Lusth in Supplies"
+		game.run.outings.erase("order")
 	game.ui.toast(summary,LootTable.RARITY_COLORS[LootTable.RARITIES[best]])
 	game._save_run()
 	game._update_hud()

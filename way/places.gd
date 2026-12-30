@@ -6,6 +6,7 @@ extends SetPiece
 # between them. Models are finished CC0 pieces, listed in way/SOURCES.md.
 # After moving anything solid here, run tools/map/bake.gd again.
 
+const OUTHOUSE:=preload("res://way/frontier/outhouse.glb")
 const PICKUP = preload("res://way/frontier/wrecked-pickup.glb")
 const CAB = preload("res://way/frontier/burnt-truck-cab.glb")
 const BARREL = preload("res://assets/cc0/models/barrel_03/barrel_03_1k.gltf")
@@ -54,6 +55,16 @@ func build(host:World) -> void:
 	_benches()
 	_grow()
 	_spray()
+	# Both doors face the clearing. Keep the first aid kit to the side
+	# of the entrance and outside the path through the campsite.
+	_camp_facilities(Vector2(266,356),-2.35,Vector2(266.4,354.2))
+	_camp_facilities(Vector2(194,436),1.90,Vector2(195.1,437.4))
+
+func _camp_facilities(p:Vector2,yaw:float,kit:Vector2)->void:
+	var shelter:=_prop(OUTHOUSE,p,Land.height(p)-.04,Basis(Vector3.UP,yaw))
+	shelter.add_to_group("park_outhouses")
+	SetPiece.weather(shelter,Color(.69,.68,.59))
+	world.set_down_crate(_ground(kit),yaw).cache_name="Camp first aid"
 
 func _ground(p:Vector2, up:=0.0) -> Vector3:
 	return _at(p,Land.height(p)+up)

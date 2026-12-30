@@ -45,14 +45,47 @@ static func available(run:Dictionary,m:LootMarker,below:bool)->bool:
 	if int(state(run).get("claimed",{}).get(LootTable.key(m.position),-1))>=m.searched_day:return false
 	return m.contents.any(func(f):return not f.get("stored",false))
 
+# Reserve a route only for stock a player can predict. Never roll a cache
+# to build this list or count a previously deposited stack as fresh stock.
+static func needed(run:Dictionary,id:String)->int:
+	if not run.get("outings",{}).get("index",false) or not run.get("forest_story",{}).get("food_truck_known",false):return 0
+	if id not in ShopStock.available_orders(run) or int(run.get("deliveries",{}).get(id,-1))==int(run.day):return 0
+	var order:Dictionary=ShopStock.ORDERS[id]
+	return maxi(0,int(order.qty)-Carry.count(run,order.item))
+
+static func supply_count(run:Dictionary,m:LootMarker,item:String)->int:
+	if m.is_full(int(run.day)):
+		var local:Array=LootTable.LOCAL_SUPPLIES.get(m.cache_name,["bandages",2])
+		return int(local[1]) if local[0]==item else 0
+	var count:=0
+	for f in m.contents:
+		if f.item==item and not f.get("stored",false):count+=int(f.amount)
+	return count
+
+static func focus(run:Dictionary,m:LootMarker)->String:
+	var job:Dictionary=run.get("outings",{}).get("order",{})
+	if job.get("key","")!=LootTable.key(m.position) or int(job.get("day",-1))!=int(run.day):return ""
+	var id:String=job.get("id","")
+	return id if needed(run,id)>0 else ""
+
 static func options(run:Dictionary,markers:Array,origin:Vector3,below:bool)->Array:
 	var data:=state(run)
 	var choices:={}
+	var orders:={}
+	var jobs:={}
+	if not below:
+		for id in ShopStock.available_orders(run):
+			var count:=needed(run,id)
+			if count>0:jobs[id]=count
 	var history:Dictionary=run.get("supply_sites",{})
 	for m:LootMarker in markers:
 		if not available(run,m,below):continue
 		var distance:=m.position.distance_to(origin)
 		if distance<10.:continue
+		for id in jobs:
+			if orders.has(id) and orders[id].distance<=distance:continue
+			if supply_count(run,m,ShopStock.ORDERS[id].item)>=jobs[id]:
+				orders[id]={"marker":m,"distance":distance,"order":id,"kind":"Order"}
 		var kinds:=["Nearby"]
 		if not history.has(m.cache_name):
 			kinds.append("Uncharted")
@@ -79,11 +112,22 @@ static func options(run:Dictionary,markers:Array,origin:Vector3,below:bool)->Arr
 		else:
 			by_marker[marker]=row
 			rows.append(row)
-	rows.sort_custom(func(a,b):return a.distance<b.distance)
+	for row in orders.values():
+		if by_marker.has(row.marker):
+			by_marker[row.marker].order=row.order
+		else:
+			rows.append(row)
+			by_marker[row.marker]=row
+	rows.sort_custom(func(a,b):
+		if a.has("order")!=b.has("order"):return a.has("order")
+		return a.distance<b.distance)
 	return rows
 
-static func begin(run:Dictionary,m:LootMarker)->void:
+static func begin(run:Dictionary,m:LootMarker,order:="")->void:
 	var data:=state(run)
+	data.erase("order")
+	if needed(run,order)>0:
+		data.order={"key":LootTable.key(m.position),"id":order,"day":int(run.day)}
 	data.active={"key":LootTable.key(m.position),"site":m.cache_name,"day":int(run.day)}
 
 # Opening, previewing, storing and withdrawing never count. A second pickup

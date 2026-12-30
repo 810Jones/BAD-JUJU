@@ -18,6 +18,9 @@ class Driver extends DebugBot:
 	var story:Node
 	var reached_5000:=false
 	var scavenge:=false
+	var stash:=false
+	var stashes:=0
+	var reclaimed:=0
 	var overloaded_at:=""
 	var caches_opened:={}
 	var full_stops:=0
@@ -92,13 +95,22 @@ class Driver extends DebugBot:
 				caches_opened[location]=name
 				name+=" ["+location+"]"
 			var balance:int=g.profile.coins
+			if stash and name!="" and g.ui.storage_btn.is_visible_in_tree() and Carry.weight(g.run)>=Carry.capacity(g.run)-6:
+				var before:=Carry.weight(g.run)
+				g.ui.storage_btn.pressed.emit()
+				var extras:int=g.loot.storage_keys.find(LootFlow.STORE_EXTRAS)
+				if extras>=0:
+					g.ui.loot_rows.get_child(extras).pressed.emit()
+					stashes+=1
+					reclaimed+=before-Carry.weight(g.run)
+				if g.loot.storage_open:g.ui.storage_btn.pressed.emit()
 			var weight:=Carry.weight(g.run)
 			g.ui.loot_fit_btn.pressed.emit()
 			if Carry.weight(g.run)>maxi(weight,Carry.capacity(g.run)):
 				failed="Take what fits exceeded pack capacity"
 				return
 			if is_instance_valid(g.loot.open_loot):
-				full_stops+=1
+				if marker.contents.any(func(f):return not f.get("stored",false)):full_stops+=1
 				g.ui.loot_leave_btn.pressed.emit()
 			if name!="" or balance!=g.profile.coins:
 				note("Search %s +$%d, carrying %d/%d"%[name if name!="" else "drop",g.profile.coins-balance,Carry.weight(g.run),Carry.capacity(g.run)])
@@ -317,7 +329,8 @@ func play() -> void:
 	var driver:=Driver.new()
 	game.add_child(driver)
 	driver.setup(game,0)
-	driver.scavenge=OS.get_cmdline_user_args().has("--scavenge")
+	driver.stash=OS.get_cmdline_user_args().has("--stash")
+	driver.scavenge=driver.stash or OS.get_cmdline_user_args().has("--scavenge")
 	# The day clock follows real time. Tie it to simulated frames instead.
 	game.cycle.now_usec_source=func(): return 1+int(driver.simulated*1000000)
 	game.bot=driver
@@ -333,6 +346,9 @@ func play() -> void:
 		printerr("FAIL final wallet disagrees with earnings and spending")
 		quit(1)
 		return
+	if driver.stash:
+		print("Stashes ",driver.stashes," freed ",driver.reclaimed," weight")
+		if driver.stashes<1 or driver.reclaimed<=0:quit(4);return
 	if driver.scavenge:
 		print("Scavenging: %d distinct caches, %d partial or full-pack stops, $%d loot cash"%[driver.caches_opened.size(),driver.full_stops,driver.accounting.income.get("loot",0)])
 		if not driver.overloaded_at.is_empty():

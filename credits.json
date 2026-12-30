@@ -1,5 +1,11 @@
 [
   {
+    "asset": "Outhouse v2, LOD0 (converted to Godot-compatible GLB)",
+    "author": "tevy",
+    "license": "CC0 1.0",
+    "link": "https://tevy.dev/models/outhouse"
+  },
+  {
     "asset": "Mixamo animations (player, zombie, and menu clips)",
     "author": "Adobe Mixamo",
     "license": "Mixamo royalty-free, for use in games",

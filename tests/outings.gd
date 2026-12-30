@@ -121,6 +121,43 @@ func check()->void:
 	if not rare or seen.size()<4:quit(23);return
 	print("PASS ",seen.size()," unique upper park choices including rare stock")
 	print("PASS kit confirmation, scrap, radio gate, cash and persistence")
+	flow._close_loot()
+	game.run.day=1
+	game.run.below=false
+	game.run.lift_open=true
+	game._show_region(false)
+	game.run.forest_story.food_truck_known=true
+	game.run.items={"bandages":1}
+	game.player.position=Land.place("Fylakas")
+	plan(game)
+	var clinic_idx:=flow.route_actions.find_custom(func(a):return a.get("order","")=="order:clinic")
+	if clinic_idx<0:quit(44);return
+	var source:LootMarker=flow.route_actions[clinic_idx].marker
+	if flow.Outing.supply_count(game.run,source,"bandages")<2:quit(45);return
+	game.ui.loot_rows.get_child(clinic_idx).pressed.emit()
+	if not game._load_run() or flow.Outing.focus(game.run,source)!="order:clinic":quit(46);return
+	game.player.position=source.position
+	flow._update_loot()
+	if flow.open_loot!=source:quit(47);return
+	# An order for two more bandages leaves one space for an elite ring.
+	# The surplus stays behind even though it came from the same stack.
+	game.run.items.nails=Carry.capacity(game.run)-Carry.weight(game.run)-3
+	var deposit:=LootTable.find("bandages",8,"common")
+	deposit.stored=true
+	source.contents=[LootTable.find("ring",1,"elite"),deposit,LootTable.find("bandages",4,"common")]
+	var before:=source.contents.duplicate(true)
+	var fit:=flow._pickup_plan(game.run,source.contents,true,"order:clinic")
+	if fit.picks.size()!=2 or fit.picks[0]["find"].amount!=2 or source.contents!=before:quit(48);return
+	game.ui.loot_fit.emit()
+	if game.run.items.get("ring",0)!=1 or game.run.items.bandages!=3 or Carry.weight(game.run)>Carry.capacity(game.run):quit(49);return
+	if source.contents.size()!=2 or source.contents[1].amount!=2 or source.contents[0].amount!=8:quit(50);return
+	if flow.Outing.supply_count(game.run,source,"bandages")!=2:quit(51);return
+	var wallet:int=game.profile.coins
+	if ShopStock.buy(game.profile,game.run,"order:clinic")!="" or game.profile.coins!=wallet+90:quit(52);return
+	if flow.Outing.needed(game.run,"order:clinic")!=0:quit(53);return
+	game.run.day=2
+	if flow.Outing.needed(game.run,"order:clinic")!=0:quit(54);return
+	print("PASS indexed stock, saved priority, exact quota, elite pickup, protected storage and one payment")
 	quit()
 
 func plan(game:Node)->void:

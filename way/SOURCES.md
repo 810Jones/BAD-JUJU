@@ -2,6 +2,8 @@
 
 ## Used locally
 
+- [Outhouse v2](https://tevy.dev/models/outhouse), Tevy, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Both camps use the complete [LOD0 source](https://tevy.dev/models/outhouse/v2/lod0.glb). Meshopt and quantization decoded with glTF Transform, original KTX2 textures decoded to PNG with Basis Universal, tinted in engine.
+
 - [Terrain 002](https://ambientcg.com/view?id=Terrain002), ambientCG, CC0. The 1K OBJ was reduced to 73,257 faces in Blender. Harim uses the original summit at the proposed tower coordinates. Park and mountain share a walkable boundary in the foothills.
 - [Pine Forest](https://polyhaven.com/), Poly Haven, CC0. The existing project import supplies park terrain, river, stone and plants. The close pine, fir and shrub are simplified copies of the original models. See the Poly Haven manifest under assets/env/polyhaven.
 - [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01), Poly Haven, CC0. Used for supplies and dropped gear.

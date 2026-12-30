@@ -4,6 +4,7 @@ extends SceneTree
 # Views are [camera x, z, look at x, z] in map coordinates. "above" is the whole map, drawn
 # at the angle of Brandonn's picture (stretch it 1.155 times taller to lay them side by side).
 const VIEWS := {
+	"aid_north":[261,351,266,356],"aid_south":[200,434,194,436],
 	"gate_door":[55,80,52,69], "crash":[162,109,156,105], "forest_edge":[268,320,280,329],
 	"start":[364,114,352,124], "ravine":[345,133,334,158], "lair":[330,186,321,201],
 	"heights":[296,186,299,120], "pass":[307,112,309,88], "summit":[284,46,262,120],
