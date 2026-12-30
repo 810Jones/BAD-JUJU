@@ -85,3 +85,9 @@ The 16 daylight views cover the pass, wreck, clan, temple, school, village, fore
 Outing stores a campaign-local order with id, day and the cache position key. ShopStock owns the active offers and payment ledger. LootFlow shares the pickup preview with settlement and preserves excess stack quantities. Storage uses the existing cache save and refills. The order and pickup screens never award money themselves.
 
 Use the story driver's `-- --stash` option to exercise voluntary reserve storage. Report partial collections separately from deposits. A lower count of panels alone does not prove a better inventory balance, since unusable ground drops no longer open automatically. Check the no-reward trial with new players before judging discovery quality. Test optional orders outside the campaign driver because following only the chapter objective misses most supply branches.
+
+## 2.2.5 first purchase and route recovery
+
+Away from a searched cache, Bag → Routes opens the planner directly. Within storage reach, keep Store and use Supplies → Routes. Resume shows the remaining order amount and carries its priority through re-pinning and saving. Expired or completed orders lose priority.
+
+Run tests/story_playthrough.gd with isolated storage and `-- --invest` to check the first reinvestment separately from the unassisted campaign. The driver walks to two pins, buys the index through the confirmation UI, then verifies a positive inventory change for the chosen supply, capacity and wallet reconciliation. Seed 1 reached the convoy, spent $90, and picked up canned food at an evacuation kit. This confirms the option works. The baseline campaign can still finish without spending. Check whether new players notice the shortcut and value targeted trips before changing prices or introducing mandatory costs.

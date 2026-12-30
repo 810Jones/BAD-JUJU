@@ -219,7 +219,10 @@ func toggle_storage()->void:
 	if bag_open and not journal_open:
 		var nearby:=_nearby_cache()
 		if nearby==null:
-			_show_bag()
+			if _can_plan():
+				journal_open=true
+				_show_routes()
+			else:_show_bag()
 			return
 		bag_open=false
 		open_loot=nearby
@@ -442,8 +445,14 @@ func _show_routes(kits:=false)->void:
 		note="Active · "+str(active.site)+". A new trip replaces this one."
 		for m:LootMarker in markers:
 			if LootTable.key(m.position)==active.key and m.cache_name==active.site:
-				route_actions.append({"marker":m})
-				rows.append({"text":"Resume · "+m.cache_name,"sub":"Pin again on your watch","color":Color("80d9de")})
+				var job:=Outing.focus(game.run,m)
+				var resume:={"marker":m}
+				var hint:="Pin again on your watch"
+				if job!="":
+					resume.order=job
+					hint="Priority · %d %s"%[Outing.needed(game.run,job),LootTable.ITEMS[ShopStock.ORDERS[job].item].name]
+				route_actions.append(resume)
+				rows.append({"text":"Resume · "+m.cache_name,"sub":hint,"color":Color("80d9de")})
 				if _dispatch_allowed(m):
 					route_actions.append({"dispatch":m})
 					rows.append({"text":"Send supplies ahead","sub":"Radio courier · $%d per stack"%DELIVERY_FEE,"color":Color("ffcb79")})
@@ -712,7 +721,7 @@ func _show_bag() -> void :
 	if rows.is_empty():
 		rows.append({"text": "Nothing to drop", "sub": "", "color": Color("a39785")})
 	game.ui.show_loot("Bag", rows, "Carrying %d/%d · warmth %d/%d" % [w, Carry.capacity(game.run), Clothing.warmth(game.run), Clothing.max_warmth()],
-		w > Carry.capacity(game.run), true, Carry.pack_progress(game.run), "Store" if _nearby_cache()!=null else "")
+		w > Carry.capacity(game.run), true, Carry.pack_progress(game.run), "Store" if _nearby_cache()!=null else ("Routes" if _can_plan() else ""))
 
 
 

@@ -136,6 +136,18 @@ func check()->void:
 	if flow.Outing.supply_count(game.run,source,"bandages")<2:quit(45);return
 	game.ui.loot_rows.get_child(clinic_idx).pressed.emit()
 	if not game._load_run() or flow.Outing.focus(game.run,source)!="order:clinic":quit(46);return
+	game.ui.bag_pressed.emit()
+	if not game.ui.storage_btn.is_visible_in_tree() or game.ui.storage_btn.get_meta("title").text!="Routes":quit(58);return
+	game.ui.storage_btn.pressed.emit()
+	if not flow.routes_open or flow.route_actions.is_empty():quit(59);return
+	if flow.route_actions[0].get("marker")!=source:quit(55);return
+	game.ui.loot_rows.get_child(0).pressed.emit()
+	if flow.Outing.focus(game.run,source)!="order:clinic":
+		printerr("FAIL resuming the clinic trip lost the pickup priority")
+		quit(56)
+		return
+	if not game._load_run() or flow.Outing.focus(game.run,source)!="order:clinic":quit(57);return
+	print("PASS clinic priority after re-pinning and reloading")
 	game.player.position=source.position
 	flow._update_loot()
 	if flow.open_loot!=source:quit(47);return

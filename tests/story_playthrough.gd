@@ -7,6 +7,7 @@ extends SceneTree
 # Add "-- --seed=N" to vary spawns and combat. "--from=N" is a shortcut for working
 # on a later chapter: it starts chapter N (5 or higher) where chapter N-1 ended.
 # --scavenge takes what fits from containers encountered on the campaign path.
+# --invest runs two walking trips with a cash purchase between them, then stops.
 # 11 starts after the last chapter, on the way to the school.
 
 const LIMIT := 5400.0
@@ -18,6 +19,8 @@ class Driver extends DebugBot:
 	var story:Node
 	var reached_5000:=false
 	var scavenge:=false
+	var invest:=false
+	var destination:LootMarker
 	var stash:=false
 	var stashes:=0
 	var reclaimed:=0
@@ -105,7 +108,18 @@ class Driver extends DebugBot:
 					reclaimed+=before-Carry.weight(g.run)
 				if g.loot.storage_open:g.ui.storage_btn.pressed.emit()
 			var weight:=Carry.weight(g.run)
+			var requested:=""
+			var prior:=0
+			if invest and marker==destination and g.run.outings.get("index",false):
+				requested=LootFlow.Outing.local_item(marker.cache_name)
+				prior=g.loot._stock_count(requested)
 			g.ui.loot_fit_btn.pressed.emit()
+			if requested!="":
+				var collected:int=g.loot._stock_count(requested)-prior
+				note("Indexed pickup: %d %s"%[collected,requested])
+				if collected<=0:
+					failed="Second trip did not deliver the indexed supply"
+					return
 			if Carry.weight(g.run)>maxi(weight,Carry.capacity(g.run)):
 				failed="Take what fits exceeded pack capacity"
 				return
@@ -143,6 +157,9 @@ class Driver extends DebugBot:
 			dir=Vector2(clampf(SchoolDrain.ORIGIN.x-at.x,-1,1),1)
 			return
 		if _brawl(delta): return
+		if invest and not caches_opened.is_empty():
+			_invest(delta)
+			return
 		var prompt:String=story._prompt()
 		if prompt=="" and g.has_node("MarshStory"):
 			prompt=g.get_node("MarshStory").prompt()
@@ -163,6 +180,44 @@ class Driver extends DebugBot:
 						failed="Required truck supplies overloaded the player"
 				return
 		_walk(delta)
+
+	func _invest(delta:float)->void:
+		var trips:=int(g.run.get("outings",{}).get("completed",0))
+		if trips==2:
+			finished=true
+			return
+		if simulated>240:
+			failed="Two trips exceeded four minutes"
+			return
+		if g.run.get("outings",{}).has("active"):
+			_go(destination.position,delta)
+			return
+		var ui:GameUI=g.ui
+		var flow:LootFlow=g.loot
+		ui.bag_pressed.emit()
+		ui.cache_toggle_btn.pressed.emit()
+		ui.storage_btn.pressed.emit()
+		if trips==1:
+			var idx:=flow.route_actions.find_custom(func(a):return a.has("kits"))
+			if idx<0:
+				failed="Watch upgrades missing"
+				return
+			var balance:int=g.profile.coins
+			for i in [idx,1,1]:ui.loot_rows.get_child(i).pressed.emit()
+			if not g.run.outings.get("index",false) or g.profile.coins!=balance-90:
+				failed="Cash installation failed"
+				return
+			note("Spent $90 on supply index")
+		for i in flow.route_actions.size():
+			var option:Dictionary=flow.route_actions[i]
+			if not option.has("marker"):continue
+			if trips==1 and not option.has("supply") and option.kind in ["Nearby","Uncharted","Expedition"]:continue
+			destination=option.marker
+			note("Following %s to %s"%[option.get("supply",option.kind),destination.cache_name])
+			ui.loot_rows.get_child(i).pressed.emit()
+			path_t=0
+			return
+		failed="Missing route for trip "+str(trips+1)
 
 	func _talk() -> void:
 		if press>0: return
@@ -329,7 +384,8 @@ func play() -> void:
 	var driver:=Driver.new()
 	game.add_child(driver)
 	driver.setup(game,0)
-	driver.stash=OS.get_cmdline_user_args().has("--stash")
+	driver.invest=OS.get_cmdline_user_args().has("--invest")
+	driver.stash=driver.invest or OS.get_cmdline_user_args().has("--stash")
 	driver.scavenge=driver.stash or OS.get_cmdline_user_args().has("--scavenge")
 	# The day clock follows real time. Tie it to simulated frames instead.
 	game.cycle.now_usec_source=func(): return 1+int(driver.simulated*1000000)
@@ -345,6 +401,13 @@ func play() -> void:
 	if opening_balance+int(driver.accounting.summary().net)!=game.profile.coins:
 		printerr("FAIL final wallet disagrees with earnings and spending")
 		quit(1)
+		return
+	if driver.invest:
+		if driver.accounting.summary().spending!=90 or game.run.outings.completed!=2 or not driver.overloaded_at.is_empty():
+			quit(5)
+			return
+		print("PASS two walking trips with a cash-funded supply index")
+		quit()
 		return
 	if driver.stash:
 		print("Stashes ",driver.stashes," freed ",driver.reclaimed," weight")
