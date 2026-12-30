@@ -122,6 +122,22 @@ func ravine() -> void:
 func reach() -> void:
 	var facilities:=get_nodes_in_group("park_outhouses")
 	if facilities.size()!=2:fail("Missing park facilities")
+	var mill:=get_first_node_in_group("logging_windmill") as MeshInstance3D
+	if mill==null:fail("Missing logging windmill")
+	else:
+		for i in mill.mesh.get_surface_count():
+			if not mill.get_active_material(i).albedo_texture:fail("Windmill material missing")
+		var yard:=0
+		for marker:LootMarker in get_nodes_in_group("loot"):
+			if marker.cache_name!="Old Logging Camp" or marker.position.distance_to(mill.global_position)>9:continue
+			yard+=1
+			for pair in [[spot("Xylo"),marker.position],[marker.position,spot("Xylo")]]:
+				body.position=pair[0]
+				for i in 3:await physics_frame
+				var path:=PineForestBase.route(game.get_world_3d().navigation_map,pair[0],pair[1])
+				if path.is_empty() or not await follow(path,open) or body.position.distance_to(pair[1])>1.6:
+					fail("Logging camp workbench route blocked")
+		if yard!=1:fail("No unique nail cache near the windmill")
 	var first_aid:=0
 	for marker:LootMarker in get_nodes_in_group("loot"):
 		if marker.cache_name!="Camp first aid":continue

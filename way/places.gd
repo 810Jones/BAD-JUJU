@@ -46,7 +46,7 @@ func build(host:World) -> void:
 	_parking_lot()
 	_ruins()
 	await _boathouse()
-	await _logging_camp()
+	_logging_camp()
 	_campsite(SITE_1,[Vector2(-6.3,-5.2),.95],Vector2(-2.6,-5.6),[Vector2(-.6,-6.6),Vector2(-1.2,-4.1),Vector2(-4,-7)],Vector2(1.6,6.2),Vector2(-7.6,-2.0))
 	_campsite(SITE_2,[Vector2(-3.4,-5.4),.35],Vector2(1.2,-4.4),[Vector2(2.9,-5.4),Vector2(2.6,-3.0),Vector2(0,-6)],Vector2(-2.4,4.6),Vector2(-5.6,-3.9))
 	_tent(SITE_2+Vector2(3.6,5.0),3.5,Color("5d6a4b"))
@@ -267,7 +267,24 @@ func _boathouse() -> void:
 	world.set_down_crate(_ground(Vector2(301.4,396.6),.18),.4).cache_name="Mirror Lake"
 
 func _logging_camp() -> void:
-	await _house(LOGGING+Vector2(-5.2,-3.4),.35,Land.height(LOGGING)+.02)
+	# The 3TD wind pump marks the work yard from the school trail.
+	var mill:=Pack._bake("windmill")
+	var base_at:=_ground(LOGGING+Vector2(-5.2,-3.4),-.12)
+	var frame:=Pack._xf_at(mill,base_at,Pack._fit(mill,13.),1.25)
+	frame.origin.y+=base_at.y
+	var tower:=_piece(mill.mesh,frame.origin,frame.basis,true,230)
+	tower.add_to_group("logging_windmill")
+	var rotor:=_piece(mill.blades,frame.origin,frame.basis,false,230)
+	var wagon:=Pack._bake("old_wagon")
+	var yard:=_ground(LOGGING+Vector2(-7.2,-.3),-.05)
+	var cart:=Pack._xf_at(wagon,yard,Pack._fit(wagon,1.85),1.2)
+	cart.origin.y+=yard.y
+	var wagon_body:=_piece(wagon.mesh,cart.origin,cart.basis,true,95)
+	for part:MeshInstance3D in [tower,rotor,wagon_body]:
+		for i in part.mesh.get_surface_count():
+			var mat:=part.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+			mat.albedo_color=Color(.45,.35,.26) if part==wagon_body else Color(.49,.42,.35)
+			part.set_surface_override_material(i,mat)
 	# Felled trunks stacked beside the cutting ground.
 	var trunk := EnvPolyhaven.mesh("dead_tree",1)
 	for pile in [[Vector2(6.8,-3.2),PI/2+.12],[Vector2(6.6,5.4),PI/2-.16]]:
@@ -289,7 +306,7 @@ func _logging_camp() -> void:
 	_prop(BARREL,LOGGING+Vector2(.6,-5.4),Land.height(LOGGING),Basis())
 	_prop(load("res://way/frontier/campfire-ring.glb"),LOGGING+Vector2(-2.8,1.8),Land.height(LOGGING)+.1,Basis(),false)
 	_scan("folding_wooden_stool",LOGGING+Vector2(-4.4,2.6),1.2,1,false)
-	_sign(LOGGING+Vector2(8.6,1.0),-PI/2,"LOGGING CAMP")
+	_sign(LOGGING+Vector2(8.6,1.0),PI/2,"LOGGING CAMP")
 	_crate(LOGGING+Vector2(-.4,-7.4),.1)
 	_crate(LOGGING+Vector2(4.0,8.4),2.2)
 

@@ -271,6 +271,7 @@ static func migrate_run(run: Dictionary) -> void :
 
 # Guarantee a useful local supply in addition to the randomized search.
 const CACHE_NOTES := {
+	"Camp first aid":"Head west to the windmill. Look for nails by the workbench.",
 	"Campsite":"Look for the red outhouse. The first aid kit is beside it.",
 	"Wreck supplies":"Ammo in the pickup crate farther down the ravine.",
 	"Supply convoy":"Look for the radio mast. Evac left food there.",
@@ -286,6 +287,7 @@ const CACHE_NOTES := {
 
 # Only directions actually given by a note can reveal another supply site.
 const CACHE_LEADS := {
+	"Camp first aid":"Old Logging Camp",
 	"Campsite":"Camp first aid",
 	"Wreck supplies":"Supply convoy", "Supply convoy":"Evacuation kit",
 	"Evacuation kit":"Field hospital", "Ranger Station":"Road's End",

@@ -2,6 +2,8 @@
 
 ## Used locally
 
+- [3TD Starter Pack 1](https://opengameart.org/content/3td-starter-pack-1), Ron Kapaun / 3TD Studios, CC0. Old Logging Camp uses the original windmill and broken wagon in assets/env/3td with their supplied textures and a local weathering tint.
+
 - [Outhouse v2](https://tevy.dev/models/outhouse), Tevy, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Both camps use the complete [LOD0 source](https://tevy.dev/models/outhouse/v2/lod0.glb). Meshopt and quantization decoded with glTF Transform, original KTX2 textures decoded to PNG with Basis Universal, tinted in engine.
 
 - [Terrain 002](https://ambientcg.com/view?id=Terrain002), ambientCG, CC0. The 1K OBJ was reduced to 73,257 faces in Blender. Harim uses the original summit at the proposed tower coordinates. Park and mountain share a walkable boundary in the foothills.

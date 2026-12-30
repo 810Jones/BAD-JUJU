@@ -91,3 +91,9 @@ Use the story driver's `-- --stash` option to exercise voluntary reserve storage
 Away from a searched cache, Bag → Routes opens the planner directly. Within storage reach, keep Store and use Supplies → Routes. Resume shows the remaining order amount and carries its priority through re-pinning and saving. Expired or completed orders lose priority.
 
 Run tests/story_playthrough.gd with isolated storage and `-- --invest` to check the first reinvestment separately from the unassisted campaign. The driver walks to two pins, buys the index through the confirmation UI, then verifies a positive inventory change for the chosen supply, capacity and wallet reconciliation. Seed 1 reached the convoy, spent $90, and picked up canned food at an evacuation kit. This confirms the option works. The baseline campaign can still finish without spending. Check whether new players notice the shortcut and value targeted trips before changing prices or introducing mandatory costs.
+
+## 2.2.6 Old Logging Camp
+
+The eastern trail now faces a readable sign and the broad side of a stationary windmill. A broken wagon marks the west side of the yard. These replace the duplicate cabin and its foundation. The two original crate positions remain unchanged for saved inventories. The first aid note leads west to the mill for nails, useful for repairs. The school bank has a partially screened view across the river.
+
+Use the mill_east, mill_school and mill_yard viewpoints in tests/landscape_views.gd. The reach check walks from Xylo to the workbench cache and back and checks the tower's materials. The count falls from 22 to 21 crate and cabin targets because the duplicate cabin interior is gone. The ranger and lake cabins still share a plan. Review their interiors and sightlines separately.

@@ -4,6 +4,7 @@ extends SceneTree
 # Views are [camera x, z, look at x, z] in map coordinates. "above" is the whole map, drawn
 # at the angle of Brandonn's picture (stretch it 1.155 times taller to lay them side by side).
 const VIEWS := {
+	"mill_east":[156,408,135,403],"mill_school":[114,403,135,403],"mill_yard":[140,404,135,403],
 	"aid_north":[261,351,266,356],"aid_south":[200,434,194,436],
 	"gate_door":[55,80,52,69], "crash":[162,109,156,105], "forest_edge":[268,320,280,329],
 	"start":[364,114,352,124], "ravine":[345,133,334,158], "lair":[330,186,321,201],
@@ -61,6 +62,7 @@ func check():
 		cam.position=game.world.on_terrain(off+Vector3(row[0],0,row[1]))+Vector3.UP*1.75
 		var aim:=off+Vector3(row[2],0,row[3])
 		aim.y=cam.position.y-Vector2(row[0]-row[2],row[1]-row[3]).length()*.19
+		if label in ["mill_east","mill_school"]:aim.y=off.y+17.
 		if label=="falls":aim.y=off.y+48.
 		cam.look_at(aim)
 		cam.reset_physics_interpolation()
