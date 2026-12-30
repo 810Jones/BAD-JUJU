@@ -5,13 +5,13 @@ Every district and its connecting trails must meet the same quality standard. Co
 | District | Current evidence | Work to finish |
 |---|---|---|
 | Opening ravine | Campaign traversed, watch and combat guide tested | Review wreck ground contact, trail shoulders, bunker approach and vegetation transitions |
-| Burned Heights and pass | Navigation and terrain checks passed | Inspect barren ground materials, ridge silhouettes, descent and fog transition |
+| Burned Heights and pass | Sourced bare-tree stands added, navigation and terrain checks passed | Inspect barren ground materials, ridge silhouettes, descent and fog transition |
 | Ranger grounds | Accessible cabin and camp | Replace assembled cabin and foundation with an appropriate finished asset, inspect interior and camp staging |
 | Parking and road end | Sourced board inspected from road, access verified | Inspect road edges and vehicle placement |
 | Deep forest and river valley | Crossings and trails traversed | Inspect broken trails, dense shoulders, dry channels, alternate routes and water edges |
 | Meadow and Mirror Lake | Complete CC0 boathouse added, daylight views and crate access checked | Review water-facing entrance, interior use, shoreline and pier materials together |
 | Logging camp | Windmill and wagon replace duplicate cabin, approaches and cache access checked | Inspect ground wear and vegetation around the yard |
-| Ruins and temple | Walking access and campaign route verified | Review interiors, cover, rubble contact and approach readability |
+| Ruins and temple | Complete sourced colonnade replaces the surface temple, aisle and cache access tested | Review the separate ruined walls, cover, rubble contact and approach readability |
 | Helicopter and radio grounds | Campaign completed | Inspect crash aftermath, terrain contact, enemy approaches and retreat paths |
 | School and overgrown approach | School descent and swamp entry completed | Review density transition, exterior proportions, interior lighting and stairs |
 | Drain and swamp threshold | Campaign traversed | Review wetland visibility, depth cues, banks, breath recovery and safe return |

@@ -1,6 +1,6 @@
 # Bad Juju 2.2: where things are
 
-See the [forest master plan](docs/MASTER_PLAN.md) for the 2.2.10 outing loop, economy and remaining review gates.
+See the [forest master plan](docs/MASTER_PLAN.md) for the 2.2.11 environment and outing loop, economy and remaining review gates.
 
 2.2 is complete on the branch `claude/project-thread-ve3fp0`. Everything that was being built on other
 branches is in it, so start new work from this branch. The other
