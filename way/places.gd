@@ -174,19 +174,9 @@ func _sign(p:Vector2, yaw:float, words:String) -> void:
 
 func _temple() -> void:
 	var ruin:=_prop(load("res://way/frontier/temple-colonnade.glb"),TEMPLE,Land.height(TEMPLE)-.1,Basis().scaled(Vector3.ONE*.6),false)
-	# Retain exact asset collision, partitioned to avoid one large physics shape.
-	var sectors:={}
+	# Keep each scan intact. Splitting triangles changes swept capsule contacts.
 	for mesh:MeshInstance3D in ruin.find_children("*","MeshInstance3D",true,false):
-		var faces:=_local(mesh)*mesh.mesh.get_faces()
-		for i in range(0,faces.size(),3):
-			var centre:Vector3=(faces[i]+faces[i+1]+faces[i+2])/3.
-			var key:=Vector2i(floori(centre.x/3.),floori(centre.z/3.))
-			if not sectors.has(key):sectors[key]=PackedVector3Array()
-			var sector:PackedVector3Array=sectors[key]
-			sector.append_array(faces.slice(i,i+3))
-			sectors[key]=sector
-	for faces:PackedVector3Array in sectors.values():_body(faces).add_to_group("temple_collision")
-	ruin.set_meta("collision_sectors",sectors.size())
+		_body(_local(mesh)*mesh.mesh.get_faces()).add_to_group("temple_collision")
 	ruin.add_to_group("temple_colonnade")
 	SetPiece.weather(ruin,Color(.45,.47,.42))
 	_crate(TEMPLE+Vector2(-5.4,5.6),.3,"rare",.06)
@@ -575,6 +565,28 @@ func _verges(groups:Dictionary,boxes:Dictionary)->void:
 				else:
 					groups.field_grass.append(_fit(rng,at,Vector3.UP,rng.randf_range(.22,.62),boxes.field_grass))
 
+# Low growth in sheltered patches inside the ruins' tree exclusion.
+func _courtyard(groups:Dictionary,boxes:Dictionary,brush:Array)->void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=182340
+	var cache:=RUINS+Vector2(-5,-5.2)
+	for centre:Vector2 in [Vector2(-6,5),Vector2(-6,-2),Vector2(5,-5),Vector2(6,3),Vector2(4,8),Vector2(-3,8),Vector2(1,-6)]:
+		for i in 32:
+			var p:=RUINS+centre+Vector2(rng.randfn(0,1.25),rng.randfn(0,1.5))
+			if _near_trail.has(Vector2i(p.round())) or Land.grade(p)>.5:continue
+			if absf(p.x-RUINS.x)<1.6 and p.y>RUINS.y-4.:continue
+			if Geometry2D.get_closest_point_to_segment(p,RUINS,cache).distance_to(p)<1.6:continue
+			var y:=Land.height(p)
+			if Land._read(Land.levels,p)>y-.15:continue
+			if i%7==0:
+				brush.append(_stand(p,y-.055,rng.randf()*TAU,rng.randf_range(.7,1.3)))
+			elif i%5==0:
+				groups.fern.append(_stand(p,y-.04,rng.randf()*TAU,rng.randf_range(2.,3.8)))
+			else:
+				var id:="moss_rock" if i%4==0 else "field_grass"
+				var height:=rng.randf_range(.08,.21) if id=="moss_rock" else rng.randf_range(.24,.65)
+				groups[id].append(_fit(rng,_at(p,y),Vector3.UP,height,boxes[id]))
+
 func _grow() -> void:
 	_mark_trails()
 	var rng := RandomNumberGenerator.new()
@@ -673,6 +685,7 @@ func _grow() -> void:
 	_understory(groups,boxes,leaves)
 	_banks(groups,boxes)
 	_verges(groups,boxes)
+	_courtyard(groups,boxes,leaves.shrub)
 	# Partition after scattering so no RNG draws or collision transforms change.
 	var alpine:={}
 	for id in ["rock_a","rock_b","small_rock","roots","dead_tree","field_grass"]:

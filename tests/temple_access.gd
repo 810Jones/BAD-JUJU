@@ -13,10 +13,22 @@ func check()->void:
 	game.set_physics_process(false)
 	var body:Player=game.player
 	var stops:=[Vector2(60,286),Vector2(58,281),Vector2(58,276),Vector2(53,276),Vector2(53,281),Vector2(52.6,281.6),Vector2(64.2,273)]
-	body.position=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(stops[0].x,0,stops[0].y))
 	if get_nodes_in_group("temple_colonnade").size()!=1:
 		quit(3)
 		return
+	if not await walk(game,body,stops,"TEMPLE"):
+		quit(1)
+		return
+	var court:=[Vector2(182,350),Vector2(182,340),Vector2(177,334.8),Vector2(182,340),Vector2(182,350)]
+	if not await walk(game,body,court,"RUINS"):
+		quit(1)
+		return
+	print("PASS temple and ruins entrances, exits and supply approaches")
+	quit()
+
+func walk(game:Node,body:Player,stops:Array,label:String)->bool:
+	body.velocity=Vector3.ZERO
+	body.position=game.world.on_terrain(PineForestBase.MAP_OFFSET+Vector3(stops[0].x,0,stops[0].y))
 	for stop:Vector2 in stops.slice(1):
 		var reached:=false
 		for frame in 1800:
@@ -26,10 +38,8 @@ func check()->void:
 				reached=true
 				break
 			body.move(d.normalized(),1./60.)
-		print("TEMPLE ",stop," actual ",body.position-PineForestBase.MAP_OFFSET," reached ",reached)
+		print(label," ",stop," actual ",body.position-PineForestBase.MAP_OFFSET," reached ",reached)
 		if not reached:
-			printerr("FAIL temple access")
-			quit(1)
-			return
-	print("PASS temple aisle, exits and supply approaches")
-	quit()
+			printerr("FAIL ",label," access")
+			return false
+	return true

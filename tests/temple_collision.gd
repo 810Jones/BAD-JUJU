@@ -11,17 +11,28 @@ func check()->void:
  game.set_process(false)
  game.set_physics_process(false)
  var original:Node3D=get_first_node_in_group("temple_colonnade")
- print("COLLISION sectors ",original.get_meta("collision_sectors"))
+ var installed:=get_nodes_in_group("temple_collision")
+ var index:=0
  for body in get_nodes_in_group("temple_collision"):body.collision_layer=256
  for mesh:MeshInstance3D in original.find_children("*","MeshInstance3D",true,false):
   var body:=StaticBody3D.new()
   body.collision_layer=128
+  body.collision_mask=0
   var col:=CollisionShape3D.new()
   var shape:=ConcavePolygonShape3D.new()
   shape.set_faces(original.get_parent()._local(mesh)*mesh.mesh.get_faces())
+  if index>=installed.size() or installed[index].transform!=Transform3D.IDENTITY or installed[index].get_child(0).shape.get_faces()!=shape.get_faces():
+   printerr("FAIL installed collision differs from scan ",index)
+   quit(1)
+   return
+  index+=1
   col.shape=shape
   body.add_child(col)
   original.get_parent().add_child(body)
+ if index!=installed.size() or index==0:
+  quit(1)
+  return
+ print("MATCH intact mesh bodies ",index)
  await physics_frame
  var samples:=0
  var bad:=0
