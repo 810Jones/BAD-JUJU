@@ -5,6 +5,7 @@ extends SceneTree
 # at the angle of Brandonn's picture (stretch it 1.155 times taller to lay them side by side).
 const VIEWS := {
 	"boat_waterdoor":[325,392,318,392],"boat_inside":[320,392,315,392],
+	"radio_post":[281,41,283,37],"radio_approach":[289,48,286,37],"salvage":[160,105,156,106],
 	"drain_entry":[], "drain_exit":[], "school_door":[65.08,411,65.08,404],"school_b1":[],"school_b2":[],
 	"sedan":[390,308,394,312],"shoulder":[386,319,387,313],
 	"sign_road":[381,302,376.4,300.6],"sign_lake":[307,402,302.8,398.4],
@@ -105,6 +106,8 @@ func check():
 		var aim:=off+Vector3(row[2],0,row[3])
 		aim.y=cam.position.y-Vector2(row[0]-row[2],row[1]-row[3]).length()*.19
 		if label in ["mill_east","mill_school"]:aim.y=off.y+17.
+		if label=="radio_approach":aim.y=off.y+105.
+		if label=="radio_post":aim.y=off.y+101.
 		if label=="falls":aim.y=off.y+48.
 		cam.look_at(aim)
 		cam.reset_physics_interpolation()

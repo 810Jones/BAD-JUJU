@@ -7,7 +7,7 @@ const PICKUP = preload("res://way/frontier/wrecked-pickup.glb")
 const FIRE = preload("res://way/frontier/campfire-ring.glb")
 const BENCH = preload("res://way/frontier/salvage-workbench.glb")
 const BUILDING = preload("res://assets/env/models/tevy/school.glb")
-const HELICOPTER := "res://assets/props/models/helicopter.glb"
+const HELICOPTER = preload("res://way/frontier/utility-helicopter.glb")
 
 const SCHOOL := ForestStory.MAP + Vector3(62,0,398)
 const SCHOOL_SCALE := .55
@@ -68,72 +68,25 @@ func _process(delta:float) -> void:
 		flames[i].position.x=(i-1)*.11+.04*sin(phase)
 
 func _tower(world:Node3D) -> void:
-	var tower:=MapTowerStation.new()
-	tower.name="RadioTower"
-	add_child(tower)
-	tower.position=world.on_terrain(ForestStory.TOWER,0)
-	# Turn the stairs away from the repair point.
-	tower.rotation.y=PI
-	# The first flight has collapsed. Enemies walk the terrain, so an open deck
-	# would let the player sit out the last stand.
-	var planks:=StandardMaterial3D.new()
-	planks.albedo_color=Color("4a3b2a")
-	planks.roughness=1
-	var body:=StaticBody3D.new()
-	body.add_to_group(World.NAV_GROUP)
-	tower.add_child(body)
-	for i in 5:
-		var board:=MeshInstance3D.new()
-		var shape:=BoxMesh.new()
-		shape.size=Vector3(2.0,.16,.07)
-		board.mesh=shape
-		board.material_override=planks
-		board.position=Vector3(3.4,.35+i*.42,-2.75)
-		board.rotation.z=[.12,-.22,.3,-.1,.2][i]
-		body.add_child(board)
-	for block in [[Vector3(3.4,1.5,-2.75),Vector3(1.6,3,.2)],[Vector3(0,1,0),Vector3(4.2,2,4.2)],[Vector3(4.1,1.5,0),Vector3(2.8,3,7.4)]]:
-		var shape:=CollisionShape3D.new()
-		var box:=BoxShape3D.new()
-		box.size=block[1]
-		shape.shape=box
-		shape.position=block[0]
-		body.add_child(shape)
+	# The radio table faces the south-west repair approach.
+	var tower:=_prop(world,Farangi.CAMP,"RadioTower",ForestStory.TOWER,-.6)
+	SetPiece.weather(tower,Color(.76,.74,.69))
+	for mesh:MeshInstance3D in tower.find_children("*","MeshInstance3D",true,false):
+		mesh.visibility_range_end=180
 
 func _helicopter(world:Node3D) -> void:
-	var wreck:=Node3D.new()
-	wreck.name="CrashedHelicopter"
-	add_child(wreck)
-	var hull:=Node3D.new()
-	wreck.add_child(hull)
-	var mesh:=LootPropKit.add_glb_model(hull,HELICOPTER,Color("b69b7a"),10.0)
-	# The wreck has separate paint, glass and iron surfaces without a
-	# common UV layout. Project the existing worn metal in model space.
-	for i in mesh.mesh.get_surface_count():
-		var base:=mesh.get_active_material(i) as StandardMaterial3D
-		if not base:continue
-		var skin:=base.duplicate() as StandardMaterial3D
-		if base.albedo_color.b>base.albedo_color.r*1.3:
-			skin.albedo_color=Color("243e49")
-			skin.roughness=.31
-			skin.metallic=.18
-		else:
-			var painted:=base.albedo_color.r>base.albedo_color.g*1.4
-			skin=Cc0Surfaces.copy("rusty_metal")
-			skin.uv1_scale=Vector3.ONE*(.36 if painted else .84)
-			skin.albedo_color=Color("b5aca4") if painted else Color("615f5c")
-			skin.normal_scale=1.15
-			skin.roughness=.95
-			skin.metallic=.09
-			skin.metallic_specular=.18
-		mesh.set_surface_override_material(i,skin)
-	hull.rotation=Vector3(.05,.25,.35)
-	LootPropKit.sit_on_ground(hull)
-	var body:=LootPropKit.add_model_body(hull,mesh,.55)
-	if body: body.add_to_group(World.NAV_GROUP)
-	wreck.position=world.on_terrain(ForestStory.HELI+Vector3(-4,0,0),-.25)
-	var smoke:=OmniLight3D.new()
-	smoke.light_color=Color("ff8a3c")
-	smoke.light_energy=.42
-	smoke.omni_range=6
-	smoke.position=Vector3(1.5,1,0)
-	wreck.add_child(smoke)
+	# Bank the complete rescue aircraft into the slope, leaving the east
+	# cabin above the trail. The imported collision follows the same roll.
+	var wreck:=_prop(world,HELICOPTER,"CrashedHelicopter",ForestStory.HELI+Vector3(-5.7,0,0),.24)
+	wreck.rotation=Vector3(.13,.24,.46)
+	wreck.position.y-=.74
+	SetPiece.weather(wreck,Color(.52,.48,.43))
+	# Slide the source door back on its rail, including its collision.
+	var door:=wreck.find_child("door_cabin_L",true,false) as Node3D
+	if door:door.position.z-=1.48
+	for part:MeshInstance3D in wreck.find_children("*","MeshInstance3D",true,false):
+		for i in part.mesh.get_surface_count():
+			if part.mesh.surface_get_material(i).resource_name!="glass":continue
+			var glass:=part.get_active_material(i) as StandardMaterial3D
+			glass.albedo_color=Color("253640")
+			glass.roughness=.38

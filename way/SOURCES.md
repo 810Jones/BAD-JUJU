@@ -2,6 +2,8 @@
 
 ## Used locally
 
+- [Twin-Engine Utility Helicopter v1](https://tevy.dev/models/utility-helicopter), Tevy, CC0 1.0. Complete LOD1 model with three decoded source maps at Ptosi. The summit uses the existing [Radio Mast Camp](https://tevy.dev/models/radio-mast-camp) with the original shelter, radio and generator.
+
 - [Burnt-Out Sedan v1](https://tevy.dev/models/wrecked-sedan), Tevy, CC0 1.0. Complete LOD1 model and three decoded source maps at Road’s End.
 
 - [Ruined Colonnade v1](https://tevy.dev/models/ruined-colonnade), Tevy, CC0 1.0. Complete LOD0 asset replaces the assembled above-ground temple. Original geometry and seven textures decoded for Godot. Scaled uniformly to fit the clearing, with a weathering tint.

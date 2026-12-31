@@ -89,3 +89,11 @@ The entrance mesh contains both door glass and bike racks. Its origin at x 58.85
 The classroom on B1 has reduced glare. B2 uses the complete existing Tevy bunker control room for the survey ledger scene, with its own lighting and camera. These two levels remain dialogue scenes. The B3 valve leads into the playable drain. Its opening now shows the westward view from the actual outfall. This is a single capture while inside, without continuous motion or parallax. The render test checks the camera stops updating and the texture detaches when leaving. The drain uses a separate water material to avoid changing the open swamp.
 
 Reviewed daylight renders of the entrance, both scenes and the tunnel from both ends. The campaign driver starting after chapter 10 walked to the school, chose both records, opened the flood valve and waded into the swamp. Separate swamp tests passed the return trip and save recovery. Physical phone performance, night readability and seamless traversal between school floors still need review.
+
+### Fallen Bird and Last Transmission
+
+Ptosi now uses the complete Tevy rescue helicopter with the cabin door slid open, dark glass and a banked landing on the west side of the trail. The earlier roll put a blade across the approach. Player-height renders of the revised position show the opening from the east. Chapter 8 keeps its original fight centre, then moves the black box to the cabin approach with a 2.65 metre interaction range.
+
+At Pyrgos the sourced Radio Mast Camp replaces the assembled tower, stairs and blocking planks. The radio is visible through the shelter from the repair marker. The original campaign repair position is unchanged. The mast also appears at evacuation. Review whether the two locations feel too similar in a continuous playthrough.
+
+Rebaked 35,501 navigation polygons. Player movement checks reached the black box, part pickup, and repair point, and walked back out. The campaign driver started at chapter 8, took the black box, cleared the Feeding Ground and finished the summit waves and repair without dying. Desktop and phone web packages each loaded 3,956 resources in the export verifier. Device performance and manual night visibility remain open.

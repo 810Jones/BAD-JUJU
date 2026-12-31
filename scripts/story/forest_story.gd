@@ -14,7 +14,7 @@ const Ravine = preload("res://way/farangi.gd")
 # Story spots stand at named places on the player map. Heights come from the ground.
 const MAP: = Vector3(PineForestBase.MAP_OFFSET.x, 0, PineForestBase.MAP_OFFSET.z)
 const CAMP: = MAP + Vector3(275, 0, 301)      # Fylakas, the ranger station
-const TOWER: = MAP + Vector3(288, 86, 36)      # Pyrgos, the radio tower
+const TOWER: = MAP + Vector3(286, 86, 37)      # Pyrgos, the radio tower
 const REPAIR_AT: = MAP + Vector3(281, 86, 41)
 const PARTS: Array[Vector3] = [
 	MAP + Vector3(262, 0, 352), MAP + Vector3(182, 0, 340), MAP + Vector3(242, 0, 388), 
@@ -1188,7 +1188,7 @@ func _target(i:int,n:int) -> Vector3:
 		3: return TRUCK2 if n == 0 else GATE
 		4: return PACK
 		5: return TRUCK if n == 0 else GEN
-		7: return HELI
+		7: return HELI+Vector3(-2.5,0,1) if n==4 else HELI
 		8: return NEST
 		9: return REPAIR_AT
 	return CAMP
@@ -1209,6 +1209,7 @@ func _action(i:int,n:int) -> String:
 
 func _near(i:int,n:int) -> bool:
 	var d:Vector3 = game.player.position - _target(i,n)
+	if i==7 and n==4:return Vector2(d.x,d.z).length()<=2.65
 	return Vector2(d.x,d.z).length() <= (7.0 if i == 7 else 4.5)
 
 func _advance(st:Dictionary) -> void:
