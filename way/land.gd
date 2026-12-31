@@ -371,6 +371,18 @@ func grow() -> void:
 		var at := Vector3(p.x,height(p)-.1,p.y)
 		groups[key].append(Transform3D(Basis(Vector3.UP,rows[i+4]).scaled(Vector3.ONE*size),at))
 		if not key in ["Banana01","Bamboo01"]: PineForestBase._trunk(trunks,at,size if key in ["pine","fir"] else 12.0)
+	# Extend the scanned forest into the eastern scenery margin. Reuse
+	# existing stands beyond the walkable outline, without adding colliders.
+	for key in ["pine","fir"]:
+		var margin:=[]
+		for tree:Transform3D in groups[key]:
+			var pos:=tree.origin
+			if pos.x<240. or pos.x>330. or pos.z<195. or pos.z>460.:continue
+			var site:=Vector2(pos.x+176.,pos.z)
+			if _read(levels,site)>height(site)-.2:continue
+			tree.origin=Vector3(site.x,height(site)-.2,site.y)
+			margin.append(tree)
+		groups[key].append_array(margin)
 	_young_firs(rows,trunks)
 	var cover:=Image.create_from_data(width,depth,false,Image.FORMAT_R8,_cover)
 	soil.set_shader_parameter("canopy",ImageTexture.create_from_image(cover))

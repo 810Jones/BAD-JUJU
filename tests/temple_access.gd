@@ -23,7 +23,11 @@ func check()->void:
 	if not await walk(game,body,court,"RUINS"):
 		quit(1)
 		return
-	print("PASS temple and ruins entrances, exits and supply approaches")
+	var lot:=[Vector2(380,308),Vector2(391,308),Vector2(391.3,301.7),Vector2(391,308),Vector2(390.6,313.6),Vector2(391,308),Vector2(380,308)]
+	if not await walk(game,body,lot,"PARKING"):
+		quit(1)
+		return
+	print("PASS temple, ruins and parking entrances, exits and supply approaches")
 	quit()
 
 func walk(game:Node,body:Player,stops:Array,label:String)->bool:

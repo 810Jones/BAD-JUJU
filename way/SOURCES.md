@@ -2,6 +2,8 @@
 
 ## Used locally
 
+- [Burnt-Out Sedan v1](https://tevy.dev/models/wrecked-sedan), Tevy, CC0 1.0. Complete LOD1 model and three decoded source maps at Road’s End.
+
 - [Ruined Colonnade v1](https://tevy.dev/models/ruined-colonnade), Tevy, CC0 1.0. Complete LOD0 asset replaces the assembled above-ground temple. Original geometry and seven textures decoded for Godot. Scaled uniformly to fit the clearing, with a weathering tint.
 
 - [Frontier Notice Board v1](https://tevy.dev/models/frontier-notice-board), Tevy, CC0 1.0. Complete LOD0 model replaces the four assembled park sign structures. All eleven source textures decoded from KTX2 to PNG, mesh compression decoded with glTF Transform. Location names remain game text.

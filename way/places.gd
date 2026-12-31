@@ -183,13 +183,12 @@ func _temple() -> void:
 	_crate(TEMPLE+Vector2(6.2,-3.0),1.9,"common",.06)
 
 func _parking_lot() -> void:
-	var tar := StandardMaterial3D.new()
-	tar.albedo_texture=load("res://assets/cc0/materials/asphalt_02/diff.jpg")
-	tar.albedo_color=Color(.62,.62,.6)
-	tar.normal_enabled=true
-	tar.normal_texture=load("res://assets/cc0/materials/asphalt_02/nor_gl.jpg")
-	tar.uv1_scale=Vector3(7,5,1)
-	tar.roughness=.95
+	var tar:=ShaderMaterial.new()
+	tar.shader=preload("res://way/asphalt.gdshader")
+	tar.set_shader_parameter("pavement",preload("res://assets/cc0/materials/asphalt_02/diff.jpg"))
+	tar.set_shader_parameter("detail",preload("res://assets/cc0/materials/asphalt_02/nor_gl.jpg"))
+	tar.set_shader_parameter("leaves",load(EnvPolyhaven.TEX+"terrain_forest_leaves_04_diff.jpg"))
+	tar.set_shader_parameter("gravel",load(EnvPolyhaven.TEX+"terrain_rocky_trail_diff.jpg"))
 	var plane := PlaneMesh.new()
 	plane.size=Vector2(23,15)
 	var lot := _surface("Asphalt",plane,tar)
@@ -198,13 +197,13 @@ func _parking_lot() -> void:
 	white.albedo_color=Color(.44,.42,.35)
 	white.roughness=1
 	var bay := PlaneMesh.new()
-	bay.size=Vector2(.13,5)
+	bay.size=Vector2(.11,4.25)
 	for i in 8:
 		var stripe := _surface("Bay",bay,white)
-		stripe.position=_ground(LOT+Vector2(-9.6+i*2.9,4.6),.065)
+		stripe.position=_ground(LOT+Vector2(-9.6+i*2.9,4.05),.065)
 		stripe.visibility_range_end=60
 	_prop(PICKUP,LOT+Vector2(-2.3,4.6),Land.height(LOT),Basis(Vector3.UP,.06))
-	_prop(PICKUP,LOT+Vector2(6.4,4.3),Land.height(LOT),Basis(Vector3.UP,PI-.1))
+	_prop(preload("res://way/frontier/wrecked-sedan.glb"),LOT+Vector2(6.65,4.15),Land.height(LOT)+.05,Basis(Vector3.UP,PI-.16))
 	_prop(CAB,LOT+Vector2(7.2,-4.4),Land.height(LOT),Basis(Vector3.UP,2.2))
 	for i in 5: _urban("detail-barrier-strong-damaged",LOT+Vector2(12.4,-6+i*3.0),PI/2+[.06,-.1,.0,.14,-.05][i],2.3)
 	_urban("detail-dumpster-closed",LOT+Vector2(2.4,-6.6),0,2.4)
