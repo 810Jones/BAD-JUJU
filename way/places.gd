@@ -173,7 +173,20 @@ func _sign(p:Vector2, yaw:float, words:String) -> void:
 	add_child(label)
 
 func _temple() -> void:
-	var ruin:=_prop(load("res://way/frontier/temple-colonnade.glb"),TEMPLE,Land.height(TEMPLE)-.1,Basis().scaled(Vector3.ONE*.6))
+	var ruin:=_prop(load("res://way/frontier/temple-colonnade.glb"),TEMPLE,Land.height(TEMPLE)-.1,Basis().scaled(Vector3.ONE*.6),false)
+	# Retain exact asset collision, partitioned to avoid one large physics shape.
+	var sectors:={}
+	for mesh:MeshInstance3D in ruin.find_children("*","MeshInstance3D",true,false):
+		var faces:=_local(mesh)*mesh.mesh.get_faces()
+		for i in range(0,faces.size(),3):
+			var centre:Vector3=(faces[i]+faces[i+1]+faces[i+2])/3.
+			var key:=Vector2i(floori(centre.x/3.),floori(centre.z/3.))
+			if not sectors.has(key):sectors[key]=PackedVector3Array()
+			var sector:PackedVector3Array=sectors[key]
+			sector.append_array(faces.slice(i,i+3))
+			sectors[key]=sector
+	for faces:PackedVector3Array in sectors.values():_body(faces).add_to_group("temple_collision")
+	ruin.set_meta("collision_sectors",sectors.size())
 	ruin.add_to_group("temple_colonnade")
 	SetPiece.weather(ruin,Color(.45,.47,.42))
 	_crate(TEMPLE+Vector2(-5.4,5.6),.3,"rare",.06)
