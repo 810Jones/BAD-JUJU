@@ -75,9 +75,11 @@ func stick_global_rect() -> Rect2:
 func _gui_input(event: InputEvent) -> void :
 	if event is InputEventScreenTouch:
 		# A mouse click emulated from this touch can arrive first.
-		if event.pressed and (not _active or _touch_index==-2):
+		if event.canceled:
+			if event.index==_touch_index or _touch_index==-2:_end()
+		elif event.pressed and (not _active or _touch_index==-2):
 			_begin(event.position, event.index)
-		elif (not event.pressed or event.canceled) and event.index == _touch_index:
+		elif not event.pressed and event.index == _touch_index:
 			_end()
 	elif event is InputEventScreenDrag and _active and event.index == _touch_index:
 		_drag(event.position)

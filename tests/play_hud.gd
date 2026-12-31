@@ -158,6 +158,8 @@ func _stick()->void:
 		drag.position=down.position+Vector2.UP*stick.radius()*sample[0]
 		stick._gui_input(drag)
 		expect(driver.sprint_held()==sample[1],"forward sprint at %s"%sample[0])
+		hud.refresh()
+		expect(hud.pads.sprint.lit==sample[1],"sprint indicator at %s"%sample[0])
 	var other:=InputEventScreenTouch.new()
 	other.index=3
 	other.pressed=true
@@ -180,6 +182,16 @@ func _stick()->void:
 	stick.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	expect(not stick.is_active() and not driver.sprint_held() and stick.value==Vector2.ZERO,"movement survived focus loss")
 
+	stick._gui_input(down)
+	stick._gui_input(drag)
+	other.canceled=true
+	stick._gui_input(other)
+	expect(stick.is_active(),"other finger cancellation stopped movement")
+	down.canceled=true
+	stick._gui_input(down)
+	stick._gui_input(down)
+	hud.refresh()
+	expect(not stick.is_active() and stick.value==Vector2.ZERO and not hud.pads.sprint.lit,"cancellation retained or restarted sprint")
 	var shift:=InputEventKey.new()
 	shift.keycode=KEY_SHIFT
 	shift.physical_keycode=KEY_SHIFT

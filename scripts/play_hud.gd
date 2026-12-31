@@ -566,7 +566,7 @@ func refresh() -> void:
 	pads.fire.show_state("" if melee else ("..." if reloading else "%d/%d" % [clip, int(d.get("reserve", 0))]), false, not melee and clip == 0 and not reloading)
 	pads.swap.set_picture(weapon_icon(d, not melee))
 	var driver = AnimHooks.driver(main) if touch and main.get("player") else null
-	pads.sprint.show_state("", driver != null and bool(driver.touch_sprint))
+	pads.sprint.show_state("", driver != null and driver.sprint_held())
 	pads.interact.caption = _prompt_text
 	pads.interact.queue_redraw()
 	weapon.visible = not touch
