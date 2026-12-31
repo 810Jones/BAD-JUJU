@@ -1,6 +1,10 @@
 # Bad Juju 2.2: where things are
 
-See the [forest master plan](docs/MASTER_PLAN.md) for the 2.2.11 environment and outing loop, economy and remaining review gates.
+## 2.2.16 ranger depot and production candidate
+
+The ranger station uses Tevy’s complete Wooden Garage v2. The raised door, original supply location, workshop and seating are accessible from camp. The bench faces the fire. Navigation was rebaked with 35,529 polygons. The traversal test walked to the crate and back. The reach test checked 20 destinations. No physical phone test or GPU capture was run for the final seating adjustment.
+
+Build with tools/web/prepare_live.sh using an imported matching checkout and a new output directory. The local 2.2.16-live/shared package reuses compressed blocks from 2.2.15 and passed the download and retry checks. Both phone and desktop packages passed the 3,964-resource check. The old live root requires administrator access. Production activation is pending. Demo remains 2.2.15. See the [forest master plan](docs/MASTER_PLAN.md) for outstanding work.
 
 2.2 is complete on the branch `claude/project-thread-ve3fp0`. Everything that was being built on other
 branches is in it, so start new work from this branch. The other

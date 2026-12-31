@@ -44,7 +44,7 @@ func build(host:World) -> void:
 	world=host
 	name="Places"
 	_temple()
-	await _ranger_station()
+	_ranger_station()
 	_parking_lot()
 	_ruins()
 	_boathouse()
@@ -106,57 +106,23 @@ func _crate(p:Vector2, yaw:float, tier:="common", up:=0.0) -> void:
 
 # --- buildings ------------------------------------------------------------------
 
-# A finished house plan on a stone footing, so it sits level where the ground falls away.
-const FLOOR := .2
-
-func _house(p:Vector2, yaw:float, floor:float) -> Building:
-	var house := Building.new()
-	house.plan=EnvPlans.plan("shack")
-	house.position=_at(p,floor)
-	house.rotation.y=yaw
-	add_child(house)
-	await house.build()
-	await house.bake_meshes()
-	age_cabin(house)
-	for part in house.find_children("*","GeometryInstance3D",true,false):
-		part.visibility_range_end=110
-	# The doorways are narrower than the paths' grid, so join the rooms by hand.
-	for way in [[Vector3(-1.8,0,4.4),Vector3(-1.8,FLOOR,1.7)],[Vector3(5.4,0,1.5),Vector3(2.7,FLOOR,1.5)],[Vector3(-.4,FLOOR,1.2),Vector3(2.3,FLOOR,1.2)]]:
-		var link := NavigationLink3D.new()
-		link.start_position=way[0]
-		link.end_position=way[1]
-		house.add_child(link)
-	for body in house.find_children("*","StaticBody3D",true,false): body.add_to_group(World.NAV_GROUP)
-	var footing := BoxMesh.new()
-	footing.size=Vector3(8.3,2.6,6.3)
-	var stone := MeshInstance3D.new()
-	stone.mesh=footing
-	stone.material_override=_stone(Vector3(3,1.2,1))
-	stone.transform=Transform3D(Basis(Vector3.UP,yaw),_at(p,floor-1.27))
-	add_child(stone)
-	var solid := BoxShape3D.new()
-	solid.size=footing.size
-	_shape(solid,stone.transform,true)
-	_lamp(_at(p,floor)+Basis(Vector3.UP,yaw)*Vector3(-1.2,2.1,0),8,1.5)
-	return house
-
-static var _stones := {}
-func _stone(repeat:Vector3) -> StandardMaterial3D:
-	if _stones.has(repeat): return _stones[repeat]
-	var mat := TempleKit.mat("mossy_rock",.54,Color(.81,.77,.7)).duplicate() as StandardMaterial3D
-	mat.uv1_scale=repeat
-	_stones[repeat]=mat
-	return mat
-
 func _ranger_station() -> void:
-	# The front door looks east over the camp where chapters 5 to 7 happen.
-	var floor := Land.height(Vector2(271.5,296))
-	await _house(RANGERS,PI/2,floor)
+	var floor_y:=Land.height(RANGERS)
+	var depot:=_prop(preload("res://way/frontier/ranger-garage.glb"),RANGERS,floor_y-.055,Basis(Vector3.UP,PI/2).scaled(Vector3.ONE*1.15),false)
+	depot.add_to_group("ranger_depot")
+	# Open the source door on its upper hinge before extracting physics.
+	var door:=depot.find_child("garage_door",true,false) as Node3D
+	door.rotation.x=PI/2
+	for part:MeshInstance3D in depot.find_children("*","MeshInstance3D",true,false):
+		_body(_local(part)*part.mesh.get_faces())
+	SetPiece.weather(depot,Color(.74,.72,.66))
+	_prop(WORKBENCH,Vector2(265.65,295.8),floor_y+.12,Basis(Vector3.UP,PI/2))
+	_lamp(_at(RANGERS,floor_y+2.12),4.2,1.05,Color("ffd59a"))
 	_sign(Vector2(272.4,290.4),1.1,"RANGER STATION")
-	_urban("detail-bench",Vector2(272.3,300.4),-PI/2,2.4)
+	_urban("detail-bench",Vector2(277.3,304.2),0,2.4)
 	_prop(BARREL,Vector2(272.3,291.9),Land.height(Vector2(272.3,291.9)),Basis())
 	_scan("metal_jerrycan_green",Vector2(273.0,292.5),.4)
-	_crate(Vector2(267.2,294.2),.2,"common",maxf(0,floor+.12-Land.height(Vector2(267.2,294.2))))
+	_crate(Vector2(267.2,294.2),.2,"common",.12)
 
 func _sign(p:Vector2, yaw:float, words:String) -> void:
 	var turn := Basis(Vector3.UP,yaw)
@@ -543,11 +509,11 @@ func _banks(groups:Dictionary,boxes:Dictionary)->void:
 func _verges(groups:Dictionary,boxes:Dictionary)->void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=12731
-	for border:Vector4 in [Vector4(387,308,11.65,7.7),Vector4(182,340,12.3,10.9),Vector4(268.3,295.5,3.45,4.4),Vector4(297,392,3.55,4.45)]:
+	for border:Vector4 in [Vector4(387,308,11.65,7.7),Vector4(182,340,12.3,10.9),Vector4(268.3,295.5,4.2,2.75),Vector4(297,392,3.55,4.45)]:
 		for j in 52:
 			var axis:=Vector2.RIGHT if j%2==0 else Vector2.DOWN
 			var side:=1. if j%4<2 else -1.
-			if border.x==268.3 and axis.x>0 and side>0:continue
+			if is_equal_approx(border.x,RANGERS.x) and axis.x>0 and side>0:continue
 			if border.x==297 and axis.x>0 and side>0:continue
 			var extent:=Vector2(border.z,border.w)
 			var base:=Vector2(border.x,border.y)+(axis*side+axis.orthogonal()*rng.randf_range(-1.,1.))*extent

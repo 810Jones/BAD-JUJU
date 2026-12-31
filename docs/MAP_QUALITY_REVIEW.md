@@ -6,7 +6,7 @@ Every district and its connecting trails must meet the same quality standard. Co
 |---|---|---|
 | Opening ravine | Campaign traversed, watch and combat guide tested | Review wreck ground contact, trail shoulders, bunker approach and vegetation transitions |
 | Burned Heights and pass | Sourced bare-tree stands added, navigation and terrain checks passed | Inspect barren ground materials, ridge silhouettes, descent and fog transition |
-| Ranger grounds | Accessible cabin and camp | Replace assembled cabin and foundation with an appropriate finished asset, inspect interior and camp staging |
+| Ranger grounds | CC0 ranger depot, graded hillside, crate and return walk verified | Inspect night visibility and phone camera at the threshold |
 | Parking and road end | Sourced board inspected from road, access verified | Inspect road edges and vehicle placement |
 | Deep forest and river valley | Crossings and trails traversed | Inspect broken trails, dense shoulders, dry channels, alternate routes and water edges |
 | Meadow and Mirror Lake | Complete CC0 boathouse added, daylight views and crate access checked | Review water-facing entrance, interior use, shoreline and pier materials together |

@@ -2,6 +2,8 @@
 
 ## Used locally
 
+- [Wooden Garage v2](https://tevy.dev/models/garage), Tevy, CC0 1.0. Complete LOD0 ranger equipment depot with the source door raised, three decoded textures and a uniform 1.15 scale.
+
 - [Twin-Engine Utility Helicopter v1](https://tevy.dev/models/utility-helicopter), Tevy, CC0 1.0. Complete LOD1 model with three decoded source maps at Ptosi. The summit uses the existing [Radio Mast Camp](https://tevy.dev/models/radio-mast-camp) with the original shelter, radio and generator.
 
 - [Burnt-Out Sedan v1](https://tevy.dev/models/wrecked-sedan), Tevy, CC0 1.0. Complete LOD1 model and three decoded source maps at Road’s End.

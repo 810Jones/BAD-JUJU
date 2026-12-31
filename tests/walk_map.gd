@@ -154,18 +154,23 @@ func reach() -> void:
 	var goals := {}
 	for m in game.world.get_children():
 		if m is LootMarker: goals["crate at %s" % (m.position-PineForestBase.MAP_OFFSET).round()]=m.position
-	for house in game.world.get_node("WayThrough/Places").get_children():
-		if house is Building: goals["cabin at %s" % house.position.round()]=house.to_global(Vector3(2.4,.2,1.2))
+	var depot:=get_first_node_in_group("ranger_depot") as Node3D
+	if not depot:
+		fail("Missing ranger depot")
+	else:
+		var interior:Vector3=game.world.on_terrain(depot.global_position)
+		if absf(interior.y-depot.global_position.y)>.35:fail("Depot roof mistaken for ground")
+		goals["ranger depot"]=interior
 	var nav:RID = game.get_world_3d().navigation_map
 	for label in goals:
 		var path := PineForestBase.route(nav,spot("Rope Bridge"),goals[label])
-		if label.begins_with("cabin"):
+		if label=="ranger depot" and not path.is_empty():
 			# Walk the last stretch, in through the door.
 			body.position=game.world.on_terrain(path[maxi(0,path.size()-12)])
 			for i in 3: await physics_frame
 			if not await follow(path.slice(-11),open): fail("stuck at %s on the way into the %s" % [(body.position-PineForestBase.MAP_OFFSET).snapped(Vector3.ONE*.1),label])
 		if path.is_empty() or path[-1].distance_to(goals[label])>1.7: fail("no way to the %s, stops at %s" % [label,(path[-1]-PineForestBase.MAP_OFFSET).round() if path.size() else "nothing"])
-	print("ok   %d crates and cabins can be reached" % goals.size())
+	print("ok   %d crate and depot destinations can be reached" % goals.size())
 
 # Push outward from every named place, sliding along whatever stops the player.
 func edges(part:int) -> void:

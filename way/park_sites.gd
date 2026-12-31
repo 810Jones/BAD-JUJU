@@ -5,7 +5,6 @@ const Farangi = preload("res://way/farangi.gd")
 const CAB = preload("res://way/frontier/burnt-truck-cab.glb")
 const PICKUP = preload("res://way/frontier/wrecked-pickup.glb")
 const FIRE = preload("res://way/frontier/campfire-ring.glb")
-const BENCH = preload("res://way/frontier/salvage-workbench.glb")
 const BUILDING = preload("res://assets/env/models/tevy/school.glb")
 const HELICOPTER = preload("res://way/frontier/utility-helicopter.glb")
 
@@ -18,7 +17,6 @@ func stock(world:Node3D) -> void:
 	_prop(world,CAB,"SupplyTruck",ForestStory.TRUCK+Vector3(-1.6,0,-1.2),.4)
 	_prop(world,PICKUP,"MedicalTruck",ForestStory.TRUCK2+Vector3(-1.6,0,-1.2),-.6)
 	_light(_prop(world,FIRE,"CampFire",ForestStory.CAMP+Vector3(2.4,0,1.8),0))
-	_prop(world,BENCH,"CampBench",ForestStory.CAMP+Vector3(4.2,0,3.6),-2.2)
 	var school:=_prop(world,BUILDING,"AbandonedSchool",SCHOOL,0,SCHOOL_SCALE)
 	school.position.y+=.08
 	SetPiece.weather(school,Color(.49,.53,.49))

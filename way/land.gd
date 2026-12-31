@@ -33,6 +33,13 @@ static func ready_data() -> void:
 	depth=int(info.h)
 	corner=Vector2(info.x0,info.z0)
 	heights=FileAccess.get_file_as_bytes(DIR+"ground.bin").to_float32_array()
+	# Seat the complete ranger depot on the camp grade. Blend back into
+	# the hillside beyond its footprint before building terrain and physics.
+	for z in range(288,304):
+		for x in range(259,278):
+			var d:=Vector2(maxf(0.,absf(x-268.5)-4.5),maxf(0.,absf(z-295.5)-2.5)).length()
+			var k:=(z-int(corner.y))*width+x-int(corner.x)
+			heights[k]=lerpf(14.,heights[k],smoothstep(0.,5.,d))
 	levels=FileAccess.get_file_as_bytes(DIR+"water.bin").to_float32_array()
 	paint=FileAccess.get_file_as_bytes(DIR+"paint.bin")
 	for p in info.outline: edge.append(Vector2(p[0],p[1]))
