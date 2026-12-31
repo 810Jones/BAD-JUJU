@@ -4,9 +4,9 @@
 
 The ranger station uses Tevy’s complete Wooden Garage v2. The raised door, original supply location, workshop and seating are accessible from camp. The bench faces the fire. Navigation was rebaked with 35,529 polygons. The traversal test walked to the crate and back. The reach test checked 20 destinations. No physical phone test or GPU capture was run for the final seating adjustment.
 
-Build with tools/web/prepare_live.sh using an imported matching checkout and a new output directory. The local 2.2.16-live/shared package reuses compressed blocks from 2.2.15 and passed the download and retry checks. Both phone and desktop packages passed the 3,964-resource check. The old live root requires administrator access. Production activation is pending. Demo remains 2.2.15. See the [forest master plan](docs/MASTER_PLAN.md) for outstanding work.
+Build with tools/web/prepare_live.sh using an imported matching checkout and a new output directory. The local 2.2.16-live/shared package reuses compressed blocks from 2.2.15 and passed the download and retry checks. Both phone and desktop packages passed the 3,964-resource check. The old live root requires administrator access. Production remains unchanged. Demo storage has 17 GiB free after duplicate cleanup. Inactive builds share identical files via hard links. Replace files atomically when restoring a build to avoid modifying another release. Demo remains 2.2.15. See the [forest master plan](docs/MASTER_PLAN.md) for outstanding work.
 
-2.2 is complete on the branch `claude/project-thread-ve3fp0`. Everything that was being built on other
+The latest 2.2.16 source is on the branch `claude/project-thread-ve3fp0`. Everything that was being built on other
 branches is in it, so start new work from this branch. The other
 `claude/` branches are finished or replaced; do not build on them or merge them.
 
