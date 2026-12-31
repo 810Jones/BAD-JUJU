@@ -660,7 +660,7 @@ func _grow() -> void:
 	for i in 230:
 		var p:=Vector2(62,398)+Vector2.RIGHT.rotated(verge.randf()*TAU)*verge.randf_range(10.,17.5)
 		if absf(p.x-62.)<12.8 and absf(p.y-398.)<7.8:continue
-		if _near_trail.has(Vector2i(p.round())) or (p.y>398 and absf(p.x-58.85)<3.):continue
+		if _near_trail.has(Vector2i(p.round())) or (p.y>398 and absf(p.x-65.08)<3.):continue
 		var y:=Land.height(p)
 		if Land._read(Land.levels,p)>y-.1 or Land.grade(p)>.8:continue
 		if i%4==0:

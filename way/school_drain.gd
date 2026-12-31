@@ -21,6 +21,8 @@ static var _shell:Array[Mesh] = []
 var game:Node
 var water := MeshInstance3D.new()
 var level := FULL
+var outlet:SubViewport
+var outlet_material:StandardMaterial3D
 
 func _ready() -> void:
 	name="SchoolDrain"
@@ -31,7 +33,7 @@ func _ready() -> void:
 	# Leave an opening in the front wall where the drain meets it.
 	var front:MeshInstance3D = room.find_child("wall_front",true,false)
 	var box := front.transform*front.mesh.get_aabb()
-	for piece in [[-5.3,-1.84,0.0,4.5],[1.84,5.3,0.0,4.5],[-1.84,1.84,3.28,4.5]]:
+	for piece in [[-5.3,-1.56,0.0,4.5],[1.56,5.3,0.0,4.5],[-1.56,1.56,3.02,4.5]]:
 		var part := MeshInstance3D.new()
 		part.mesh=front.mesh
 		var size := Vector3((piece[1]-piece[0])/box.size.x,(piece[3]-piece[2])/box.size.y,1)
@@ -52,16 +54,21 @@ func _ready() -> void:
 	var glare := StandardMaterial3D.new()
 	glare.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	glare.albedo_color=Color("9fb79c")
+	outlet_material=glare
+	day.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	day.material_override=glare
 	add_child(day)
 	var plane := PlaneMesh.new()
-	plane.size=Vector2(10,FAR+4)
+	plane.size=Vector2(10,FAR+4.2)
 	water.mesh=plane
-	water.material_override=EnvNature.water_material(.55)
+	var tunnel_water:=EnvNature.water_material(.55).duplicate() as ShaderMaterial
+	tunnel_water.set_shader_parameter("sky",Color("394e48"))
+	tunnel_water.set_shader_parameter("clarity",.94)
+	water.material_override=tunnel_water
 	water.position.z=(FAR-4)*.5
 	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
-	for lamp in [[Vector3(-1.2,3.5,-.6),"ffd2a0",2.0,8.0],[Vector3(2.6,3.3,1.6),"c3d6ed",1.4,8.0],[Vector3(0,2.5,8),"ffd2a0",.9,6.0],[Vector3(0,1.9,FAR-1.5),"b9d8ae",3.0,9.0]]:
+	for lamp in [[Vector3(-1.2,3.5,-.6),"ffd2a0",2.0,8.0],[Vector3(2.6,3.3,1.6),"c3d6ed",1.4,8.0],[Vector3(0,2.5,8),"ffd2a0",.9,6.0],[Vector3(0,1.9,FAR-1.5),"b9d8ae",1.3,8.0]]:
 		var light := OmniLight3D.new()
 		light.position=lamp[0]
 		light.light_color=Color(lamp[1])
@@ -75,6 +82,38 @@ func _ready() -> void:
 		solid(self,b[0],b[1])
 	set_level(FULL)
 	visible=false
+	visibility_changed.connect(_refresh_outlet)
+
+# The far end looks west from the actual outfall. Capture only on entry,
+# while the day cycle is paused, and release the buffer on departure.
+func _refresh_outlet()->void:
+	if not is_visible_in_tree():
+		outlet_material.albedo_texture=null
+		if is_instance_valid(outlet):
+			outlet.queue_free()
+			outlet=null
+		return
+	if DisplayServer.get_name()=="headless" or is_instance_valid(outlet):return
+	outlet=SubViewport.new()
+	outlet.name="OutfallView"
+	outlet.size=Vector2i(512,448)
+	outlet.render_target_update_mode=SubViewport.UPDATE_ONCE
+	outlet.gui_disable_input=true
+	add_child(outlet)
+	var camera:=Camera3D.new()
+	outlet.add_child(camera)
+	camera.environment=game.weather.env
+	camera.far=155.
+	camera.fov=70.
+	var eye:Vector3=game.world.on_terrain(Marsh.spot(Marsh.OUTFALL))+Vector3.UP*1.75
+	camera.look_at_from_position(eye,eye+Vector3.LEFT)
+	camera.current=true
+	outlet_material.albedo_color=Color.WHITE
+	outlet_material.albedo_texture=outlet.get_texture()
+	var capture:=outlet
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(capture) and capture==outlet:
+		capture.render_target_update_mode=SubViewport.UPDATE_DISABLED
 
 static func solid(parent:Node3D, low:Vector3, high:Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()

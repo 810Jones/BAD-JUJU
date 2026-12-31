@@ -414,7 +414,7 @@ func _show_step(step: String) -> void :
 			_jones_quiet()
 
 
-const SCHOOL := MAP + Vector3(58.85, -9.8, 405.5)      # the door; the building is in way/park_sites.gd
+const SCHOOL := MAP + Vector3(65.08, -9.8, 404.9)      # the door; the building is in way/park_sites.gd
 var basement: Node3D
 var school_floor := 0
 
@@ -434,15 +434,23 @@ func _school_room(level: int) -> void:
 	else:
 		var origin := SCHOOL - Vector3.UP * (24 + level * 4)
 		basement.position = origin
-		basement.add_child(preload("res://assets/env/models/tevy/classroom.glb").instantiate())
-		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(0, 2.4, 0)
-		lamp.omni_range = 10
-		lamp.light_energy = 1.1
-		lamp.light_color = Color("ffd69a")
-		basement.add_child(lamp)
-		_hold_shot(origin + [Vector3(-2.6, 2.5, 3.4), Vector3(3.1, 2.6, 2.8)][level - 1], origin + [Vector3(-1.5, 0.3, -2.6), Vector3(-2.4, 0.2, -1.4)][level - 1])
+		var shot:=stage_school_floor(basement,level)
+		_hold_shot(origin+shot[0],origin+shot[1])
 	_open_dialogue("school")
+
+static func stage_school_floor(room:Node3D,level:int)->Array[Vector3]:
+	var archive:=level==2
+	var scene:=preload("res://way/frontier/cold-war-bunker-control-room.glb") if archive else preload("res://assets/env/models/tevy/classroom.glb")
+	room.add_child(scene.instantiate())
+	if not archive:SetPiece.weather(room,Color(.38,.4,.37))
+	var lamp:=OmniLight3D.new()
+	lamp.position=Vector3(0,2.4,0)
+	lamp.omni_range=6 if archive else 10
+	lamp.light_energy=.85 if archive else .68
+	lamp.light_color=Color("bcced5") if archive else Color("ffd69a")
+	room.add_child(lamp)
+	if archive:return [Vector3(1.1,1.65,1.55),Vector3(-.45,1.15,-1.7)]
+	return [Vector3(-2.6,2.5,3.4),Vector3(-1.5,.3,-2.6)]
 
 func _hold_shot(eye:Vector3, focus:Vector3) -> void:
 	game.set_meta("forest_cam", [eye, focus])
@@ -583,7 +591,7 @@ func _prompt() -> String:
 			return "Ride mine lift"
 	if st.get("rendezvous",false) and game.player.position.distance_to(Ravine.LAIR)<5:
 		return "Report to Jones"
-	if st.get("school_known",false) and game.player.position.distance_to(SCHOOL) <= 6:
+	if st.get("school_known",false) and game.player.position.distance_to(SCHOOL) <= 3.2 and game.player.position.z >= SCHOOL.z-2.8:
 		return "Enter abandoned school"
 	if st.step == "campaign" and st.chapter == 3 and not bool(st.get("jones_departed", false)) :
 		return "Speak to Agent Jones" if game.player.position.distance_to(_jones_site()) < 6.0 else ""
@@ -1397,8 +1405,8 @@ func _show_dialogue_root() -> void:
 			var st := ensure(game.run)
 			var searched := int(st.get("school_searched",0)) >= school_floor
 			speaker_label.text = "ABANDONED SCHOOL • B%d" % school_floor
-			var descriptions := ["A class roster lies on the teacher’s desk.", "A ledger sits among the classroom records.", "The lower level is flooded to the pipes. One red valve is still above the water."]
-			var clues := ["The last class was sent downstairs. Someone circled the basement archive.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "The water drops to your waist. Behind it, an old storm drain runs out toward the swamp."]
+			var descriptions := ["A class roster lies on the teacher’s desk.", "A survey ledger lies beside the flood controls.", "The lower level is flooded to the pipes. One red valve is still above the water."]
+			var clues := ["The last class was sent downstairs. Someone circled the survey room on B2.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "The water drops to your waist. Behind it, an old storm drain runs out toward the swamp."]
 			line_label.text = clues[school_floor-1] if searched else descriptions[school_floor-1]
 			if not searched:
 				_dialogue_choice(["Read roster", "Read ledger", "Open flood valve"][school_floor-1], _inspect_school)

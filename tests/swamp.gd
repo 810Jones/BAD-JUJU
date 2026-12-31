@@ -72,6 +72,12 @@ func test() -> void:
 		var start := map()
 		await steer(PI/2,420)
 		if map().x<-12: return fail("crossed the swamp before the school was drained, from %s" % start)
+	ForestStory.ensure(game.run).school_known=true
+	await put(Vector2(58.85,405.5))
+	if story._prompt()=="Enter abandoned school":return fail("school entry triggered at the bike racks")
+	await put(Vector2(65.08,404.9))
+	if story._prompt()!="Enter abandoned school":return fail("no prompt in front of the glass doors")
+	print("PASS school entry at the doors and not at the bike racks")
 	game.on_school_passed()
 	await frames(10)
 	game.player.position=game.world.on_terrain(ForestStory.SCHOOL)

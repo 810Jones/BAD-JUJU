@@ -5,6 +5,7 @@ extends SceneTree
 # at the angle of Brandonn's picture (stretch it 1.155 times taller to lay them side by side).
 const VIEWS := {
 	"boat_waterdoor":[325,392,318,392],"boat_inside":[320,392,315,392],
+	"drain_entry":[], "drain_exit":[], "school_door":[65.08,411,65.08,404],"school_b1":[],"school_b2":[],
 	"sedan":[390,308,394,312],"shoulder":[386,319,387,313],
 	"sign_road":[381,302,376.4,300.6],"sign_lake":[307,402,302.8,398.4],
 	"boat_front":[301,402,299,392],"boat_back":[292,389,299,392],
@@ -62,6 +63,43 @@ func check():
 		var row:Array=VIEWS[label]
 		if label=="above":
 			await _above(game,cam,env,folder)
+			continue
+		if label in ["school_b1","school_b2"]:
+			var floor_room:=Node3D.new()
+			game.add_child(floor_room)
+			var level:=1 if label=="school_b1" else 2
+			var origin:=ForestStory.SCHOOL-Vector3.UP*(24+level*4)
+			floor_room.position=origin
+			var shot:=ForestStory.stage_school_floor(floor_room,level)
+			cam.look_at_from_position(origin+shot[0],origin+shot[1])
+			cam.reset_physics_interpolation()
+			await _shoot()
+			if root.get_texture().get_image().save_png(folder.path_join(label+".png"))!=OK:
+				quit(1)
+				return
+			floor_room.queue_free()
+			print("VIEW ",label)
+			continue
+		if label.begins_with("drain_"):
+			var room:=SchoolDrain.new()
+			room.game=game
+			game.add_child(room)
+			room.set_level(SchoolDrain.DRAINED)
+			room.visible=true
+			var eye:=SchoolDrain.ORIGIN+Vector3(0,1.75,16 if label=="drain_exit" else 2)
+			cam.look_at_from_position(eye,eye+Vector3.BACK)
+			cam.reset_physics_interpolation()
+			await _shoot()
+			print("OUTLET mode ",room.outlet.render_target_update_mode)
+			if room.outlet.render_target_update_mode!=SubViewport.UPDATE_DISABLED or root.get_texture().get_image().save_png(folder.path_join(label+".png"))!=OK:
+				quit(1)
+				return
+			room.visible=false
+			if room.outlet!=null or room.outlet_material.albedo_texture!=null:
+				quit(1)
+				return
+			room.queue_free()
+			print("VIEW ",label)
 			continue
 		cam.position=game.world.on_terrain(off+Vector3(row[0],0,row[1]))+Vector3.UP*1.75
 		var aim:=off+Vector3(row[2],0,row[3])
