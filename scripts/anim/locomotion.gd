@@ -176,7 +176,6 @@ func state() -> int:
 
 func body_offset() -> float:
 	if in_deep_water():
-		return -1.25 - (0.3 if drowning() else 0.0)
-	if water_depth > 0.05:
-		return - minf(water_depth, SWIM_DEPTH) * 0.6
+		return minf(water_depth, UNDER_DEPTH) - SWIM_DEPTH - (0.3 if drowning() else 0.0)
+	# The player already stands on the submerged ground. Keep feet there.
 	return air_y

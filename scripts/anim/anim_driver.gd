@@ -130,6 +130,8 @@ func _process(delta: float) -> void :
 		m.dragging = bool(w.get("dragging", false))
 		m.emote_t = 1.0
 		var depth: = Locomotion.SWIM_DEPTH if st in [Locomotion.State.SWIM, Locomotion.State.TREAD, Locomotion.State.DROWN] else 0.0
+		if depth > 0.0:
+			depth = maxf(depth, WaterQuery.depth_at(get_tree(), p.position))
 		m.tick(delta, spd > 0.1, depth)
 		if st == Locomotion.State.DROWN:
 			m.breath = 0.0

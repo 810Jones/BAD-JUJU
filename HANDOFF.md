@@ -1,5 +1,11 @@
 # Bad Juju 2.2: where things are
 
+## Shorelines and movement after 2.2.16
+
+Water depth now follows the near water mesh triangles. Wade on the bed, preserve shallow jumps and raise the swim pose with depth. The remote player uses local water depth when swimming. No solid terrain or navigation changes.
+
+Run Godot headless at 60 fixed FPS with tests/shore_motion.gd, tests/lake_access.gd and tests/player_moves.gd in a fresh XDG_DATA_HOME under /tmp/bj-ravine-XXXXXX. Passed 157,634 triangle samples, the lake route and 261 movement checks. The dummy renderer logged null materials and the lake test logged resource leaks on exit. Rendered appearance and remote swimming still need visual checks. Neither site changed.
+
 ## 2.2.16 ranger depot and production candidate
 
 The ranger station uses Tevy’s complete Wooden Garage v2. The raised door, original supply location, workshop and seating are accessible from camp. The bench faces the fire. Navigation was rebaked with 35,529 polygons. The traversal test walked to the crate and back. The reach test checked 20 destinations. No physical phone test or GPU capture was run for the final seating adjustment.

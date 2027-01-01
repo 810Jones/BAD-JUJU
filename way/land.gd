@@ -137,7 +137,21 @@ const TITLES := {"Farangi":"The Ravine","Miklat":"Agent Jones' Lair","Pir":"Mine
 
 func depth_at(at:Vector3) -> float:
 	var p := plan(at)
-	var level := _read(levels,p)
+	# Match the two triangles of the near water mesh. Dry vertices are
+	# masked by the shader and must never pull the other triangle down.
+	var x := clampf(p.x-corner.x,0,width-1.001)
+	var z := clampf(p.y-corner.y,0,depth-1.001)
+	var k := int(z)*width+int(x)
+	var u := x-floorf(x)
+	var v := z-floorf(z)
+	var other := u+v>1.0
+	var a := levels[k+width+1] if other else levels[k]
+	var b := levels[k+1]
+	var c := levels[k+width]
+	var weights := Vector3(u+v-1.,1.-v,1.-u) if other else Vector3(1.-u-v,u,v)
+	var mask := Vector3(float(a>-50.),float(b>-50.),float(c>-50.))
+	if weights.dot(mask)<.999: return 0.
+	var level := weights.dot(Vector3(maxf(a,-20.),maxf(b,-20.),maxf(c,-20.)))
 	return clampf(level-(at.y-PineForestBase.MAP_OFFSET.y),0.0,3.0) if level>-20 and level<200 else 0.0
 
 # --- drawing ------------------------------------------------------------------
