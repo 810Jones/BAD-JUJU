@@ -1,7 +1,6 @@
 class_name Joystick
 extends Control
 
-var glow: = false
 
 
 const RADIUS: = 70.0
@@ -15,6 +14,14 @@ var _knob: = Vector2.ZERO
 var _active: = false
 var _touch_index: = -1
 var right_side: = false
+var forward_sprint:=false
+
+func _notification(what:int)->void:
+	if not _active:return
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_APPLICATION_PAUSED:
+		_end()
+	elif what==NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		_end()
 
 
 func _ready() -> void :
@@ -67,16 +74,19 @@ func stick_global_rect() -> Rect2:
 
 func _gui_input(event: InputEvent) -> void :
 	if event is InputEventScreenTouch:
-		if event.pressed and not _active:
+		# A mouse click emulated from this touch can arrive first.
+		if event.canceled:
+			if event.index==_touch_index or _touch_index==-2:_end()
+		elif event.pressed and (not _active or _touch_index==-2):
 			_begin(event.position, event.index)
 		elif not event.pressed and event.index == _touch_index:
 			_end()
-	elif event is InputEventScreenDrag and event.index == _touch_index:
+	elif event is InputEventScreenDrag and _active and event.index == _touch_index:
 		_drag(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
+		if event.pressed and not _active:
 			_begin(event.position, -2)
-		elif _touch_index == -2:
+		elif not event.pressed and _touch_index == -2:
 			_end()
 	elif event is InputEventMouseMotion and _touch_index == -2 and _active:
 		_drag(event.position)
@@ -84,6 +94,7 @@ func _gui_input(event: InputEvent) -> void :
 
 func _begin(p: Vector2, index: int) -> void :
 	_active = true
+	forward_sprint=false
 	_touch_index = index
 	_origin = p
 	_knob = p
@@ -92,6 +103,7 @@ func _begin(p: Vector2, index: int) -> void :
 
 
 func _drag(p: Vector2) -> void :
+	if not _active:return
 	var r: = radius()
 	var d: = p - _origin
 
@@ -107,11 +119,14 @@ func _drag(p: Vector2) -> void :
 		value = Vector2.ZERO
 	else:
 		value = d.normalized() * ((mag - dz) / (1.0 - dz))
+	# A small retreat while steering must not flicker between gaits.
+	forward_sprint=value.y<=(-.76 if forward_sprint else -.88)
 	queue_redraw()
 
 
 func _end() -> void :
 	_active = false
+	forward_sprint=false
 	_touch_index = -1
 	value = Vector2.ZERO
 	queue_redraw()
@@ -122,22 +137,16 @@ func _draw() -> void :
 	var r: = radius()
 	var origin: = _origin if _active else rest_pos()
 	var knob: = _knob if _active else origin
-	if glow:
-		var g: = Color(0.42, 1.0, 0.48)
-		draw_circle(origin, r, Color(0.02, 0.06, 0.03, 0.45))
-		draw_arc(origin, r + 2.0, 0, TAU, 64, Color(g, 0.25), 6.0)
-		draw_arc(origin, r, 0, TAU, 64, Color(g, 0.9), 2.5)
-		draw_arc(origin, r * 0.62, 0, TAU, 48, Color(g, 0.25), 1.2)
-		for i in 4:
-			var a: = TAU * i / 4.0
-			var dir: = Vector2(cos(a), sin(a))
-			var tip: = origin + dir * (r - 6.0)
-			draw_colored_polygon(PackedVector2Array([tip + dir * 4.0, tip - dir * 3.0 + dir.orthogonal() * 4.0, tip - dir * 3.0 - dir.orthogonal() * 4.0]), Color(g, 0.8))
-		var kr: = minf(26.0, r * 0.4)
-		draw_circle(knob, kr + 3.0, Color(g, 0.2))
-		draw_circle(knob, kr, Color(0.1, 0.3, 0.12, 0.85))
-		draw_arc(knob, kr, 0, TAU, 32, Color(g, 0.95), 2.0)
-		return
-	draw_circle(origin, r, Color(0.95, 0.95, 0.9, 0.16))
-	draw_arc(origin, r, 0, TAU, 48, Color(0.95, 0.95, 0.9, 0.75), 3.0)
-	draw_circle(knob, minf(24.0, r * 0.4), Color(1, 1, 1, 0.55))
+	# Quiet until a thumb is on it, so it does not compete with the world.
+	var on: = 1.0 if _active else 0.45
+	var g: = Color(0.42, 1.0, 0.48)
+	draw_circle(origin, r, Color(0.02, 0.06, 0.03, 0.5 * on))
+	draw_arc(origin, r, 0, TAU, 64, Color(g, 0.9 * on), 2.0)
+	for i in 4:
+		var a: = TAU * i / 4.0
+		var dir: = Vector2(cos(a), sin(a))
+		var tip: = origin + dir * (r - 6.0)
+		draw_colored_polygon(PackedVector2Array([tip + dir * 4.0, tip - dir * 3.0 + dir.orthogonal() * 4.0, tip - dir * 3.0 - dir.orthogonal() * 4.0]), Color(g, 0.8 * on))
+	var kr: = minf(26.0, r * 0.4)
+	draw_circle(knob, kr, Color(0.1, 0.3, 0.12, 0.85 * on))
+	draw_arc(knob, kr, 0, TAU, 32, Color(g, 0.95 * on), 2.0)

@@ -5,7 +5,7 @@ static func hint(run: Dictionary, tutorial_done: bool, phase: String) -> String:
 		return "Low health. Use medicine and move away from the crowd."
 	if float(run.get("hunger", 100)) < 30:
 		return "Eat food or drink water. Search a kitchen before you starve."
-	if Carry.weight(run) > Carry.LIMIT:
+	if Carry.weight(run) > Carry.capacity(run):
 		return "Your bag is too heavy. Drop spare gear or sell valuables."
 	if int(run.get("day", 1)) >= 25 and Clothing.warmth(run) < 4:
 		return "Cold drains health. Wear warm clothes and shelter by a fire."

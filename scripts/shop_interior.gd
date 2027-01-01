@@ -155,6 +155,7 @@ func show_item(id: String) -> void :
 			m = _box_node(Vector3(0.5, 0.6, 0.18), Color("33402c"))
 		"sell":
 			m = _box_node(Vector3(0.22, 0.1, 0.16), Color("c9a33b"))
+	if not m:return
 	m.scale = Vector3.ONE * 2.0
 	_display.add_child(m)
 

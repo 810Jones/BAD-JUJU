@@ -2,14 +2,16 @@ extends PanelContainer
 
 const GOLD := Color("efac53")
 const PAPER := Color("f8ecd5")
-const FIELDS := [
-	[["body", "Build"], ["shirt_color", "Outfit tint"], ["pants_color", "Trousers"]],
-	[["tone", "Skin tone"], ["hair_color", "Hair color"]]
+# Clothes are not chosen here. They come from the clothing stores and from loot.
+var fields := [
+	[["body", "Build"], ["tone", "Skin tone"]],
+	[["wear:hair", "Hair"], ["hair_color", "Hair color"], ["wear:beard", "Facial hair"]],
 ]
+var tab_names := ["Body", "Hair"]
+# Pages where the camera moves in on the face.
+var close_pages := [1]
 const COLORS := {
 	"tone": ["Porcelain", "Sand", "Honey", "Bronze", "Umber", "Espresso"],
-	"shirt_color": ["White", "Red", "Blue", "Green", "Coal", "Gold"],
-	"pants_color": ["Denim", "Coal", "Khaki", "Wine"],
 	"hair_color": ["Black", "Chestnut", "Brown", "Blond", "Auburn", "Silver"],
 }
 var ui: Node
@@ -22,6 +24,8 @@ var pages: Array[VBoxContainer] = []
 var scroll: ScrollContainer
 var header: Label
 var close_up := false
+# The game mode this panel belongs to. The camera frames the survivor for it.
+var mode := "create"
 
 func _style(fill: Color, edge := Color.TRANSPARENT, width := 0) -> StyleBoxFlat:
 	var plate := StyleBoxFlat.new()
@@ -69,6 +73,29 @@ func build(owner_ui: Node) -> void:
 	header = ui._label("YOUR SURVIVOR", 26, PAPER)
 	header.add_theme_font_override("font", preload("res://assets/fonts/ProtestRevolution-Regular.ttf"))
 	column.add_child(header)
+	_top(column)
+	var nav := _row(column)
+	scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(scroll)
+	for i in fields.size():
+		var tab := _button(nav, tab_names[i], select_page.bind(i))
+		tab.toggle_mode = true
+		tabs.append(tab)
+		var page := VBoxContainer.new()
+		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		page.add_theme_constant_override("separation", 6)
+		pages.append(page)
+		scroll.add_child(page)
+		for spec in fields[i]:
+			if spec[0].begins_with("wear:"):
+				_stepper(page, spec[0], spec[1])
+			else:
+				_field(page, spec[0], spec[1])
+	_bottom(column)
+
+func _top(column: Control) -> void:
 	ui.name_edit = LineEdit.new()
 	ui.name_edit.placeholder_text = "Survivor name"
 	ui.name_edit.max_length = 16
@@ -77,22 +104,8 @@ func build(owner_ui: Node) -> void:
 	ui.name_edit.add_theme_stylebox_override("focus", _style(Color.TRANSPARENT, GOLD, 1))
 	ui.name_edit.text_submitted.connect(func(_t): ui.name_edit.release_focus())
 	column.add_child(ui.name_edit)
-	var nav := _row(column)
-	scroll = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(scroll)
-	for i in FIELDS.size():
-		var tab := _button(nav, ["Body & outfit", "Face & hair"][i], select_page.bind(i))
-		tab.toggle_mode = true
-		tabs.append(tab)
-		var page := VBoxContainer.new()
-		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		page.add_theme_constant_override("separation", 6)
-		pages.append(page)
-		scroll.add_child(page)
-		for spec in FIELDS[i]:
-			_field(page, spec[0], spec[1])
+
+func _bottom(column: Control) -> void:
 	var tools := _row(column)
 	_button(tools, "Randomize", randomize_look)
 	_button(tools, "Reset", reset)
@@ -111,16 +124,31 @@ func build(owner_ui: Node) -> void:
 func _field(page: Control, field: String, caption: String) -> void:
 	var label: Label = ui._label(caption, 14, PAPER)
 	page.add_child(label)
-	var row := _row(page)
+	var dye := field.begins_with("dye:")
+	var row: Container
+	if dye:
+		# Two rows, so each swatch stays wide enough for a thumb.
+		row = GridContainer.new()
+		row.columns = 6
+		row.add_theme_constant_override("h_separation", 4)
+		row.add_theme_constant_override("v_separation", 4)
+		page.add_child(row)
+	else:
+		row = _row(page)
 	var buttons: Array[Button] = []
-	for i in Wardrobe.COUNTS[field]:
+	for i in (WardrobeItems.DYES.size() + 1 if dye else Wardrobe.COUNTS[field]):
 		var sample := Wardrobe.default_look()
-		sample[field] = i
-		var swatch = Wardrobe.swatch(sample, field)
-		var b := _button(row, Wardrobe.value_text(sample, field) if swatch == null else "", choose.bind(field, i))
+		var swatch = null
+		if dye:
+			swatch = WardrobeItems.DYES[i - 1] if i > 0 else null
+		else:
+			sample[field] = i
+			swatch = Wardrobe.swatch(sample, field)
+		var plain: String = ("Original" if dye else Wardrobe.value_text(sample, field)) if swatch == null else ""
+		var b := _button(row, plain, choose.bind(field, i))
 		b.toggle_mode = true
 		if swatch != null:
-			b.tooltip_text = COLORS[field][i]
+			b.tooltip_text = _color_name(field, i)
 			b.accessibility_name = caption + " " + b.tooltip_text
 			b.add_theme_stylebox_override("normal", _style(swatch, Color("ffffff33"), 1))
 			b.add_theme_stylebox_override("hover", _style(swatch, PAPER, 2))
@@ -129,8 +157,57 @@ func _field(page: Control, field: String, caption: String) -> void:
 		buttons.append(b)
 	choices[field] = {"buttons": buttons, "label": label, "caption": caption}
 
+func _stepper(page: Control, field: String, caption: String) -> void:
+	var label: Label = ui._label(caption, 14, PAPER)
+	page.add_child(label)
+	var row := _row(page)
+	var back := _button(row, "<", step.bind(field, -1))
+	var name_plate: Label = ui._label("", 15, PAPER)
+	name_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_plate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_plate.size_flags_stretch_ratio = 3.0
+	row.add_child(name_plate)
+	var next := _button(row, ">", step.bind(field, 1))
+	back.accessibility_name = "Previous " + caption.to_lower()
+	next.accessibility_name = "Next " + caption.to_lower()
+	choices[field] = {"buttons": [back, next], "label": label, "caption": caption, "plate": name_plate}
+
+func _color_name(field: String, i: int) -> String:
+	if field.begins_with("dye:"):
+		return "Original" if i == 0 else WardrobeItems.DYE_NAMES[i - 1]
+	return COLORS[field][i]
+
+func step(field: String, dir: int) -> void:
+	var slot := field.trim_prefix("wear:")
+	var options := _options(slot)
+	_wear(slot, options[posmod(options.find(draft.wear[slot]) + dir, options.size())])
+	refresh()
+
+func _options(slot: String) -> Array:
+	return WardrobeItems.options(slot, draft.body)
+
+func _wear(slot: String, id: String) -> void:
+	# The saved look keeps its own copy, so Cancel and Reset still work.
+	draft.wear = draft.wear.duplicate()
+	draft.wear[slot] = id
+	draft.dye = draft.dye.duplicate()
+	draft.dye[slot] = 0
+
+func _shown(field: String) -> bool:
+	var full := WardrobeItems.is_full(draft.wear.top)
+	if field.begins_with("dye:"):
+		var slot := field.trim_prefix("dye:")
+		return WardrobeItems.can_dye(draft.wear[slot]) and not (full and slot == "bottom")
+	match field:
+		"wear:bottom":
+			return not full
+		"hair_color":
+			return not draft.wear.hair in ["", "none"] or draft.wear.beard != "" or (draft.body == 1 and draft.wear.hair == "")
+	return true
+
 func begin(profile: Profile) -> void:
-	original = Wardrobe.normalize(profile.look)
+	original = Wardrobe.undressed(profile.look)
 	original_name = profile.player_name
 	ui.name_edit.text = original_name
 	draft = original.duplicate()
@@ -138,26 +215,32 @@ func begin(profile: Profile) -> void:
 	refresh()
 
 func select_page(index: int) -> void:
-	close_up = index == 1
+	close_up = index in close_pages
 	for i in pages.size():
 		pages[i].visible = index == i
 		tabs[i].set_pressed_no_signal(index == i)
 	scroll.scroll_vertical = 0
 	var game := ui.get_parent()
-	if game.mode == "create":
+	if game.mode == mode:
 		game.player.rotation.y = 0.36
-		game._frame_camera("create")
+		game._frame_camera(mode)
 
 func choose(field: String, value: int) -> void:
-	draft[field] = value
-	if field == "shirt_color":
-		draft.erase("shirt_tint")
+	if field.begins_with("dye:"):
+		draft.dye = draft.dye.duplicate()
+		draft.dye[field.trim_prefix("dye:")] = value
+	else:
+		draft[field] = value
+		if field == "body":
+			draft = Wardrobe.normalize(draft)
 	refresh()
 
 func randomize_look() -> void:
 	for field in choices:
-		draft[field] = randi_range(0, Wardrobe.COUNTS[field] - 1)
-	draft.erase("shirt_tint")
+		if Wardrobe.COUNTS.has(field):
+			draft[field] = randi_range(0, Wardrobe.COUNTS[field] - 1)
+	_wear("hair", _options("hair").pick_random())
+	_wear("beard", "" if randf() < 0.7 else _options("beard").pick_random())
 	refresh()
 
 func reset() -> void:
@@ -168,18 +251,30 @@ func reset() -> void:
 func refresh() -> void:
 	for field in choices:
 		var entry: Dictionary = choices[field]
-		var available: bool = (field != "hair_color" or draft.body == 1) and (field != "pants_color" or draft.body == 0)
+		var available := _shown(field)
 		entry.label.visible = available
 		entry.buttons[0].get_parent().visible = available
+		if not available:
+			continue
+		if entry.has("plate"):
+			var slot: String = field.trim_prefix("wear:")
+			var options := _options(slot)
+			entry.plate.text = WardrobeItems.title(slot, draft.wear[slot], draft.body)
+			entry.label.text = "%s   /   %d of %d" % [entry.caption, options.find(draft.wear[slot]) + 1, options.size()]
+			continue
+		var value: int = draft.dye[field.trim_prefix("dye:")] if field.begins_with("dye:") else draft[field]
 		entry.label.text = entry.caption
-		if COLORS.has(field):
-			entry.label.text += "   /   " + COLORS[field][draft[field]]
+		if COLORS.has(field) or field.begins_with("dye:"):
+			entry.label.text += "   /   " + _color_name(field, value)
 		for i in entry.buttons.size():
 			var b: Button = entry.buttons[i]
-			b.set_pressed_no_signal(i == draft[field])
-	ui.get_parent().player.apply_look(draft)
+			b.set_pressed_no_signal(i == value)
+	_preview()
 	if close_up:
-		ui.get_parent()._frame_camera("create")
+		ui.get_parent()._frame_camera(mode)
+
+func _preview() -> void:
+	ui.get_parent().player.apply_look(draft)
 
 func layout(view: Vector2) -> void:
 	var portrait := view.y > view.x

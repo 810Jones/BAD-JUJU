@@ -1,7 +1,7 @@
 extends Node3D
 
 const ROOM = preload("res://way/frontier/scifi-reactor-room.glb")
-const ORIGIN := Vector3(-690,0,-300)
+const ORIGIN := Vector3(-1300,0,-300)
 const SCALE := 1.65
 const ENTRY := Vector3(0,.12,6.15)
 const WORKBENCH := Vector3(-2.8,.12,4.5)

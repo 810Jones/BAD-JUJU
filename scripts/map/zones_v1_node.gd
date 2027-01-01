@@ -1312,6 +1312,7 @@ func tick_gas(game: Node, delta: float) -> float:
 	var ring: = Z.gas_dps(p)
 	var night: = N.dps(p, night_r, safe_extra)
 	_night_warn(game, p)
+	if game.protected_from_damage():return 0.
 	var run: Dictionary = game.run
 	var wearing: = str((run.get("worn", {}) as Dictionary).get("torso", "")) == N.HAZMAT
 	if wearing and float(run.get("hazmat_life", -1.0)) <= 0.0:
@@ -1344,8 +1345,7 @@ func tick_gas(game: Node, delta: float) -> float:
 	if ring > 0.0 and not gas_warned:
 		gas_warned = true
 		game.ui.flash_banner("Radiation gas! It burns while you stand in the green. Get out")
-	if not bool(game.get("debug_god")):
-		run.hp -= delta * dps * Difficulty.hazard_mult(run)
+	run.hp -= delta * dps * Difficulty.hazard_mult(run)
 	game.ui.set_radiation_tint(0.45)
 	if game.get("audio") != null and game.audio.has_method("set_geiger"):
 		game.audio.set_geiger(0.8, delta)

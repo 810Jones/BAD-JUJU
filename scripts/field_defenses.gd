@@ -32,7 +32,7 @@ func rebuild() -> void :
 	pieces.clear()
 	for entry in game.run.get("defenses", []):
 		var stand: = Node3D.new()
-		stand.position = Vector3(entry.x, 0, entry.z)
+		stand.position = game.world.on_terrain(Vector3(entry.x, 0, entry.z), 0.0)
 		var wood: = StandardMaterial3D.new()
 		wood.albedo_color = Color("76634a")
 		wood.roughness = 1
@@ -71,7 +71,7 @@ func step(delta: float) -> void :
 	var deployed: Array = game.run.get("defenses", [])
 	for i in range(deployed.size() - 1, -1, -1):
 		var entry: Dictionary = deployed[i]
-		var at: = Vector3(entry.x, 0, entry.z)
+		var at: Vector3 = game.world.on_terrain(Vector3(entry.x, 0, entry.z), 0.0)
 		for zombie in game.zombies:
 			if not zombie.dead and zombie.position.distance_to(at) < 2.4:
 				zombie.snare = 1.0

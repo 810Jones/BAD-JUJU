@@ -4,7 +4,7 @@ const LoopTuning = preload("res://scripts/loop_tuning.gd")
 
 
 
-const CATEGORIES: = ["Handguns", "Shotguns", "SMGs", "Rifles", "Melee", "Throwables", "Ammo", "Supplies", "Armor", "Gear", "Upgrades", "Sell"]
+const CATEGORIES: = ["Orders", "Sell", "Handguns", "Shotguns", "SMGs", "Rifles", "Melee", "Throwables", "Ammo", "Supplies", "Armor", "Gear", "Upgrades"]
 const AMMO_TYPES: = ["pistol", "shotgun", "smg", "rifle"]
 
 
@@ -105,6 +105,38 @@ static func gun_stat(run: Dictionary, gun: String, stat: String) -> float:
 	return float(g[stat])
 
 
+# Optional deliveries at Lusth's truck. No campaign chapter or timer is added.
+const ORDERS := {
+	"order:clinic":{"name":"Field clinic","item":"bandages","qty":3,"pay":90,"desc":"Bring 3 bandages for the clinic. Search Flower Meadow."},
+	"order:repair":{"name":"Bridge repairs","item":"nails","qty":5,"pay":125,"desc":"Bring 5 nails for the bridge crew. Check the Old Logging Camp."},
+	"order:relay":{"name":"Radio relay","item":"circuit_board","qty":1,"pay":165,"desc":"Bring 1 circuit board for the radio. Check the crashed helicopter."},
+	"order:water":{"name":"Clean water","item":"water","qty":3,"pay":75,"desc":"Bring 3 water bottles for the survivors. Search Mirror Lake."}
+}
+
+static func available_orders(run:Dictionary)->Array:
+	var ids:=ORDERS.keys()
+	var today:=maxi(1,int(run.get("day",1)))
+	return [ids[(today-1)%ids.size()],ids[today%ids.size()]]
+
+# A stack price is the total sale value. An order pays once for the whole delivery.
+static func trade_hint(run:Dictionary,id:String,amount:int)->String:
+	if _sellable(id):
+		return "Sell $%d"%(amount*int(LootTable.ITEMS[id].value))
+	if not run.get("forest_story",{}).get("food_truck_known",false):return ""
+	for key in available_orders(run):
+		var order:Dictionary=ORDERS[key]
+		if order.item!=id or int(run.get("deliveries",{}).get(key,-1))==int(run.day):continue
+		var missing:=int(order.qty)-Carry.count(run,id)
+		return "Order ready" if missing<=0 else "Need %d for order"%missing
+	return ""
+
+
+static func valuables_total(run:Dictionary)->int:
+	var total:=0
+	for id in run.get("items",{}):
+		if _sellable(id):total+=maxi(0,int(run.items[id]))*int(LootTable.ITEMS[id].value)
+	return total
+
 static func sell_id(item_id: String) -> String:
 	return "sell:" + item_id
 
@@ -112,13 +144,19 @@ static func sell_id(item_id: String) -> String:
 
 
 static func item(id: String) -> Dictionary:
+	if ORDERS.has(id):
+		var order:Dictionary=ORDERS[id].duplicate()
+		order.merge({"kind":"order","category":"Orders"})
+		return order
+	if id=="sell:all":
+		return {"name":"All valuables","kind":"bulk","category":"Sell","desc":"Sell every valuable in your bag. Supplies, clothing and equipment stay with you."}
 	if ITEMS.has(id):
 		return ITEMS[id]
 	var p: = id.split(":")
-	if p.size() == 2 and p[0] == "sell" and _sellable(p[1]):
+	if p.size() == 2 and p[0] == "sell" and _single_sale(p[1]):
 		var loot: Dictionary = LootTable.ITEMS[p[1]]
 		return {"name": loot.name, "category": "Sell", "kind": "sell", "item": p[1], 
-			"desc": "Found valuable. The owner pays $%d for each one." % loot.value}
+			"desc": "Sell one. The owner pays $%d for each one." % loot.value}
 	if p.size() == 3 and p[0] == "upg" and GUNS.has(p[1]) and UPGRADES.has(p[2]):
 		var hints: = {
 			"dmg": "+%d%% damage per tier." % int(LoopTuning.UPGRADE_DMG_PER_TIER * 100), 
@@ -132,6 +170,8 @@ static func item(id: String) -> Dictionary:
 
 
 static func price(run: Dictionary, id: String) -> int:
+	if ORDERS.has(id):return ORDERS[id].pay
+	if id=="sell:all":return valuables_total(run)
 	var it: = item(id)
 	if it.kind == "sell":
 		return LootTable.ITEMS[it.item].value
@@ -147,10 +187,12 @@ static func categories() -> Array:
 
 static func ids_in(category: String, run: Dictionary) -> Array:
 	var out: = []
+	if category=="Orders":return available_orders(run)
 	if category == "Sell":
+		if valuables_total(run)>0:out.append("sell:all")
 		var items: Dictionary = run.get("items", {})
 		for loot_id in items:
-			if _sellable(loot_id) and int(items[loot_id]) > 0:
+			if _single_sale(loot_id) and int(items[loot_id]) > 0:
 				out.append(sell_id(loot_id))
 		return out
 	if category == "Upgrades":
@@ -185,6 +227,14 @@ static func why_not(profile: Profile, run: Dictionary, id: String) -> String:
 	if it.is_empty():
 		return "Not for sale"
 	match it.kind:
+		"order":
+			if not run.get("forest_story",{}).get("food_truck_known",false):return "Rescue Lusth first"
+			if not available_orders(run).has(id):return "Order expired"
+			if int(run.get("deliveries",{}).get(id,-1))==int(run.day):return "Delivered today"
+			if Carry.count(run,it.item)<it.qty:return "Need %d more"%(it.qty-Carry.count(run,it.item))
+			return ""
+		"bulk":
+			return "" if valuables_total(run)>0 else "Nothing to sell"
 		"sell":
 			return "" if int(run.get("items", {}).get(it.item, 0)) > 0 else "None to sell"
 		"gun":
@@ -219,6 +269,19 @@ static func buy(profile: Profile, run: Dictionary, id: String) -> String:
 	if reason != "":
 		return reason
 	var it: = item(id)
+	if it.kind=="order" or it.kind=="bulk":
+		var payout:=price(run,id)
+		if it.kind=="order":
+			run.items[it.item]-=it.qty
+			if run.items[it.item]==0:run.items.erase(it.item)
+			if not run.has("deliveries"):run.deliveries={}
+			run.deliveries[id]=run.day
+		else:
+			for key in run.items.keys():
+				if _sellable(key):run.items.erase(key)
+		profile.coins+=payout
+		profile.save()
+		return ""
 	if it.kind == "sell":
 		_sell(profile, run, it.item)
 		return ""
@@ -255,6 +318,10 @@ static func buy(profile: Profile, run: Dictionary, id: String) -> String:
 	return ""
 
 
+
+# Materials are individually tradable. Bulk sales never empty crafting stock.
+static func _single_sale(id:String)->bool:
+	return _sellable(id) or (LootTable.ITEMS.has(id) and LootTable.ITEMS[id].kind=="material" and LootTable.ITEMS[id].value>0)
 
 static func _sellable(loot_id: String) -> bool:
 	return LootTable.ITEMS.has(loot_id) and LootTable.ITEMS[loot_id].kind == "valuable" and loot_id != "cash"

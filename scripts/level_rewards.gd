@@ -25,10 +25,6 @@ static func payload(level: int, granted: Dictionary = {}) -> Dictionary:
 	rewards.append({"name": "Max health %d" % int(hp), "detail": "The same +%d health per level as before." % int(Profile.HP_PER_LEVEL)})
 	if not granted.is_empty():
 		rewards.append({"name": str(granted.get("name", "Reward")), "detail": str(granted.get("detail", ""))})
-	elif level >= 2:
-		var b: = band_for(level)
-		if not b.is_empty():
-			rewards.append({"name": str(b.name), "detail": str(b.detail)})
 	return {
 		"level": level, 
 		"title": "Still standing", 
@@ -46,6 +42,7 @@ static func grant(run: Dictionary, level: int) -> Dictionary:
 	var bid: = str(b.id)
 	if run.level_rewards_granted.has(bid):
 		return {}
+	var previous:=Carry.capacity(run)
 	if b.has("medicine"):
 		run.medicine = int(run.get("medicine", 0)) + int(b.medicine)
 	if b.has("item"):
@@ -53,7 +50,9 @@ static func grant(run: Dictionary, level: int) -> Dictionary:
 	if b.has("ammo"):
 		run.ammo_reserve = int(run.get("ammo_reserve", 0)) + int(b.ammo)
 	run.level_rewards_granted.append(bid)
-	return b.duplicate(true)
+	var reward:=b.duplicate(true)
+	reward.detail+=" · Pack +%d"%(Carry.capacity(run)-previous)
+	return reward
 
 
 static func ensure_defaults(run: Dictionary) -> void :

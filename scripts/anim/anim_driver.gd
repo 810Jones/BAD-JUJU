@@ -52,7 +52,7 @@ func _chat_open() -> bool:
 func sprint_held() -> bool:
 	if _chat_open():
 		return false
-	var touch_forward: bool = main != null and main.ui != null and main.ui.joystick.visible and main.ui.joystick.is_active() and main.ui.joystick.value.y <= -0.88
+	var touch_forward: bool = main != null and main.ui != null and main.ui.joystick.is_visible_in_tree() and main.ui.joystick.forward_sprint
 	return touch_sprint or touch_forward or Input.is_key_pressed(KEY_SHIFT)
 
 
@@ -130,6 +130,8 @@ func _process(delta: float) -> void :
 		m.dragging = bool(w.get("dragging", false))
 		m.emote_t = 1.0
 		var depth: = Locomotion.SWIM_DEPTH if st in [Locomotion.State.SWIM, Locomotion.State.TREAD, Locomotion.State.DROWN] else 0.0
+		if depth > 0.0:
+			depth = maxf(depth, WaterQuery.depth_at(get_tree(), p.position))
 		m.tick(delta, spd > 0.1, depth)
 		if st == Locomotion.State.DROWN:
 			m.breath = 0.0

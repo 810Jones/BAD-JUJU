@@ -9,13 +9,16 @@ const SOLO_REPAIR: = 18.0
 const REPAIR_RANGE: = 4.2
 const PART_RANGE: = 1.7
 var lab:=preload("res://way/jones_lab.gd").new()
+var drain := SchoolDrain.new()
 const Ravine = preload("res://way/farangi.gd")
-const CAMP: = PineForestBase.ORIGIN + PineForestBase.CLEARING
-const TOWER: = Vector3(-329, 0, -24)
-const REPAIR_AT: = Vector3(-324, 0, -22)
+# Story spots stand at named places on the player map. Heights come from the ground.
+const MAP: = Vector3(PineForestBase.MAP_OFFSET.x, 0, PineForestBase.MAP_OFFSET.z)
+const CAMP: = MAP + Vector3(275, 0, 301)      # Fylakas, the ranger station
+const TOWER: = MAP + Vector3(286, 86, 37)      # Pyrgos, the radio tower
+const REPAIR_AT: = MAP + Vector3(281, 86, 41)
 const PARTS: Array[Vector3] = [
-	Vector3(-300, 0, -96), Vector3(-332, 0, -48), Vector3(-276, 0, -28), 
-	Vector3(-352, 0, -110), Vector3(-220, 0, -58), 
+	MAP + Vector3(262, 0, 352), MAP + Vector3(182, 0, 340), MAP + Vector3(242, 0, 388), 
+	MAP + Vector3(160, 0, 105), MAP + Vector3(380, 0, 306), 
 ]
 
 
@@ -27,6 +30,7 @@ var card: PanelContainer
 var speaker_label: Label
 var line_label: Label
 var choice_box: GridContainer
+const GUIDE_SIZE:=9
 var tutorial_card: PanelContainer
 var tutorial_label: Label
 var tutorial_next: Button
@@ -48,6 +52,8 @@ static func attach(game: Node) -> void :
 	if game.get_node_or_null("ForestStory") != null:
 		var existing = game.get_node("ForestStory")
 		if existing.dialogue_light: existing.dialogue_light.visible=false
+		existing._clear_guide_route()
+		existing.tutorial_origin=Vector3.INF
 		existing.announced = -1
 		existing._spawn_jones()
 		existing._clear_choices()
@@ -63,6 +69,11 @@ static func attach(game: Node) -> void :
 		existing.fade.visible=false
 		game.remove_meta("forest_lock")
 		game.remove_meta("forest_cam")
+		# A loaded game always starts outdoors.
+		game.remove_meta("jones_lab")
+		game.remove_meta("school_drain")
+		existing.lab.visible=false
+		existing.drain.visible=false
 		if StoryState.has_watch(game.run): existing._begin_after_opening()
 		return
 	ensure(game.run)
@@ -158,7 +169,13 @@ static func ensure(run: Dictionary) -> Dictionary:
 		got.append(on)
 	st["got"] = got
 	st["repair"] = clampf(float(st.get("repair", 0.0)), 0.0, 1.0)
-	st.tutorial_stage = clampi(int(st.get("tutorial_stage", 0)), 0, 7)
+	# Keep the old seven-step guide at the same lesson after inserting
+	# two scavenging lessons. Completed and skipped guides stay closed.
+	var lesson:=int(st.get("tutorial_stage",0))
+	if not st.get("supply_guide",false):
+		if lesson>=2:lesson+=2
+		st.supply_guide=true
+	st.tutorial_stage=clampi(lesson,0,GUIDE_SIZE)
 	run["forest_story"] = st
 	return st
 
@@ -176,7 +193,11 @@ static func self_check() -> bool:
 	if objective_from(st, lines) != "Radio parts 5/5":
 		return false
 	var old: = {"day": 3, "look_chosen": true}
-	if str(ensure(old).step) != "campaign":
+	# A save from before the watch handoff meets Jones first. One with the watch carries on.
+	if str(ensure(old).step) != "pending":
+		return false
+	var met: = {"day": 3, "story": {"watch": true}}
+	if str(ensure(met).step) != "campaign":
 		return false
 	return true
 
@@ -201,6 +222,8 @@ static func _node(game: Node) -> ForestStory:
 func _ready() -> void :
 	lab.game=game
 	game.add_child(lab)
+	drain.game=game
+	game.add_child(drain)
 	var cage:Node3D=Ravine.LIFT.instantiate()
 	cage.name="MineLift"
 	lab.add_child(cage)
@@ -228,11 +251,18 @@ func _ready() -> void :
 
 
 func _process(delta:float) -> void:
-	route_label.get_parent().visible = game.mode == "play"
+	var trading:bool=game.mode=="shop" and not game.shop_interior
+	route_label.get_parent().visible = game.mode == "play" or trading
+	if trading:food_truck.visible=true
+	if shop_sign:shop_sign.visible=not trading
 	if game.mode=="menu" and game.has_meta("jones_lab"):
 		game.remove_meta("jones_lab")
 		lab.visible=false
 		game.player.floor_constant_speed=false
+		game.ui.minimap.visible=true
+	if game.mode=="menu" and (drain.visible or game.has_meta("school_drain")):
+		game.remove_meta("school_drain")
+		drain.visible=false
 		game.ui.minimap.visible=true
 	if game.mode != "play" or game.run.is_empty() or game.ui.loading_hold:
 		if basement and game.mode == "menu":
@@ -240,27 +270,35 @@ func _process(delta:float) -> void:
 		if route_label:
 			route_label.visible = false
 		if tutorial_card:
-			tutorial_card.visible = false
+			_hide_guide()
 		announced = -1
 		return
 	if game.has_meta("jones_lab") and not game.has_meta("riding_lift"):
 		route_label.visible=false
-		tutorial_card.visible=false
+		_hide_guide()
 		game.ui.minimap.visible=false
 		var display:=StoryDirector.of(game)._tracker
 		display.visible=_dialogue_kind=="" and game.profile.settings.get("show_objective",true)
 		display.text=["MIKLAT   /   REFUGE\nLeft • workbench     Right • stairs","MIKLAT   /   LABORATORY\nUse the east landing to change levels","MIKLAT   /   LOOKOUT\nWest landing • mine lift"][lab.floor_index()]
 		return
+	if game.has_meta("school_drain"):
+		route_label.visible=false
+		_hide_guide()
+		game.ui.minimap.visible=false
+		var sign_ := StoryDirector.of(game)._tracker
+		sign_.visible=game.profile.settings.get("show_objective",true)
+		sign_.text="STORM DRAIN\nWade through to the daylight"
+		return
 	if game.has_meta("riding_lift"):
 		StoryDirector.of(game)._tracker.visible=false
-		tutorial_card.visible=false
+		_hide_guide()
 		return
 	var st := ensure(game.run)
 	if st.step == "pending" and _dialogue_kind == "":
 		_open_dialogue("jones_intro")
 	_tutorial_tick(st)
 	if generator_model:
-		generator_model.visible = bool(st.get("generator_unlocked", false))
+		generator_model.visible = _generator_shown(st)
 	if jones:
 		jones.visible = not bool(st.get("jones_departed", false)) and st.chapter <= 3 and st.step != "complete"
 	if _dialogue_kind != "" or st.step != "campaign":
@@ -290,7 +328,7 @@ func _process(delta:float) -> void:
 		final_tracker.visible = needs_school and game.profile.settings.get("show_objective", true)
 		if needs_school:
 			_mark_route(SCHOOL, "Abandoned school")
-			final_tracker.text = "Deep Forest secured\nFind the school • Inspect the flood valve" + trail_hint
+			final_tracker.text = "Deep Forest secured\nFind the school • Open the flood valve" + trail_hint
 	if st.step == "campaign" and not game.run.get("downed",false):
 		_campaign(delta,st)
 	elif st.step == "cutscene":
@@ -376,7 +414,7 @@ func _show_step(step: String) -> void :
 			_jones_quiet()
 
 
-const SCHOOL := Vector3(-322, 0, 22)
+const SCHOOL := MAP + Vector3(65.08, -9.8, 404.9)      # the door; the building is in way/park_sites.gd
 var basement: Node3D
 var school_floor := 0
 
@@ -387,33 +425,69 @@ func _school_room(level: int) -> void:
 	basement.name = "SchoolBasement"
 	game.add_child(basement)
 	school_floor = level
-	var origin := SCHOOL - Vector3.UP * (12 + level * 4)
-	basement.position = origin
-	var source := "boiler" if level == 3 else "classroom"
-	var room := load("res://assets/env/models/tevy/" + source + ".glb") as PackedScene
-	if not room:
-		_leave_school()
-		return
-	basement.add_child(room.instantiate())
-	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(0, 2.4, 0)
-	lamp.omni_range = 10
-	lamp.light_energy = 1.1
-	lamp.light_color = Color("c3d6ed") if level == 3 else Color("ffd69a")
-	basement.add_child(lamp)
+	drain.visible = level == 3
 	game.ui.visible = false
-	var eye: Vector3 = origin + [Vector3(-2.6, 2.5, 3.4), Vector3(3.1, 2.6, 2.8), Vector3(3.9, 2.5, 3.3)][level - 1]
-	var focus: Vector3 = origin + [Vector3(-1.5, 0.3, -2.6), Vector3(-2.4, 0.2, -1.4), Vector3(-2.5, 0.2, 0)][level - 1]
+	if level == 3:
+		var open := bool(game.run.get("school_passed",false))
+		drain.set_level(SchoolDrain.DRAINED if open else SchoolDrain.FULL)
+		_drain_shot(open)
+	else:
+		var origin := SCHOOL - Vector3.UP * (24 + level * 4)
+		basement.position = origin
+		var shot:=stage_school_floor(basement,level)
+		_hold_shot(origin+shot[0],origin+shot[1])
+	_open_dialogue("school")
+
+static func stage_school_floor(room:Node3D,level:int)->Array[Vector3]:
+	var archive:=level==2
+	var scene:=preload("res://way/frontier/cold-war-bunker-control-room.glb") if archive else preload("res://assets/env/models/tevy/classroom.glb")
+	room.add_child(scene.instantiate())
+	if not archive:SetPiece.weather(room,Color(.38,.4,.37))
+	var lamp:=OmniLight3D.new()
+	lamp.position=Vector3(0,2.4,0)
+	lamp.omni_range=6 if archive else 10
+	lamp.light_energy=.85 if archive else .68
+	lamp.light_color=Color("bcced5") if archive else Color("ffd69a")
+	room.add_child(lamp)
+	if archive:return [Vector3(1.1,1.65,1.55),Vector3(-.45,1.15,-1.7)]
+	return [Vector3(-2.6,2.5,3.4),Vector3(-1.5,.3,-2.6)]
+
+func _hold_shot(eye:Vector3, focus:Vector3) -> void:
 	game.set_meta("forest_cam", [eye, focus])
 	game.camera.position = eye
 	game.cam_look = focus
 	game.camera.look_at(focus)
-	_open_dialogue("school")
+
+# The valve above the floodwater, or the drain that the falling water uncovers.
+func _drain_shot(open:bool) -> void:
+	if open: _hold_shot(SchoolDrain.ORIGIN+Vector3(.9,2.5,-2.2),SchoolDrain.ORIGIN+Vector3(0,1.3,7))
+	else: _hold_shot(SchoolDrain.ORIGIN+Vector3(3.6,3.45,2.6),SchoolDrain.ORIGIN+Vector3(-2,2.7,-1.9))
+
+func _wade_in() -> void:
+	_leave_school()
+	drain.enter()
+
+func _through_dark(move:Callable) -> void:
+	if game.has_meta("forest_lock"): return
+	game.set_meta("forest_lock",true)
+	fade.visible=true
+	fade.color=Color.TRANSPARENT
+	var dim := create_tween()
+	dim.tween_property(fade,"color:a",1.0,.35)
+	await dim.finished
+	game.remove_meta("forest_lock")
+	move.call()
+	_save()
+	var lift := create_tween()
+	lift.tween_property(fade,"color:a",0.0,.5)
+	await lift.finished
+	fade.visible=false
 
 func _leave_school() -> void:
 	if basement:
 		basement.queue_free()
 		basement = null
+	drain.visible = game.has_meta("school_drain")
 	game.remove_meta("forest_cam")
 	game.ui.visible = true
 	game._frame_camera("play")
@@ -421,14 +495,78 @@ func _leave_school() -> void:
 	game.cam_look = game.cam_target
 	_close_dialogue()
 
+func _open_demo_end() -> void:
+	ensure(game.run).demo_end_seen = true
+	_save()
+	var title := Label.new()
+	title.name = "DemoTitle"
+	title.text = "BAD JUJU"
+	title.add_theme_font_override("font",speaker_label.get_theme_font("font"))
+	title.add_theme_font_size_override("font_size",56 if get_viewport().get_visible_rect().size.x < 500 else 96)
+	title.add_theme_color_override("font_color",OmjIntro.C_GLOW)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title.anchor_bottom = .6
+	fade.add_child(title)
+	fade.color = Color(0,0,0,.88)
+	fade.visible = true
+	_open_dialogue("demo_end")
+
+func _close_demo_end(to_menu:bool) -> void:
+	fade.visible = false
+	fade.get_node("DemoTitle").queue_free()
+	_close_dialogue()
+	if to_menu: game._quit_to_menu()
+
 func _inspect_school() -> void:
 	var st := ensure(game.run)
 	st.school_searched = maxi(int(st.get("school_searched",0)), school_floor)
 	if school_floor == 3:
 		game.on_school_passed()
 		game._update_markers()
+		_drain_shot(true)
+		drain.lower()
 	_save()
 	_show_dialogue_root()
+
+func _generator_shown(st:Dictionary) -> bool:
+	return int(st.chapter) >= 5 and not Ravine.active(game.run)
+
+func _can_wait(st:Dictionary) -> bool:
+	if st.step != "campaign" or st.chapter != 6 or not st.get("radio_heard",false): return false
+	if game.cycle.phase != "day" or game.player.position.distance_to(game.world.on_terrain(CAMP)) > 6: return false
+	return _near(6,0) and _wait_threats()==0
+
+func _wait_threats()->int:
+	var threats:=0
+	for z in game.zombies:
+		if not z.dead and z.position.distance_squared_to(game.player.position)<256.0:
+			threats+=1
+	return threats
+
+func _camp_day_hint()->String:
+	if not _near(6,0) or game.player.position.distance_to(game.world.on_terrain(CAMP))>6:
+		return "Reach camp to wait for nightfall"
+	var threats:=_wait_threats()
+	if threats>0:return "Clear %d infected within 16 m to wait"%threats
+	return "Wait here or explore until nightfall"
+
+func _wait_for_night() -> void:
+	game.set_meta("forest_lock",true)
+	fade.visible=true
+	fade.color=Color.TRANSPARENT
+	var dim:=create_tween()
+	dim.tween_property(fade,"color:a",1.0,.6)
+	await dim.finished
+	game.cycle.t=game.cycle.length()-1.0
+	await get_tree().create_timer(1.2).timeout
+	var lift:=create_tween()
+	lift.tween_property(fade,"color:a",0.0,.8)
+	await lift.finished
+	fade.visible=false
+	game.remove_meta("forest_lock")
+	_save()
 
 func _jones_site() -> Vector3:
 	if not Ravine.active(game.run): return CAMP
@@ -440,6 +578,9 @@ func _prompt() -> String:
 	if _dialogue_kind != "":
 		return ""
 	if game.has_meta("jones_lab"):return lab.prompt()
+	if game.has_meta("school_drain"):return drain.prompt()
+	if game.run.get("school_passed",false) and st.step=="complete" and Land.plan(game.player.position).distance_to(Marsh.OUTFALL)<3.2:
+		return "Enter the storm drain"
 	if Ravine.active(game.run) and game.player.position.distance_to(Ravine.LAIR)<5.0:
 		if st.get("rendezvous",false):return "Report to Jones"
 		if st.chapter==3 and not st.get("jones_departed",false):return "Bring the parts to Jones"
@@ -450,7 +591,7 @@ func _prompt() -> String:
 			return "Ride mine lift"
 	if st.get("rendezvous",false) and game.player.position.distance_to(Ravine.LAIR)<5:
 		return "Report to Jones"
-	if st.get("school_known",false) and game.player.position.distance_to(SCHOOL) <= 6:
+	if st.get("school_known",false) and game.player.position.distance_to(SCHOOL) <= 3.2 and game.player.position.z >= SCHOOL.z-2.8:
 		return "Enter abandoned school"
 	if st.step == "campaign" and st.chapter == 3 and not bool(st.get("jones_departed", false)) :
 		return "Speak to Agent Jones" if game.player.position.distance_to(_jones_site()) < 6.0 else ""
@@ -459,6 +600,7 @@ func _prompt() -> String:
 	if bool(st.get("food_truck_known", false)) and game.player.position.distance_to(FOOD_TRUCK) < 5.0:
 		return "Enter food truck gun shop"
 	if st.step == "campaign" and _near(st.chapter,st.count):
+		if _can_wait(st): return "Wait for nightfall"
 		return _action(st.chapter,st.count)
 	return ""
 
@@ -479,6 +621,12 @@ func _interact() -> bool:
 			"Rest • Save • Craft":_open_dialogue("workbench")
 			"Use catwalk access","Lift controls":_open_dialogue("decks")
 		return true
+	if game.has_meta("school_drain"):
+		if _prompt()!="": _through_dark(drain.leave.bind(_prompt()=="Wade out to the swamp"))
+		return true
+	if _prompt()=="Enter the storm drain":
+		_through_dark(drain.enter.bind(true))
+		return true
 	if _prompt() in ["Enter Jones’s lair","Report to Jones","Bring the parts to Jones"]:
 		var entry:=_prompt()
 		lab.enter()
@@ -498,6 +646,9 @@ func _interact() -> bool:
 		return true
 	if _prompt() == "Speak to Agent Jones":
 		_open_dialogue("jones_departure")
+		return true
+	if _prompt() == "Wait for nightfall":
+		_wait_for_night()
 		return true
 	if _prompt() == "Talk to Lusth":
 		_open_dialogue("lusth_social")
@@ -644,14 +795,21 @@ func _place_world() -> void :
 	root.add_child(route_label)
 	game.add_child(root)
 	generator_model = _mesh(root, "factory/machine", "StoryGenerator", CAMP + Vector3(6.2, 0, -3.4), 0.4, 0.75)
-	generator_model.visible = bool(ensure(game.run).get("generator_unlocked", false))
+	generator_model.visible = _generator_shown(ensure(game.run))
+	if generator_model.mesh:
+		var casing := Cc0Surfaces.copy("rusty_metal")
+		casing.albedo_color = Color("6d7462")
+		generator_model.material_override = casing
 	beacon = OmniLight3D.new()
 	beacon.position = GEN + Vector3.UP * 2
 	beacon.light_color = Color("ffb45e")
 	beacon.omni_range = 9
 	root.add_child(beacon)
 	beacon.visible = false
-	actor = _mesh(root,"pirate/crate","Evidence",PACK,0,1)
+	actor = preload("res://assets/cc0/models/wooden_crate_01/wooden_crate_01_1k.gltf").instantiate()
+	actor.name = "Evidence"
+	actor.position = PACK
+	root.add_child(actor)
 	actor.visible = false
 	lusth = Player.new()
 	lusth.name = "Lusth"
@@ -681,7 +839,7 @@ func _place_world() -> void :
 				enamel.albedo_color *= Color(.39,.32,.29)
 				trailer.set_surface_override_material(i,enamel)
 		trailer.create_trimesh_collision()
-	var shop_sign: = Label3D.new()
+	shop_sign = Label3D.new()
 	shop_sign.text = "LUSTH’S   /   GUNS + AMMO"
 	shop_sign.position = Vector3(0, 3.5, 0)
 	shop_sign.visibility_range_end=38
@@ -695,7 +853,6 @@ func _place_world() -> void :
 	lamp.omni_range=7
 	food_truck.add_child(lamp)
 	food_truck.visible = false
-	_mesh(root,"pirate/boat-row-small","GroundedSkiff",REPAIR_AT+Vector3(5,0,7),0.65,1.6)
 	_mesh(root,"survival/signpost","Quarantine",NEST+Vector3(4,0,-3),0.3,1.4)
 	var warning := Label3D.new()
 	warning.text = "ARMY SURVEY  /  06\nWATER UNSAFE"
@@ -705,8 +862,6 @@ func _place_world() -> void :
 	warning.modulate = Color("e9bd75")
 	warning.visibility_range_end = 9
 	root.add_child(warning)
-	_mesh(root,"car/truck","SupplyTruck",TRUCK,0.4,1.0)
-	_mesh(root,"car/truck","MedicalTruck",TRUCK2,-0.6,1.0)
 	for prop in root.get_children():
 		if prop != route_label:
 			var offset:float = prop.position.y
@@ -797,12 +952,6 @@ func _build_ui() -> void :
 	box.add_child(choice_box)
 	get_viewport().size_changed.connect(_fit_dialogue_card)
 	tutorial_card = PanelContainer.new()
-	tutorial_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	tutorial_card.offset_left = -210
-	tutorial_card.offset_right = 210
-	tutorial_card.offset_top = 65
-	tutorial_card.offset_bottom = 65
-	tutorial_card.grow_vertical = Control.GROW_DIRECTION_END
 	tutorial_card.add_theme_stylebox_override("panel", _story_box(OmjIntro.C_BG, OmjIntro.C_EDGE, 10))
 	tutorial_card.visible = false
 	layer.add_child(tutorial_card)
@@ -832,6 +981,7 @@ func _build_ui() -> void :
 	bar_wrap.offset_bottom = -64
 	bar_wrap.visible = false
 	layer.add_child(bar_wrap)
+	_fit_dialogue_card()
 	bar_label = Label.new()
 	bar_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar_wrap.add_child(bar_label)
@@ -868,57 +1018,107 @@ func _fit_dialogue_card() -> void:
 	card.offset_top = card.offset_bottom
 	line_label.custom_minimum_size.x = maxf(140.0, w - 40.0)
 	choice_box.columns = 1 if vp.x < 500 else 2
-	if tutorial_card:
-		var tw: float = minf(420.0, vp.x - 24.0)
-		tutorial_card.offset_left = -tw * 0.5
-		tutorial_card.offset_right = tw * 0.5
 
+
+var guide_cache:LootMarker
+
+func _clear_guide_route() -> void:
+	if is_instance_valid(guide_cache) and not game.run.has("supply_pin") and game.ui.minimap.supply_target==guide_cache.position:
+		game.ui.minimap.supply_target=Vector3.INF
+	guide_cache=null
+
+func _guide_to_cache() -> void:
+	# Loose drops and unnamed containers do not create journal entries.
+	if not is_instance_valid(guide_cache) or not game.loot._same_region(guide_cache):
+		_clear_guide_route()
+		var nearest:=INF
+		for marker:LootMarker in game.loot._loot_markers():
+			if marker.cache_name.is_empty():continue
+			if marker.searched_day>=0 and not marker.contents.any(func(f):return not f.get("stored",false)):continue
+			if not game.loot._same_region(marker):continue
+			var distance:float=game.player.position.distance_squared_to(marker.position)
+			if distance<nearest:
+				nearest=distance
+				guide_cache=marker
+	if not is_instance_valid(guide_cache):return
+	if guide_cache.searched_day>=0 and not guide_cache.contents.any(func(f):return not f.get("stored",false)):
+		_clear_guide_route()
+		return
+	if not game.run.has("supply_pin") and game.ui.minimap.supply_target!=guide_cache.position:
+		game.ui.minimap.supply_target=guide_cache.position
+
+
+func _hide_guide() -> void:
+	tutorial_card.visible=false
+	game.ui.play_hud.guide_up=false
 
 func _tutorial_tick(st: Dictionary) -> void:
 	if tutorial_card == null:
 		return
 	var stage: int = int(st.tutorial_stage)
-	tutorial_card.visible = stage < 7 and st.step == "campaign" and _dialogue_kind == "" and game.mode == "play" and not game.ui.loading_hold
+	tutorial_card.visible = stage < GUIDE_SIZE and not game.ui.play_hud.urgent_notice() and not game.ui.loot_panel.visible and st.step == "campaign" and _dialogue_kind == "" and game.mode == "play" and not game.ui.loading_hold and not game.ui.more_open
+	game.ui.play_hud.guide_up = tutorial_card.visible
 	if not tutorial_card.visible:
 		return
+	var strip: Rect2 = game.ui.play_hud.top_strip()
+	tutorial_card.position = strip.position
+	tutorial_card.size = Vector2(strip.size.x, 0)
+	var touch: bool = game.ui.touch_controls
 	var hints: Array[String] = [
-		"Move along the trail with W A S D or the left movement control.",
-		"Sprint with Shift or push the phone movement control fully forward.",
-		"Swing the bat with left click, Space, or the attack control.",
-		"Defeat the nearby infected. Watch the mission count at the upper left.",
-		"Use E or the Interact control when an action prompt appears. Follow the marked objective.",
-		"The orange marker on your watch points to your next objective.",
-		"If you fall, recover your marked gear bag. Escape or the gear button pauses the game."
+		"Push the stick to move along the trail." if touch else "Move along the trail with W A S D.",
+		"Push the stick fully forward to sprint. Tap crouch to sneak past roamers." if touch else "Hold Shift to sprint. Press C to sneak past roamers.",
+		"Walk up to a glowing crate. Choose “Take what fits” to avoid overloading your pack.",
+		"Bag → Supplies → Routes. Pick a trip, then take fresh loot at the cyan ring." if touch else "I → Supplies → Routes. Pick a trip, then take fresh loot at the cyan ring.",
+		"Face an infected up close. Hold the bat button to land a swing." if touch else "Face an infected up close. Hold left click or Space to land a swing.",
+		"Defeat the nearby infected. The count is in the objective at the top left.",
+		("Tap the button that appears" if touch else "Press E when a prompt appears") + " to use things. The arrow by the objective points the way.",
+		"Orange marks your objective. Yellow rings show infected investigating noise. Break sight and move quietly.",
+		"If you fall, recover your marked gear bag. Tap the gear icon to pause." if touch else "If you fall, recover your marked gear bag. Escape pauses the game."
 	]
-	tutorial_label.text = "FIELD GUIDE %d/7  •  %s" % [stage + 1, hints[stage]]
-	tutorial_next.text = "Got it" if stage >= 4 else "Next"
+	# Keep existing saves on their original lesson order.
+	var lesson:int=[0,4,5,1,2,3,6,7,8][stage] if st.get("combat_first",false) else stage
+	tutorial_label.text = "FIELD GUIDE %d/%d  •  %s" % [stage + 1, GUIDE_SIZE, hints[lesson]]
+	tutorial_next.text = "Got it" if stage >= 6 else "Next"
 	if tutorial_origin == Vector3.INF:
 		tutorial_origin = game.player.position
 	var done: bool = false
-	match stage:
+	match lesson:
 		0: done = game.player.position.distance_to(tutorial_origin) >= 3.0
 		1: done = game.player.motion.sprinting
-		2: done = float(game.run.get("fire_cd", 0.0)) > 0.0
-		3: done = st.chapter >= 1
+		2:
+			done = st.get("collected_cache",false) or game.run.get("outings",{}).get("completed",0)>0
+			if not done and not game.run.has("supply_pin"):_guide_to_cache()
+			if not done and not game.run.has("supply_pin") and is_instance_valid(guide_cache):
+				var metres:=roundi(game.player.position.distance_to(guide_cache.position))
+				tutorial_label.text="FIELD GUIDE %d/%d  •  %s · %d m\nFollow the cyan ring. Choose “Take what fits”."%[stage+1,GUIDE_SIZE,guide_cache.cache_name,metres]
+		3:
+			var trips:Dictionary=game.run.get("outings",{})
+			done=int(trips.get("completed",0))>0
+			if not done and trips.has("active"):
+				tutorial_label.text="FIELD GUIDE %d/%d  •  %s\nTake fresh loot there to unlock watch upgrades."%[stage+1,GUIDE_SIZE,trips.active.site]
+		4: done = st.chapter>0 or st.count>0 or st.get("landed_melee",false)
+		5: done = st.chapter >= 1 or st.get("rendezvous",false)
 	if done:
 		_tutorial_advance()
 
 
 func _tutorial_advance() -> void:
+	_clear_guide_route()
 	if game == null or game.run.is_empty():
 		return
 	var st: Dictionary = ensure(game.run)
-	st.tutorial_stage = mini(7, int(st.tutorial_stage) + 1)
+	st.tutorial_stage = mini(GUIDE_SIZE, int(st.tutorial_stage) + 1)
 	if tutorial_card:
-		tutorial_card.visible = false
+		_hide_guide()
 	_save()
 
 
 func _tutorial_skip() -> void:
+	_clear_guide_route()
 	if game == null or game.run.is_empty():
 		return
-	ensure(game.run).tutorial_stage = 7
-	tutorial_card.visible = false
+	ensure(game.run).tutorial_stage = GUIDE_SIZE
+	_hide_guide()
 	_save()
 
 
@@ -953,21 +1153,22 @@ func _save() -> void :
 const Case = preload("res://scripts/story/case_file.gd")
 const TITLES = Case.TITLES
 const BRIEF = Case.BRIEF
-const TRUCK = Vector3(-299,0,-104)
-const TRUCK2 = Vector3(-316,0,-40)
-const HELI = Vector3(-314,0,-16)
+const TRUCK = MAP + Vector3(380,0,306)       # Telos, the parking lot at Road's End
+const TRUCK2 = MAP + Vector3(262,0,353)      # the campsite south of the ranger station
+const HELI = MAP + Vector3(160,0,106)        # Ptosi, the Fallen Bird
 const GATE = CAMP + Vector3(0,0,-7)
-const PACK = Vector3(-332,0,-48)
+const PACK = MAP + Vector3(182,0,340)        # Horvot, the Broken Walls
 const FOOD_TRUCK = PineForestBase.MAP_OFFSET + Vector3(296,70,146)
 const GEN = CAMP + Vector3(6,0,-3)
-const NEST = Vector3(-313,0,-62)
+const NEST = MAP + Vector3(332,0,424)        # above Bolan, the Swallowing Hole
 const GOALS = [2,5,2,2,4,2,1,5,7,3]
-const CHAPTER_PAY = [100,150,200,250,350,450,600,800,1000,1400]
+const CHAPTER_PAY = [100,150,200,250,350,450,550,700,950,1300]
 var cooldown := 0.0
 var beacon: OmniLight3D
 var actor: Node3D
 var lusth: Player
 var food_truck: Node3D
+var shop_sign: Label3D
 var generator_model: Node3D
 var announced := -1
 var route_label: Label3D
@@ -987,7 +1188,7 @@ func _target(i:int,n:int) -> Vector3:
 		3: return TRUCK2 if n == 0 else GATE
 		4: return PACK
 		5: return TRUCK if n == 0 else GEN
-		7: return HELI
+		7: return HELI+Vector3(-2.5,0,1) if n==4 else HELI
 		8: return NEST
 		9: return REPAIR_AT
 	return CAMP
@@ -1008,6 +1209,7 @@ func _action(i:int,n:int) -> String:
 
 func _near(i:int,n:int) -> bool:
 	var d:Vector3 = game.player.position - _target(i,n)
+	if i==7 and n==4:return Vector2(d.x,d.z).length()<=2.65
 	return Vector2(d.x,d.z).length() <= (7.0 if i == 7 else 4.5)
 
 func _advance(st:Dictionary) -> void:
@@ -1025,7 +1227,7 @@ func _advance(st:Dictionary) -> void:
 		game.profile.coins += payout
 		if game.bot:
 			game.bot.record("missions", payout)
-		game.ui.toast("%s complete • +$%d" % [TITLES[i], payout])
+		game.ui.toast("%s complete • +$%d" % [TITLES[i], payout] + (" · Medic pouch +4" if i==2 else ""))
 		game._update_hud()
 		if i == 5:
 			st.generator_unlocked = true
@@ -1059,7 +1261,7 @@ func _search() -> bool:
 		2:
 			if Ravine.active(game.run):
 				st.lift_parts = n+1
-				game.ui.toast("Lift relay recovered • 1/2" if n==0 else "Lift fuse recovered • 2/2")
+				game.ui.toast("Lift relay · Ration pouch +6 capacity" if n==0 else "Lift fuse · Medic pouch +4 capacity")
 			if n == 0: game.run.food += 3
 			else:
 				game.run.medicine += 2
@@ -1204,21 +1406,28 @@ func _show_dialogue_root() -> void:
 			var st := ensure(game.run)
 			var searched := int(st.get("school_searched",0)) >= school_floor
 			speaker_label.text = "ABANDONED SCHOOL • B%d" % school_floor
-			var descriptions := ["A class roster lies on the teacher’s desk.", "A ledger sits among the classroom records.", "Black water seeps through the boiler room drain."]
-			var clues := ["The last class was sent downstairs. Someone circled the basement archive.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "Seven rings mark the valve. The flooded passage leads to the swamp."]
+			var descriptions := ["A class roster lies on the teacher’s desk.", "A survey ledger lies beside the flood controls.", "The lower level is flooded to the pipes. One red valve is still above the water."]
+			var clues := ["The last class was sent downstairs. Someone circled the survey room on B2.", "The engineers stored the marsh survey here. The ledger lists a flood valve on B3.", "The water drops to your waist. Behind it, an old storm drain runs out toward the swamp."]
 			line_label.text = clues[school_floor-1] if searched else descriptions[school_floor-1]
 			if not searched:
-				_dialogue_choice(["Read roster", "Read ledger", "Inspect flood valve"][school_floor-1], _inspect_school)
+				_dialogue_choice(["Read roster", "Read ledger", "Open flood valve"][school_floor-1], _inspect_school)
 			elif school_floor < 3:
 				_dialogue_choice("Descend to B%d" % (school_floor+1), _school_room.bind(school_floor+1))
+			elif searched:
+				_dialogue_choice("Wade into the drain", _wade_in)
 			if school_floor > 1:
 				_dialogue_choice("Go up one floor", _school_room.bind(school_floor-1))
 			_dialogue_choice("Return outside", _leave_school)
+		"demo_end":
+			speaker_label.text = "THE MARSH IS SEALED"
+			line_label.text = "Seven rings, seven locks, and somebody to watch them. That is the end of the story for now. Thanks for playing."
+			_dialogue_choice("Keep exploring", _close_demo_end.bind(false))
+			_dialogue_choice("Main menu", _close_demo_end.bind(true))
 		"lusth":
 			speaker_label.text = "LUSTH"
-			line_label.text = "Jones sent you? I thought the infected had me. Thanks for coming."
+			line_label.text = "Easy with that bat. I’m still breathing. Name’s Lusth. See that food truck up on Burned Heights? That’s my gun shop."
 			_dialogue_choice("Are you hurt?", _dialogue_reply.bind("Shaken, but I can walk. We should move before more of them find us."))
-			_dialogue_choice("Who are you?", _dialogue_reply.bind("Lusth. I run a little gun shop out of an old food trailer. Or I did, before I got stranded out here."))
+			_dialogue_choice("Where’s the truck?", _truck_directions)
 			_dialogue_choice("What about the radiation?", _dialogue_reply.bind("Keep an eye on your watch. The radiation keeps moving, and these trails won't stay safe forever."))
 			_dialogue_choice("Let's get you back.", _finish_lusth)
 		"lusth_social":
@@ -1229,10 +1438,10 @@ func _show_dialogue_root() -> void:
 			_dialogue_choice("See you later.", _close_dialogue)
 		"radio":
 			speaker_label.text = "OLD MAN JONES • RADIO"
-			line_label.text = "Hello? Someone on this frequency? I thought the radio was dead."
+			line_label.text = "Agent? You left the radio on again. Hang on. I’ve got the batteries right here in my hand. Who’s talking?"
 			_dialogue_choice("Who is this?", _dialogue_reply.bind("Jones. Old Man Jones, they called me. Is that you, Agent? No... your voice is different."))
-			_dialogue_choice("Where are you?", _dialogue_reply.bind("I was near a bell, I think. No, that was before. These woods all sound the same."))
-			_dialogue_choice("Can you hear me?", _dialogue_reply.bind("For now. Keep that radio close. If the signal holds, I can reach you again."))
+			_dialogue_choice("Where are you?", _radio_bell)
+			_dialogue_choice("How do I survive tonight?", _dialogue_reply.bind("Stay near the fire. Twenty-two metres, no farther. Give the watch a full minute in the dark, then hold on till dawn."))
 			_dialogue_choice("Stay on this frequency.", _finish_radio)
 		"jones_departure":
 			speaker_label.text = "AGENT JONES"
@@ -1241,6 +1450,21 @@ func _show_dialogue_root() -> void:
 			_dialogue_choice("What if I need help?", _dialogue_reply.bind("Use the radio. If I can't answer, someone else might. Don't count on a safe place staying safe forever."))
 			_dialogue_choice("I can take it from here.", _finish_jones_departure)
 
+
+func _truck_directions() -> void:
+	_clear_choices()
+	line_label.text="Up by the lookout lift. Bring me what you find out here. I pay for supplies, and there’s fresh work every morning."
+	var label:="Replace my watch pin" if game.run.has("supply_pin") else "Mark the truck on my watch"
+	_dialogue_choice(label,_finish_lusth.bind(true))
+	_dialogue_choice("Ask something else",_show_dialogue_root)
+
+func _radio_bell() -> void:
+	_clear_choices()
+	line_label.text="By the school bell. They’re calling the children in. Wait… there aren’t any children here. Why’s the bell coming from below me?"
+	_dialogue_choice("What’s below the school?",_dialogue_reply.bind("Three flights down. A boiler, a wheel painted red… I told Mara to close it. Did I tell her?"))
+	if game.run.get("army_file",false):
+		_dialogue_choice("I read about the seventh drum.",_dialogue_reply.bind("Don’t say that number on the radio. Six came up. The last one’s still humming out there in the reeds."))
+	_dialogue_choice("Ask something else",_show_dialogue_root)
 
 func _dialogue_reply(reply: String) -> void:
 	_clear_choices()
@@ -1265,19 +1489,31 @@ func _close_dialogue() -> void:
 
 func _take_watch() -> void:
 	StoryState.give_watch(game.run)
-	ensure(game.run).step = "campaign"
+	var st:=ensure(game.run)
+	st.step = "campaign"
 	_close_dialogue()
+	if Ravine.active(game.run) and st.chapter==0:
+		st.combat_first=true
+		# Face south along the ravine, accounting for the shoulder camera offset.
+		game.player.rotation.y=0.0
+		var view:Vector3=Vector3(.35,1.22,-.5)-game.cam_offset
+		game.cam_yaw=-atan2(view.x,view.z)
+		game.cam_pitch=0.16
 	game.player.play("idle")
 	_save()
 
-func _finish_lusth() -> void:
+func _finish_lusth(pin_truck:=false) -> void:
 	var st: Dictionary = ensure(game.run)
+	if st.get("lusth_rescued",false):return
 	st.lusth_rescued = true
 	st.food_truck_known = true
-	game.ui.toast("Lusth marked the food truck gun shop")
+	if pin_truck:
+		game.run.supply_pin=LootFlow.TRUCK_PIN
+		game.ui.minimap.supply_target=game.loot._truck_counter()
 	_close_dialogue()
 	_advance(st)
 	game._update_markers()
+	game.ui.toast("Truck pinned on your watch" if pin_truck else "Gun shop unlocked · Supply journal")
 
 
 func _finish_radio() -> void:
@@ -1456,6 +1692,15 @@ func _ranger(z:Zombie,st:Dictionary,delta:float) -> void:
 			if Vector2(piece.x-z.position.x,piece.z-z.position.z).length()<2: piece.hp=0
 	st.ranger_hp = z.hp
 
+static func _trail_metres(path:PackedVector3Array,start:Vector3,goal:Vector3)->float:
+	if path.size()<2 or path[0].distance_to(start)>4.0 or path[-1].distance_to(goal)>3.0:
+		return -1.0
+	var length:=path[0].distance_to(start)+path[-1].distance_to(goal)
+	for i in range(1,path.size()):
+		length+=path[i-1].distance_to(path[i])
+	return length
+
+
 func _mark_route(at: Vector3, title: String) -> void:
 	var start: Vector3 = game.player.position
 	var distance := start.distance_to(at)
@@ -1472,6 +1717,10 @@ func _mark_route(at: Vector3, title: String) -> void:
 		if distance > 12:
 			var nav: RID = game.get_world_3d().navigation_map
 			var path := PineForestBase.route(nav, start, at)
+			var metres:=_trail_metres(path,start,at)
+			if metres<0:
+				path=PackedVector3Array()
+				metres=distance
 			var remaining := 7.0
 			for idx in range(1, path.size()):
 				var segment := path[idx] - path[idx-1]
@@ -1481,7 +1730,7 @@ func _mark_route(at: Vector3, title: String) -> void:
 				remaining -= segment.length()
 			var offset := next_turn - start
 			var direction: String = ["E","SE","S","SW","W","NW","N","NE"][posmod(roundi(atan2(offset.z,offset.x)*4/PI),8)]
-			trail_hint = "  •  Trail " + direction
+			trail_hint = "  •  %d m %s"%[roundi(metres),direction]
 	route_label.position = next_turn + Vector3.UP * (1.3 if distance > 12 else 3.3)
 	route_label.text = "◆ " + ("Trail" if distance > 12 else title)
 
@@ -1494,9 +1743,6 @@ func _campaign(delta:float,st:Dictionary) -> void:
 	if announced != i:
 		if jones and not bool(st.get("jones_departed", false)):
 			jones.position = game._free_forest_point(_jones_site() + Vector3(-3, 0, 0.2))
-		if i==9 and jones and jones.visible:
-			jones.face(TOWER)
-			jones.set_talk("talk")
 		announced = i
 		cooldown = 0.8
 	beacon.visible = i >= 6
@@ -1550,15 +1796,14 @@ func _campaign(delta:float,st:Dictionary) -> void:
 			return
 		else:
 			watch=0
-			task="Return at night • Hold camp for 60 s"
+			task=_camp_day_hint()
 		st.watch=watch
 	var heading := ""
-	if distance > 4:
+	if distance > 4 and trail_hint.is_empty():
 		heading = "  •  %d m %s" % [roundi(distance), ["E","SE","S","SW","W","NW","N","NE"][posmod(roundi(atan2(diff.z,diff.x)*4/PI),8)]]
 	var label := StoryDirector.of(game)._tracker
 	label.text = "%02d/10  %s\n%s%s" % [i+1,TITLES[i],task,heading + trail_hint]
 	label.visible = game.profile.settings.get("show_objective",true)
-	label.add_theme_font_size_override("font_size",14)
 	if i==6 and (game.cycle.phase!="night" or st.get("brute_sent",false)): return
 	if i==2 and not st.get("crawler_sent",false) and distance<=14:
 		_spawn("walker",_target(2,0)+Vector3(1,0,1),2).make_crawler()
@@ -1573,6 +1818,8 @@ func _campaign(delta:float,st:Dictionary) -> void:
 	var total:int = 3+n-int(st.wave_kills) if i==9 else mini(2 if i <= 1 else 4,limit-n)
 	for k in range(alive,total):
 		var p := at+Vector3(10,0,0).rotated(Vector3.UP,TAU*k/total+i)
+		if i==0 and Ravine.active(game.run) and st.get("combat_first",false):
+			p=at+(Vector3(2,0,9) if k==0 else Vector3(-1,0,12))
 		if game.player.position.distance_to(p)<4: p=at-(p-at)
 		var kind := "runner" if (i>=2 and k==0) else "walker"
 		var ranger:bool = i==9 and n==2 and not st.get("ranger_dead",false) and boss==null and k==alive

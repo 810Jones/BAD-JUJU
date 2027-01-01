@@ -1,12 +1,13 @@
 extends Node3D
 
-# Keep the enclosed terrain on its own navigation island below the lift exit.
-const OFFSET := PineForestBase.MAP_OFFSET + Vector3(520,0,0)
+# The start of the story, down in the ravine that way/land.gd cuts into the Burned Heights.
+# Its walls are too steep to climb. The lift inside Jones's lair is the only way out.
+const OFFSET := PineForestBase.MAP_OFFSET
 const WRECK := OFFSET + Vector3(364,30,116)
-const EVAC := OFFSET + Vector3(351,31,161)
-const SUPPLY := OFFSET + Vector3(361,30,144)
-const MEDICAL := OFFSET + Vector3(331,31,186)
-const LAIR := OFFSET + Vector3(322,31,199)
+const SUPPLY := OFFSET + Vector3(349,30,128)
+const EVAC := OFFSET + Vector3(334,30,151)
+const MEDICAL := OFFSET + Vector3(337,30,177)
+const LAIR := OFFSET + Vector3(322,30,199)
 const CORRIDOR := [WRECK, SUPPLY, EVAC, MEDICAL, LAIR]
 
 static func contains_point(at:Vector3) -> bool:
@@ -14,30 +15,11 @@ static func contains_point(at:Vector3) -> bool:
 	for i in range(1,CORRIDOR.size()):
 		var a:Vector3 = CORRIDOR[i-1]
 		var b:Vector3 = CORRIDOR[i]
-		if Geometry2D.get_closest_point_to_segment(p,Vector2(a.x,a.z),Vector2(b.x,b.z)).distance_to(p) < 16:
+		if Geometry2D.get_closest_point_to_segment(p,Vector2(a.x,a.z),Vector2(b.x,b.z)).distance_to(p) < 14:
 			return true
 	return false
 
-func _ready() -> void:
-	var ground:MeshInstance3D = $CanyonFloor
-	ground.create_trimesh_collision()
-	var body:StaticBody3D = ground.get_child(0)
-	body.collision_layer |= PineForestBase.GROUND
-	body.add_to_group("ravine_ground")
-	var region := NavigationRegion3D.new()
-	var nav := NavigationMesh.new()
-	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-	nav.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
-	nav.geometry_source_group_name = "ravine_ground"
-	nav.cell_size = .5
-	nav.cell_height = .25
-	nav.agent_max_climb = .5
-	nav.agent_radius = .5
-	nav.agent_height = 2.0
-	nav.filter_baking_aabb = AABB(Vector3(303,24,98),Vector3(81,24,119))
-	region.navigation_mesh = nav
-	add_child(region)
-	region.name = "RavineNav"
+const CAVE=preload("res://way/frontier/cave-entrance.glb")
 
 const TOP := PineForestBase.MAP_OFFSET + Vector3(296,70,196)
 
@@ -51,11 +33,14 @@ const DOOR = preload("res://way/frontier/cold-war-bunker-blast-door.glb")
 const EMBERS = preload("res://way/frontier/campfire-ring.glb")
 
 func stock(world:Node3D) -> void:
-	_place(world,CAB,"Wreck",WRECK+Vector3(-8.8,0,3.6),1.94)
+	_place(world,CAB,"Wreck",WRECK+Vector3(-6.1,0,4.5),1.94).position.y-=.25
 	_place(world,PICKUP,"Supply",SUPPLY+Vector3(2.8,0,0),-.32)
-	_place(world,CAB,"Medical",MEDICAL+Vector3(3.7,0,1),-.76)
-	_place(world,CAMP,"Evac",EVAC+Vector3(6,0,2),-1.1)
-	_place(world,DOOR,"LairEntry",LAIR+Vector3(-2.9,0,4.1),2.55)
+	_place(world,CAB,"Medical",MEDICAL+Vector3(3.9,0,1),-.76).position.y-=.25
+	_place(world,CAMP,"Evac",EVAC+Vector3(-3.5,0,3.5),-1.1)
+	var entry:=_place(world,DOOR,"LairEntry",LAIR+Vector3(-2.6,0,3.7),2.55)
+	var cliff:=_place(world,CAVE,"Limestone",LAIR+Vector3(-6.2,0,9.1),2.55)
+	cliff.global_position=entry.global_position+entry.basis*Vector3(0,-1.56,-4.2)
+	cliff.scale=Vector3(1.45,1.4,1.)
 	var fire := _place(world,EMBERS,"Embers",WRECK+Vector3(-4.6,0,-1.6),.2)
 	_light_ring(fire)
 	var glow := OmniLight3D.new()
@@ -74,7 +59,6 @@ func stock(world:Node3D) -> void:
 		if is_visible_in_tree(): sound.play()
 		else: sound.stop())
 	landing(world,world.get_node("WayThrough"),TOP+Vector3(0,0,-2.5),0)
-	$RavineNav.bake_navigation_mesh(true)
 
 func _place(world:Node3D,scene:PackedScene,label:String,point:Vector3,yaw:float) -> Node3D:
 	var prop:Node3D=scene.instantiate()
@@ -87,7 +71,7 @@ func _place(world:Node3D,scene:PackedScene,label:String,point:Vector3,yaw:float)
 		if scene==EMBERS or not mesh.mesh: continue
 		mesh.create_trimesh_collision()
 		for body in mesh.get_children():
-			if body is StaticBody3D: body.add_to_group("ravine_ground")
+			if body is StaticBody3D: body.add_to_group(World.NAV_GROUP)
 	return prop
 
 const LIFT = preload("res://way/frontier/mine-elevator-cage.glb")

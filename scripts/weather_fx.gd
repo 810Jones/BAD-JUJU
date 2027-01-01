@@ -223,6 +223,33 @@ func _aim_menu_sun() -> void :
 	sun.global_transform = Transform3D(Basis.looking_at(d, Vector3.UP), sun.global_position)
 
 
+var ridge_sky:Sky
+var ridge_material:ShaderMaterial
+var ridge_settings:=Vector3(-1,-1,-1)
+
+func landscape_sky(daylight:float, clarity:float) -> void:
+	if not ridge_sky:
+		var source:=EnvPolyhaven.sky_texture()
+		if not source:return
+		ridge_material=ShaderMaterial.new()
+		ridge_material.shader=preload("res://way/harim_sky.gdshader")
+		ridge_material.set_shader_parameter("panorama",source)
+		ridge_sky=Sky.new()
+		ridge_sky.radiance_size=Sky.RADIANCE_SIZE_32
+		ridge_sky.sky_material=ridge_material
+	if env.sky!=ridge_sky or env.background_mode!=Environment.BG_SKY:
+		if _menu_sky_tw and _menu_sky_tw.is_valid():_menu_sky_tw.kill()
+		env.sky=ridge_sky
+		env.background_mode=Environment.BG_SKY
+	# Quantize updates to avoid rebuilding the sky reflection every frame.
+	var tint:=Color.from_rgba8(env.fog_light_color.r8,env.fog_light_color.g8,env.fog_light_color.b8)
+	var settings:=Vector3((tint.r8<<16)|(tint.g8<<8)|tint.b8,snappedf(clampf(daylight*.75,.025,1.),.025),snappedf(clampf(clarity,.0,1.),.025))
+	if settings==ridge_settings:return
+	ridge_settings=settings
+	ridge_material.set_shader_parameter("haze",tint)
+	ridge_material.set_shader_parameter("exposure",settings.y)
+	ridge_material.set_shader_parameter("visibility",settings.z)
+
 func _apply_forest_sky() -> void :
 	var forest: Node = game.world.get_node_or_null("DeepForest") if game.world else null
 	if forest == null or not forest.has_method("apply"):
@@ -256,7 +283,7 @@ func update(delta: float) -> void :
 	L = _overcast(L)
 	_update_visibility(delta, L)
 	_update_campfires(delta)
-	if not game.has_meta("jones_lab"):
+	if not game.indoors():
 		_update_cold(delta)
 		_update_lightning(delta)
 	_update_precip(delta)
@@ -279,7 +306,7 @@ func update(delta: float) -> void :
 			game.audio.play("thunder", null, _thunder[i].db, 0.1)
 			_thunder.remove_at(i)
 
-	sun.visible=not game.has_meta("jones_lab")
+	sun.visible=not game.indoors()
 	var flash: = flash_level(_flash_t, game.ui.reduced_flash)
 	_sun_base += (L.sun - _sun_base) * k
 	sun.light_energy = _sun_base + 5.0 * flash
@@ -377,7 +404,7 @@ func _update_visibility(delta: float, L: Dictionary) -> void :
 	_fog_tint = Color(tint.r * daylight, tint.g * daylight, tint.b * daylight)
 	var r: = fog_range(_vis)
 	if game.mode == "play" and game.world.pine_soil:
-		r = r.lerp(Vector2(60,510), smoothstep(0.76,1.0,_vis))
+		r = r.lerp(Vector2(32,146), smoothstep(0.76,1.0,_vis))
 	if game.mode == "menu":
 		r = Vector2(16.0, 70.0).lerp(Vector2(4.0, 46.0), menu_rad)
 
@@ -388,6 +415,12 @@ func _update_visibility(delta: float, L: Dictionary) -> void :
 	var pass_fog := 0.0
 	if game.mode=="play" and game.world.pine_soil:
 		var local:Vector3 = game.player.position-PineForestBase.MAP_OFFSET
+		# Open up ridge views and shorten sightlines in wet lowlands.
+		var clear:=smoothstep(.68,1.,_vis)
+		var wet:=smoothstep(.08,.92,Land.swamp(Land.plan(game.player.position)))
+		r=r.lerp(Vector2(44,190),smoothstep(40.,72.,local.y)*clear)
+		r=r.lerp(Vector2(12,76),wet*clear)
+		_fog_tint=_fog_tint.lerp(Color("758174")*daylight,.24*wet)
 		if local.y>60:
 			var dist := Vector2((local.x-296)*.68,local.z-88).length()
 			pass_fog = 1.0-smoothstep(14.,31.,dist)
@@ -395,6 +428,12 @@ func _update_visibility(delta: float, L: Dictionary) -> void :
 			_fog_tint = _fog_tint.lerp(Color("928e84")*daylight,pass_fog)
 	var k: = minf(1.0, delta * (5.0 if pass_fog>.3 else 1.5))
 	env.fog_density = lerpf(0.9, 1.0, 1.0 - _vis)
+	if game.mode=="play" and game.world.pine_soil and not game.indoors() and not preload("res://way/farangi.gd").active(game.run):
+		env.fog_enabled=true
+		env.fog_density=1.
+		landscape_sky(L.sun,_vis*(1.-pass_fog))
+	elif ridge_sky and env.sky==ridge_sky and env.background_mode==Environment.BG_SKY:
+		restore_flat_sky()
 	env.fog_depth_begin = lerpf(env.fog_depth_begin, r.x, k)
 	env.fog_depth_end = lerpf(env.fog_depth_end, r.y, k)
 	if game.ui and game.ui.minimap:
@@ -406,7 +445,7 @@ func is_raining() -> bool:
 
 
 func _update_precip(delta: float) -> void :
-	if game.has_meta("jones_lab") or game.mode != "play" or game.run.is_empty():
+	if game.indoors() or game.mode != "play" or game.run.is_empty():
 		precip = {"kind": "", "level": 0.0, "stage": "", "storm": false, "wind": 0.0}
 	else:
 		precip = Season.precip(game.run.day, game.cycle.phase, game.cycle.frac())
@@ -441,10 +480,9 @@ func _update_cold(delta: float) -> void :
 	if exposure.frostbitten() and not _frostbite_warned:
 		game.ui.toast("Frostbite. Get indoors or to a fire", Color(0.7, 0.85, 1.0))
 	_frostbite_warned = exposure.frostbitten()
-	if hp <= 0:
+	if hp <= 0 or game.protected_from_damage():
 		return
-	if not game.debug_god:
-		game.run.hp -= hp
+	game.run.hp -= hp
 	game.ui.hurt_flash()
 	if game.run.hp <= 0:
 		game._die("cold")
@@ -460,11 +498,10 @@ func _update_lightning(delta: float) -> void :
 	_flash_t = 0.0
 	var d: float = game.player.position.distance_to(strike.point)
 	_thunder.append({"t": thunder_delay(d), "db": 2.0})
-	if not strike.hit:
+	if not strike.hit or game.protected_from_damage():
 		return
 
-	if not game.debug_god:
-		game.run.hp -= WeatherLightning.damage(game.run)
+	game.run.hp -= WeatherLightning.damage(game.run)
 	game.player.avatar.hurt()
 	game.ui.hurt_flash()
 	stun_t = WeatherLightning.STUN
@@ -736,7 +773,7 @@ static func seasonal_leaves(src: Image, season: String) -> Image:
 
 var cinders:Array[Sprite3D]=[]
 func _update_ash() -> void:
-	var outdoors:bool=game.mode=="play" and not game.has_meta("jones_lab") and not game.has_meta("riding_lift")
+	var outdoors:bool=game.mode=="play" and not game.indoors() and not game.has_meta("riding_lift")
 	var active:bool=outdoors and (PineForestBase.on_heights(game.player.position) or preload("res://way/farangi.gd").active(game.run))
 	if active and cinders.is_empty():
 		for i in 46:

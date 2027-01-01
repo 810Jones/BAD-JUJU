@@ -1,5 +1,47 @@
 [
   {
+    "asset": "Wooden Garage v2, LOD0",
+    "author": "tevy",
+    "license": "CC0 1.0",
+    "link": "https://tevy.dev/models/garage"
+  },
+  {
+    "asset": "Twin-Engine Utility Helicopter v1, LOD1",
+    "author": "tevy",
+    "license": "CC0 1.0",
+    "link": "https://tevy.dev/models/utility-helicopter"
+  },
+  {
+    "asset": "Burnt-Out Sedan v1, LOD1",
+    "author": "tevy",
+    "license": "CC0 1.0",
+    "link": "https://tevy.dev/models/wrecked-sedan"
+  },
+  {
+    "asset": "Ruined Colonnade v1, LOD0",
+    "author": "tevy",
+    "license": "CC0 1.0",
+    "link": "https://tevy.dev/models/ruined-colonnade"
+  },
+  {
+    "asset": "Frontier Notice Board v1, LOD0",
+    "author": "tevy",
+    "license": "CC0 1.0",
+    "link": "https://tevy.dev/models/frontier-notice-board"
+  },
+  {
+    "asset": "Outhouse v2, LOD0 (converted to Godot-compatible GLB)",
+    "author": "tevy",
+    "license": "CC0 1.0",
+    "link": "https://tevy.dev/models/outhouse"
+  },
+  {
+    "asset": "Falu Red Boathouse v2, LOD0 (converted to Godot-compatible GLB)",
+    "author": "tevy",
+    "license": "CC0 1.0",
+    "link": "https://tevy.dev/models/boathouse"
+  },
+  {
     "asset": "Mixamo animations (player, zombie, and menu clips)",
     "author": "Adobe Mixamo",
     "license": "Mixamo royalty-free, for use in games",
@@ -18,7 +60,25 @@
     "link": "https://opengameart.org/"
   },
   {
-    "asset": "Poly Haven models and textures (firs, roots, shrubs, ferns, mud)",
+    "asset": "Survivor clothing, hair and accessories (43 items, listed in way/SOURCES.md)",
+    "author": "MakeHuman team, MRT (toigo), Elvaerwyn, Rehman Polanski, Cortu Johnstone, MrGreaterThan, culturalibre, AEthelraed Unraed, Joel Palmius, spamrakuen",
+    "license": "CC0",
+    "link": "https://static.makehumancommunity.org/assets/assetpacks.html"
+  },
+  {
+    "asset": "Old Medieval House (the tree people's thatched store)",
+    "author": "Spiral",
+    "license": "CC0",
+    "link": "https://opengameart.org/content/old-medieval-house"
+  },
+  {
+    "asset": "Amazon Inspired Tree (the Mother Tree)",
+    "author": "FabinhoSC",
+    "license": "CC0",
+    "link": "https://opengameart.org/content/amazon-inspired-tree"
+  },
+  {
+    "asset": "Poly Haven models and textures (firs, roots, shrubs, ferns, mud, Snow 02, Burned Ground 01)",
     "author": "Poly Haven",
     "license": "CC0",
     "link": "https://polyhaven.com/license"
@@ -58,5 +118,47 @@
     "author": "Quaternius",
     "license": "CC0 1.0",
     "link": "https://poly.pizza/m/OgrROxABGT"
+  },
+  {
+    "asset": "Universal Animation Library 1 and 2, Standard (crouch, swim, hit, knockdown, reload and more), converted to our skeleton",
+    "author": "Quaternius",
+    "license": "CC0 1.0",
+    "link": "https://opengameart.org/content/universal-animation-library"
+  },
+  {
+    "asset": "Basic Shooter, Pro Melee Axe and Male Injured animation packs, converted to our skeleton",
+    "author": "Mixamo (Adobe)",
+    "license": "Mixamo terms: free to use in games, the raw files may not be redistributed",
+    "link": "https://www.mixamo.com"
+  },
+  {
+    "asset": "Motion-captured eating, drinking, medicine, waving, cheering, pointing, saluting, clapping, crawling, dragging and crouched sidestep. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+    "author": "CMU Graphics Lab Motion Capture Database, BVH conversion by Bruce Hahne (cgspeed.com)",
+    "license": "Free for use in research and commercial projects worldwide",
+    "link": "http://mocap.cs.cmu.edu"
+  },
+  {
+    "asset": "HUD icons (Temaki)",
+    "author": "Rapid / Temaki contributors",
+    "license": "CC0 1.0",
+    "link": "https://github.com/rapideditor/temaki"
+  },
+  {
+    "asset": "HUD icons (Maki)",
+    "author": "Mapbox",
+    "license": "CC0 1.0",
+    "link": "https://github.com/mapbox/maki"
+  },
+  {
+    "asset": "HUD icons (Game Icons)",
+    "author": "Kenney",
+    "license": "CC0 1.0",
+    "link": "https://opengameart.org/content/game-icons"
+  },
+  {
+    "asset": "HUD gun icons (CC0 Firearm Icons)",
+    "author": "Openclipart",
+    "license": "CC0 1.0",
+    "link": "https://opengameart.org/content/cc0-firearm-icons"
   }
 ]

@@ -38,6 +38,13 @@ var support: Variant = null
 
 
 var relax_w: = 0.0
+# True while the playing clip has its own arm motion, so empty hands follow it.
+var clip_arms: = false
+# Counts down while an animation clip drives the hands instead of this pose.
+var clip_t: = 0.0
+var clip_w: = 0.0
+# While a clip swings a long weapon, the left hand holds the handle.
+var off_hand: = false
 var talk_mode: = ""
 var talk_w: = 0.0
 var move_speed: = 0.0
@@ -61,6 +68,10 @@ var _R: = Vector3(-1, 0, 0)
 func setup(sk: Skeleton3D) -> void :
 	for n in ["Hips", "Spine2", "Neck", "RightArm", "RightForeArm", "RightHand", "LeftArm", "LeftForeArm", "LeftHand", "RightHandMiddle1"]:
 		_b[n] = Bones.find(sk, n)
+	for i in sk.get_bone_count():
+		for n in ["RightHandIndex1", "RightHandPinky1"]:
+			if sk.get_bone_name(i).ends_with(n):
+				_b[n] = i
 	var a: = sk.get_bone_global_rest(_b.RightArm).origin
 	var e: = sk.get_bone_global_rest(_b.RightForeArm).origin
 	var h: = sk.get_bone_global_rest(_b.RightHand).origin
@@ -111,11 +122,22 @@ func _start(a: String, dur: = 0.0) -> void :
 			action_len = dur
 
 
+func is_acting() -> bool:
+	return action != "" or clip_t > 0.0
+
+
+func follow_clip(dur: float) -> void :
+	clip_t = dur
+	off_hand = false
+
+
 func tick(delta: float) -> void :
+	clip_t = maxf(0.0, clip_t - delta)
+	clip_w = move_toward(clip_w, 1.0 if clip_t > 0.0 else 0.0, delta * (12.0 if clip_t > 0.0 else 6.0))
 	var want_aim: = aiming and stance in ["pistol", "rifle"]
 	aim_w = move_toward(aim_w, 1.0 if want_aim else 0.0, delta * (6.0 if want_aim else 3.0))
 	recoil = maxf(0.0, recoil - delta * 7.0)
-	relax_w = move_toward(relax_w, 1.0 if stance in ["none", "melee"] else 0.0, delta * 5.0)
+	relax_w = move_toward(relax_w, 1.0 if stance in ["melee", "none"] and not clip_arms and enabled_w > 0.0 else 0.0, delta * 5.0)
 	talk_w = move_toward(talk_w, 1.0 if talk_mode != "" else 0.0, delta * 5.0)
 	if talk_mode != "":
 		_talk_last = talk_mode
@@ -208,7 +230,7 @@ func _process_modification_with_delta(delta: float) -> void :
 		lh = support if action == "" and stance in ["pistol", "rifle"] else null
 		w = 1.0 if lh != null else 0.0
 		yaw = 0.0
-	w *= enabled_w
+	w *= enabled_w * (1.0 - clip_w)
 	if yaw != 0.0 or pitch != 0.0:
 		var sp: Transform3D = sk.get_bone_global_pose(_b.Spine2)
 		var rot: = Basis(U, yaw * w) * Basis(R, pitch)
@@ -220,12 +242,19 @@ func _process_modification_with_delta(delta: float) -> void :
 			lh = chest + rot * (lh - chest)
 	if w <= 0.001:
 		_update_grip(sk, F)
+		_hold_handle(sk, lpole)
 		return
 	if rh != null:
 		_two_bone(sk, _b.RightArm, _b.RightForeArm, _b.RightHand, rh, rpole, w)
 	if lh != null:
 		_two_bone(sk, _b.LeftArm, _b.LeftForeArm, _b.LeftHand, lh, lpole, w)
 	_update_grip(sk, F)
+	_hold_handle(sk, lpole)
+
+
+func _hold_handle(sk: Skeleton3D, pole: Vector3) -> void :
+	if off_hand and clip_w > 0.001:
+		_two_bone(sk, _b.LeftArm, _b.LeftForeArm, _b.LeftHand, grip - grip_dir * 0.18 * _len, pole, clip_w)
 
 
 
@@ -245,10 +274,11 @@ func _update_grip(sk: Skeleton3D, F: Vector3) -> void :
 		if action in ["light","heavy"]:
 			var centered := 1.0-smoothstep(0.0,0.125,absf(action_t-HIT_AT[action]))
 			grip_dir=grip_dir.lerp(F,centered).normalized()
-		if stance == "melee" and relax_w > 0.0:
-
-			var carry: = ( - _U * 0.8 + F * 0.5 + _R * 0.12).normalized()
-			grip_dir = grip_dir.lerp(carry, relax_w * (1.0 - talk_w) * (1.0-_env(action_t,action_len) if action!="" else 1.0)).normalized()
+		if stance == "melee":
+			# Held in the fist: the weapon keeps its angle to the forearm and swings with it.
+			var thumb: = (sk.get_bone_global_pose(_b.RightHandIndex1).origin - sk.get_bone_global_pose(_b.RightHandPinky1).origin).normalized()
+			var carry: = (fore + thumb).normalized()
+			grip_dir = grip_dir.lerp(carry, (1.0 - talk_w) * (1.0-_env(action_t,action_len) if action!="" else 1.0)).normalized()
 
 
 

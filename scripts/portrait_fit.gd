@@ -35,7 +35,6 @@ static func apply(ui: Node, sz: Vector2) -> void :
 	fit_loading(ui, sz)
 	fit_menu(ui, sz)
 	fit_difficulty(ui, sz)
-	fit_hud(ui, sz)
 
 
 static func fit_loading(ui: Node, sz: Vector2) -> void :
@@ -108,68 +107,3 @@ static func fit_difficulty(ui: Node, sz: Vector2) -> void :
 		for c in online.get_children():
 			if c is PanelContainer:
 				(c as Control).custom_minimum_size.x = w
-
-
-static func fit_hud(ui: Node, sz: Vector2) -> void :
-	var portrait: = sz.y > sz.x or sz.x < 520.0
-	var toast: Label = ui.get("toast_label")
-	if toast:
-		var tw: = max_panel(sz)
-		toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
-		toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		toast.custom_minimum_size.x = tw
-		toast.offset_left = - tw * 0.5
-		toast.offset_right = tw * 0.5
-		toast.offset_top = 168.0 if portrait else 36.0
-		toast.offset_bottom = toast.offset_top
-	if not portrait or str(ui.get("current")) != "play":
-		return
-	var gap: = 8.0
-	var bw: = 96.0
-	var bh: = 52.0
-	var margin: = 12.0
-	var grid_w: = bw * 2.0 + gap
-	var x0: = sz.x - margin - grid_w
-	var y_fire: = sz.y - margin - 60.0
-	var y_row: = y_fire - gap - bh
-	var bar: Control = ui.get("weapon_bar")
-	if bar:
-		bar.visible = false
-	_place(ui, ui.get("melee_btn"), Vector2(x0, y_row), Vector2(bw, bh))
-	_place(ui, ui.get("jump_btn"), Vector2(x0 + bw + gap, y_row), Vector2(bw, bh))
-	_place(ui, ui.get("fire_btn"), Vector2(x0, y_fire), Vector2(grid_w, 60.0))
-	_place(ui, ui.get("more_btn"), Vector2(margin, sz.y - 210.0), Vector2(88.0, 44.0))
-	var map: Control = ui.get("minimap")
-	if map:
-		map.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		map.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		map.custom_minimum_size = Vector2(104, 104)
-		map.offset_right = - margin
-		map.offset_left = - margin
-		map.offset_top = margin
-	var watch: Node = ui.get("watch_hud")
-	if watch and watch.has_method("place_name_under_map"):
-		watch.call("place_name_under_map", sz)
-
-
-static func _place(ui: Node, c: Control, pos: Vector2, size: Vector2) -> void :
-	if c == null:
-		return
-	var root: Node = ui.get("root")
-	if root and c.get_parent() != root:
-		if c.get_parent():
-			c.get_parent().remove_child(c)
-		root.add_child(c)
-	c.visible = true
-	c.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	c.grow_horizontal = Control.GROW_DIRECTION_END
-	c.grow_vertical = Control.GROW_DIRECTION_END
-	c.custom_minimum_size = size
-	c.position = pos
-	c.offset_left = pos.x
-	c.offset_top = pos.y
-	c.offset_right = pos.x + size.x
-	c.offset_bottom = pos.y + size.y
-	c.size = size
-	c.scale = Vector2.ONE

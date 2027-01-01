@@ -11,22 +11,43 @@ extends Node
 
 
 
+# These start below the ground the character ends up on.
+const RISES_FROM_BELOW: = [&"climb_out"]
 const LOCO_STATES: = ["stand", "crouch", "air", "swim", "tread", "drown", "downed", "downed_crawl", "dead_a", "dead_b", 
 	"dead_c", "emote_0", "emote_1", "emote_2", "emote_3", "emote_4", "emote_5", "emote_6", "emote_7", "helper", "hurt", "drag"]
 const XFADE: = 0.2
 
 const GAIT_SPEEDS: = [0.0, 1.4, 3.6, 5.6]
+# Speeds, for a 1.8 m body, where walk, run and sprint take over.
+const GAIT_STARTS: = [0.1, 2.6, 5.2]
+const GAIT_HOLD: = 0.08
+const GAIT_RATE: = 6.0
 
 var tree: AnimationTree
 var body: MixamoCharacter
 var gait_speeds: Array = GAIT_SPEEDS.duplicate()
+var back_speeds: Array = GAIT_SPEEDS.duplicate()
+var side_speeds: Array = GAIT_SPEEDS.duplicate()
+var hurt_speeds: Array = GAIT_SPEEDS.duplicate()
+var hurt_back_speeds: Array = GAIT_SPEEDS.duplicate()
+var gait_now: = 0.0
+var _gait_target: = 0
+var _move_dir: = Vector2(0, 1)
 var sources: = {}
 var _loco_pb: AnimationNodeStateMachinePlayback
 var _state: = "stand"
 var _upper_anim: AnimationNodeAnimation
 var _full_anim: AnimationNodeAnimation
+var _full_shot: AnimationNodeOneShot
+var _hips: = -1
+var _toes: = []
 var _hold_anim: AnimationNodeAnimation
+var _hold_other: AnimationNodeAnimation
+var _hold_side: = 0.0
+var _hold_mix: = 0.0
 var hold_role: = ""
+var _hold_to: = 0.0
+var _hold_now: = 0.0
 var _driven: = false
 var speed: = 0.0
 var local_dir: = Vector2.ZERO
@@ -36,6 +57,8 @@ var rate: = 1.0
 func setup(p_body: MixamoCharacter, p_sources: Dictionary) -> void :
 	body = p_body
 	sources = p_sources
+	_hips = body.skeleton.find_bone("Hips")
+	_toes = [body.skeleton.find_bone("LeftToes"), body.skeleton.find_bone("RightToes")]
 	_measure_gaits()
 	tree = AnimationTree.new()
 	tree.name = "PlayerAnimTree"
@@ -64,7 +87,16 @@ func setup(p_body: MixamoCharacter, p_sources: Dictionary) -> void :
 	_hold_anim.animation = &"idle"
 	bt.add_node("hold_clip", _hold_anim, Vector2(300, 300))
 	bt.connect_node("hold", 0, "rate")
-	bt.connect_node("hold", 1, "hold_clip")
+	# Two clip slots, so a change of direction crossfades instead of jumping.
+	_hold_other = AnimationNodeAnimation.new()
+	_hold_other.animation = &"idle"
+	bt.add_node("hold_clip_b", _hold_other, Vector2(300, 400))
+	bt.add_node("hold_mix", AnimationNodeBlend2.new(), Vector2(300, 250))
+	bt.connect_node("hold_mix", 0, "hold_clip")
+	bt.connect_node("hold_mix", 1, "hold_clip_b")
+	bt.add_node("hold_rate", AnimationNodeTimeScale.new(), Vector2(300, 200))
+	bt.connect_node("hold_rate", 0, "hold_mix")
+	bt.connect_node("hold", 1, "hold_rate")
 	_upper_anim = AnimationNodeAnimation.new()
 	_upper_anim.animation = &"fire"
 	bt.add_node("upper_clip", _upper_anim, Vector2(200, 200))
@@ -73,8 +105,11 @@ func setup(p_body: MixamoCharacter, p_sources: Dictionary) -> void :
 	bt.connect_node("upper", 0, "hold")
 	bt.connect_node("upper", 1, "upper_rate")
 	var full: = AnimationNodeOneShot.new()
-	full.fadein_time = 0.1
+	_full_shot = full
 	full.fadeout_time = 0.2
+	# Keep the state below moving, so a change of state has finished blending
+	# by the time this clip fades out.
+	full.sync = true
 	bt.add_node("full", full, Vector2(600, 0))
 	_full_anim = AnimationNodeAnimation.new()
 	_full_anim.animation = &"land"
@@ -86,6 +121,7 @@ func setup(p_body: MixamoCharacter, p_sources: Dictionary) -> void :
 	bt.connect_node("output", 0, "full")
 	tree.tree_root = bt
 	tree.active = true
+	tree.mixer_applied.connect(_keep_feet_up)
 	tree.set("parameters/hold/blend_amount", 0.0)
 	tree.set("parameters/upper_rate/scale", 1.0)
 	tree.set("parameters/full_rate/scale", 1.0)
@@ -94,8 +130,8 @@ func setup(p_body: MixamoCharacter, p_sources: Dictionary) -> void :
 
 func _build_loco() -> AnimationNodeStateMachine:
 	var sm: = AnimationNodeStateMachine.new()
-	sm.add_node("stand", _blend8(["idle", "walk", "walk_back", "strafe_l", "strafe_r", "run", "run_back", "sprint"]))
-	sm.add_node("crouch", _blend8(["crouch_idle", "crouch_walk", "crouch_back", "crouch_walk", "crouch_walk", "", "", ""]))
+	sm.add_node("stand", _blend_moves(["idle", "walk", "walk_back", "strafe_l", "strafe_r", "run", "run_back", "sprint", "strafe_run_l", "strafe_run_r"]))
+	sm.add_node("crouch", _blend_moves(["crouch_idle", "crouch_walk", "crouch_back", "crouch_left", "crouch_right", "", "", ""]))
 	sm.add_node("air", _anim("jump_air"))
 	var swim: = AnimationNodeBlendSpace1D.new()
 	swim.add_blend_point(_anim("tread"), 0.0, -1, &"tread")
@@ -112,7 +148,7 @@ func _build_loco() -> AnimationNodeStateMachine:
 		sm.add_node("emote_%d" % i, _anim("emote_" + AnimRoles.EMOTES[i]))
 	sm.add_node("helper", _anim("revive_helper"))
 
-	sm.add_node("hurt", _blend8(["injured_idle", "injured_walk", "walk_back", "strafe_l", "strafe_r", "injured_run", "run_back", "injured_run"]))
+	sm.add_node("hurt", _blend_moves(["injured_idle", "injured_walk", "injured_back", "strafe_l", "strafe_r", "injured_run", "injured_run_back", "injured_run", "strafe_run_l", "strafe_run_r"]))
 	sm.add_node("drag", _anim("drag"))
 	var start: = AnimationNodeStateMachineTransition.new()
 	start.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
@@ -135,12 +171,12 @@ func _anim(role: String) -> AnimationNodeAnimation:
 
 
 
-func _blend8(roles: Array) -> AnimationNodeBlendSpace2D:
+func _blend_moves(roles: Array) -> AnimationNodeBlendSpace2D:
 	var bs: = AnimationNodeBlendSpace2D.new()
 	bs.sync = true
-	bs.min_space = Vector2(-1.5, -2.5)
-	bs.max_space = Vector2(1.5, 3.5)
-	var pts: = [Vector2(0, 0), Vector2(0, 1), Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(0, 2), Vector2(0, -2), Vector2(0, 3)]
+	bs.min_space = Vector2(-2.5, -2.5)
+	bs.max_space = Vector2(2.5, 3.5)
+	var pts: = [Vector2(0, 0), Vector2(0, 1), Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(0, 2), Vector2(0, -2), Vector2(0, 3), Vector2(-2, 0), Vector2(2, 0)]
 	for i in roles.size():
 		if roles[i] != "":
 			bs.add_blend_point(_anim(roles[i]), pts[i], -1, StringName("p%d" % i))
@@ -165,16 +201,6 @@ func _upper_paths() -> Array:
 	return out
 
 
-static func gait(spd: float, speeds: Array = GAIT_SPEEDS) -> float:
-	for i in range(1, speeds.size()):
-		if spd <= speeds[i]:
-			var a: float = speeds[i - 1]
-			var b: float = speeds[i]
-			return float(i - 1) + (spd - a) / (b - a)
-	return 3.0
-
-
-
 static func authored_at(g: float, h: float, speeds: Array = GAIT_SPEEDS) -> float:
 	var i: = clampi(int(floor(g)), 0, speeds.size() - 2)
 	var f: = clampf(g - i, 0.0, 1.0)
@@ -184,14 +210,20 @@ static func authored_at(g: float, h: float, speeds: Array = GAIT_SPEEDS) -> floa
 
 
 func _measure_gaits() -> void :
-	gait_speeds = GAIT_SPEEDS.duplicate()
-	var prev: = 0.0
-	for i in 3:
-		var role: String = ["walk", "run", "sprint"][i]
+	gait_speeds = _speeds_of(["walk", "run", "sprint"])
+	back_speeds = _speeds_of(["walk_back", "run_back", "run_back"])
+	side_speeds = _speeds_of(["strafe_l", "strafe_run_l", "strafe_run_l"])
+	hurt_speeds = _speeds_of(["injured_walk", "injured_run", "injured_run"])
+	hurt_back_speeds = _speeds_of(["injured_back", "injured_run_back", "injured_run_back"])
+
+
+func _speeds_of(clips: Array) -> Array:
+	var out: = [0.0]
+	for i in clips.size():
+		var role: String = clips[i]
 		var a: Animation = body.anim.get_animation(role) if body.anim.has_animation(role) else null
-		var s: = AnimRoles.authored_speed("player", role, a, AnimRoles.REF_HEIGHT) if is_real(role) else float(GAIT_SPEEDS[i + 1])
-		gait_speeds[i + 1] = maxf(s, prev + 0.3)
-		prev = gait_speeds[i + 1]
+		out.append(AnimRoles.authored_speed("player", role, a, AnimRoles.REF_HEIGHT) if is_real(role) else float(GAIT_SPEEDS[i + 1]))
+	return out
 
 
 
@@ -199,19 +231,40 @@ func set_move(local_v: Vector2) -> void :
 	_driven = true
 	speed = local_v.length()
 	local_dir = local_v / speed if speed > 0.01 else Vector2.ZERO
-	var h: = body.height
-	var ref_speed: = speed * AnimRoles.REF_HEIGHT / maxf(h, 0.1)
-	var g: = gait(ref_speed, gait_speeds)
-	var pos: = local_dir * minf(g, 1.0) if g <= 1.0 else Vector2(local_dir.x, local_dir.y * g)
-	if absf(local_dir.y) < 0.7 and g > 1.0:
-		pos = local_dir * 1.0
+	var ref_speed: = speed * AnimRoles.REF_HEIGHT / maxf(body.height, 0.1)
+	_gait_target = pick_gait(ref_speed, _gait_target)
+	if _gait_target > 0:
+		_move_dir = local_dir
+
+
+# Mixing two gaits whose strides are out of step drags the feet, so a steady
+# speed always plays one clip and only a change of pace crossfades.
+static func pick_gait(ref_speed: float, current: = 0) -> int:
+	var g: = 0
+	for i in GAIT_STARTS.size():
+		var start: float = GAIT_STARTS[i]
+		if ref_speed >= start - (GAIT_HOLD * start if current > i else 0.0):
+			g = i + 1
+	return g
+
+
+func _advance_gait(delta: float) -> void :
+	gait_now = move_toward(gait_now, float(_gait_target), delta * GAIT_RATE)
+	var side: = minf(gait_now, 2.0)
+	var pos: = Vector2(_move_dir.x * side, _move_dir.y * (gait_now if _move_dir.y > 0.0 else side))
 	tree.set("parameters/loco/stand/blend_position", pos)
-	tree.set("parameters/loco/crouch/blend_position", local_dir * minf(g, 1.0))
 	tree.set("parameters/loco/hurt/blend_position", pos)
+	tree.set("parameters/loco/crouch/blend_position", _move_dir * minf(gait_now, 1.0))
 	tree.set("parameters/loco/swim/blend_position", 1.0 if speed > 0.2 else 0.0)
-	var authored: = authored_at(minf(g, 3.0) if absf(local_dir.y) >= 0.7 else minf(g, 1.0), h, gait_speeds)
-	if _state in ["crouch", "swim", "downed_crawl", "drag"] or (_state == "hurt" and g <= 1.0):
-		var role: String = {"crouch": "crouch_walk", "swim": "swim", "downed_crawl": "downed_crawl", "drag": "drag", "hurt": "injured_walk"}[_state]
+	var h: = body.height
+	var hurt: = _state == "hurt"
+	var ahead: = hurt_speeds if hurt else gait_speeds
+	var fwd: = authored_at(gait_now, h, ahead if _move_dir.y >= 0.0 else (hurt_back_speeds if hurt else back_speeds))
+	var authored: = lerpf(fwd, authored_at(gait_now, h, side_speeds), _move_dir.x * _move_dir.x)
+	if _state in ["crouch", "swim", "downed_crawl", "drag"]:
+		var role: = _state
+		if _state == "crouch":
+			role = "crouch_walk" if absf(_move_dir.y) >= absf(_move_dir.x) else ("crouch_left" if _move_dir.x < 0.0 else "crouch_right")
 		authored = AnimRoles.authored_speed("player", role, body.anim.get_animation(role) if body.anim.has_animation(role) else null, h)
 	rate = AnimRoles.match_rate(speed, authored) if speed > 0.05 and _state in ["stand", "crouch", "swim", "downed_crawl", "hurt", "drag"] else 1.0
 	tree.set("parameters/rate/scale", rate)
@@ -238,7 +291,8 @@ func from_locomotion(st: int, moving: bool, emote: int, injured: = false, draggi
 		Locomotion.State.CROUCH:
 			return "crouch"
 		Locomotion.State.AIR:
-			return "air"
+			# The fitted jump clip covers the whole body; keep the gait running below it.
+			return "stand" if is_real("jump_up") else "air"
 		Locomotion.State.SWIM:
 			return "swim"
 		Locomotion.State.TREAD:
@@ -266,6 +320,8 @@ func full(role: String, p_rate: = 1.0) -> void :
 	if not _has(role):
 		return
 	_full_anim.animation = StringName(role)
+	# A slow fade from standing would push the feet through the floor.
+	_full_shot.fadein_time = 0.0 if role == "downed_fall" else 0.1
 	tree.set("parameters/full_rate/scale", clampf(p_rate, 0.25, 4.0))
 	tree.set("parameters/full/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
@@ -274,17 +330,51 @@ func full(role: String, p_rate: = 1.0) -> void :
 
 func set_hold(role: String, amount: = 1.0) -> void :
 	if role == "" or not _has(role):
-		tree.set("parameters/hold/blend_amount", 0.0)
+		_hold_to = 0.0
 		hold_role = ""
 		return
 	if role != hold_role:
-		_hold_anim.animation = StringName(role)
+		_hold_side = 1.0 - _hold_side
+		(_hold_anim if _hold_side == 0.0 else _hold_other).animation = StringName(role)
+		if _hold_now <= 0.0:
+			_hold_mix = _hold_side
 		hold_role = role
 		var hold: AnimationNodeBlend2 = tree.tree_root.get_node("hold") as AnimationNodeBlend2
 		if hold:
 			hold.filter_enabled = not (role.begins_with("aim_pistol") or role.begins_with("pistol_") or role.begins_with("gesture_"))
-	tree.set("parameters/hold/blend_amount", clampf(amount, 0.0, 1.0))
+	_hold_to = clampf(amount, 0.0, 1.0)
 
+
+
+# Crossfading into or out of a full-body clip straightens the legs faster than
+# the hips rise, which pushes the feet into the floor. Raise the hips to match.
+func _keep_feet_up() -> void :
+	if not tree.get("parameters/full/active") or _full_anim.animation in RISES_FROM_BELOW:
+		return
+	var sk: = body.skeleton
+	var low: = 0.0
+	for b in _toes:
+		low = minf(low, sk.get_bone_global_pose(b).origin.y)
+	if low < 0.0:
+		var hips: = sk.get_bone_pose_position(_hips)
+		sk.set_bone_pose_position(_hips, hips - Vector3(0, low, 0))
+
+
+# A hold clip that also moves the legs has to keep pace with the body.
+func _hold_rate() -> float:
+	if speed < 0.05 or not (hold_role.begins_with("pistol_") or hold_role.ends_with("_move")):
+		return 1.0
+	var a: = body.anim.get_animation(hold_role)
+	return AnimRoles.match_rate(speed, AnimRoles.authored_speed("player", hold_role, a, body.height))
+
+
+# Falling down or getting up: the clip needs the arms to itself.
+func is_on_floor_clip() -> bool:
+	return _full_anim.animation in [&"downed_fall", &"revive_getup"] and tree.get("parameters/full/active")
+
+
+func end_full() -> void :
+	tree.set("parameters/full/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 
 
 func length_of(role: String) -> float:
@@ -325,5 +415,11 @@ func _apply_legacy(v: Vector2) -> void :
 	_driven = false
 
 
-func _process(_delta: float) -> void :
+func _process(delta: float) -> void :
+	_advance_gait(delta)
+	_hold_now = move_toward(_hold_now, _hold_to, delta * 8.0)
+	tree.set("parameters/hold/blend_amount", _hold_now)
+	_hold_mix = move_toward(_hold_mix, _hold_side, delta * 6.0)
+	tree.set("parameters/hold_mix/blend_amount", _hold_mix)
+	tree.set("parameters/hold_rate/scale", _hold_rate())
 	_driven = false

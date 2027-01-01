@@ -2,8 +2,6 @@ class_name Minimap
 extends Control
 
 
-const PHONE_SIZE: = Vector2(156, 156)
-const DESKTOP_SIZE: = Vector2(228, 200)
 const ZOMBIE_RANGE: = 90.0
 const C_FRAME: = Color(0.05, 0.05, 0.06, 0.92)
 const C_GROUND: = Color(0.18, 0.28, 0.18)
@@ -23,18 +21,20 @@ const ICONS: = {"shop": "store"}
 var player_pos: = Vector3.ZERO
 var player_yaw: = 0.0
 var zombie_positions: PackedVector3Array = []
+var searching:=PackedByteArray()
 var zombie_range: = ZOMBIE_RANGE
 var markers: Array = []
+var supply_route:=PackedVector3Array()
+var _last_query:=Vector3.INF
+var supply_target:=Vector3.INF:
+	set(value):
+		supply_target=value
+		supply_route.clear()
+		_last_query=Vector3.INF
+		queue_redraw()
 var env_run: Dictionary = {}
 
 
-var round_style: = false:
-	set(v):
-		if round_style == v:
-			return
-		round_style = v
-		material = _round_mask() if v else null
-		_apply_fit()
 func _round_span() -> float:
 	return 62.0 if below else 170.0
 const C_GLOW: = Color(0.4, 1.0, 0.45)
@@ -61,41 +61,13 @@ func _round_mask() -> ShaderMaterial:
 
 func _init() -> void :
 	clip_contents = true
-
-
-var _fit_size: = Vector2.ZERO
-
-
-func _ready() -> void :
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	resized.connect(_fit)
-	_fit()
+	material = _round_mask()
 
 
-func fit_for(view_size: Vector2) -> void :
-	_fit_size = view_size
-	_apply_fit()
-
-
-func _fit() -> void :
-	_apply_fit()
-
-
-func _apply_fit() -> void :
-	var vp: = _fit_size if _fit_size.x > 0.0 else get_viewport_rect().size
-	var phone: = vp.x > 0.0 and (vp.x < 700.0 or vp.y > vp.x)
-	var portrait: = vp.y > vp.x or (vp.x > 0.0 and vp.x < 500.0)
-	if round_style:
-		var d: = 112.0 if portrait else (132.0 if phone else 168.0)
-		custom_minimum_size = Vector2(d, d)
-		size = Vector2(d, d)
-		queue_redraw()
-		return
-	if portrait:
-		custom_minimum_size = Vector2(112, 112)
-		size = Vector2(112, 112)
-	else:
-		custom_minimum_size = PHONE_SIZE if phone else DESKTOP_SIZE
+func set_span(d: float) -> void :
+	custom_minimum_size = Vector2(d, d)
+	size = custom_minimum_size
 	queue_redraw()
 
 
@@ -110,8 +82,6 @@ func _box() -> Vector2:
 
 
 func _rel_to_map(rel: Vector2) -> Vector2:
-	if not round_style:
-		return rel
 	var a: = - (player_yaw + PI)
 	var ca: = cos(a)
 	var sa: = sin(a)
@@ -119,12 +89,13 @@ func _rel_to_map(rel: Vector2) -> Vector2:
 
 
 var park_view:SubViewport
-var map_span := 400.0
+const MAP_SPAN := 540.0
+var map_span := MAP_SPAN
 var below := false
 var map_center := MAP_CENTER
-const MAP_CENTER := PineForestBase.MAP_OFFSET + Vector3(270,14,212)
+const MAP_CENTER := PineForestBase.MAP_OFFSET + Vector3(139,14,229)
 
-func bind_forest(park:Node3D) -> void:
+func bind_forest(land:Land) -> void:
 	if park_view: return
 	park_view=SubViewport.new()
 	park_view.size=Vector2i(768,768)
@@ -134,7 +105,8 @@ func bind_forest(park:Node3D) -> void:
 	var eye:=Camera3D.new()
 	eye.projection=Camera3D.PROJECTION_ORTHOGONAL
 	eye.size=map_span
-	eye.position=Vector3.UP*160
+	eye.position=Vector3.UP*260
+	eye.far=600
 	eye.rotation.x=-PI/2
 	eye.environment=Environment.new()
 	eye.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
@@ -147,21 +119,16 @@ func bind_forest(park:Node3D) -> void:
 	sun.light_energy = 1.4
 	sun.visible = false
 	park_view.add_child(sun)
-	for source in park.get_children() + [park.get_node("../Harim/Terrain002"),park.get_node("../BurnedHeights")]:
-		if not source is MeshInstance3D or source is MultiMeshInstance3D: continue
-		var surface:=MeshInstance3D.new()
-		surface.mesh=source.mesh
-		surface.material_override=source.material_override
-		surface.transform=source.global_transform
-		surface.position-=MAP_CENTER
+	# The same ground and water, once each, at three metres a step.
+	for mat:ShaderMaterial in [land.soil,land.water]:
+		var surface := MeshInstance3D.new()
+		surface.mesh = Land.grid(540,3,false)
+		var ink:ShaderMaterial = mat.duplicate()
+		ink.set_shader_parameter("origin",PineForestBase.MAP_OFFSET-MAP_CENTER)
+		surface.material_override = ink
+		surface.position = Vector3(-270,PineForestBase.MAP_OFFSET.y-MAP_CENTER.y,-270)
+		surface.custom_aabb = AABB(Vector3(0,-40,0),Vector3(540,240,540))
 		park_view.add_child(surface)
-	var canyon:MeshInstance3D = park.get_node("../../Farangi/CanyonFloor")
-	var floor_copy := MeshInstance3D.new()
-	floor_copy.name = "RavineMap"
-	floor_copy.mesh = canyon.mesh
-	floor_copy.material_override = canyon.material_override
-	floor_copy.visible = false
-	park_view.add_child(floor_copy)
 	eye.make_current()
 	eye.look_at(Vector3.ZERO, Vector3.FORWARD)
 	eye.force_update_transform()
@@ -173,11 +140,9 @@ func select_region(ravine:bool) -> void:
 	below = ravine
 	const Farangi=preload("res://way/farangi.gd")
 	map_center = Farangi.WRECK.lerp(Farangi.LAIR,.5) if below else MAP_CENTER
-	map_span = 160.0 if below else 400.0
-	for surface in park_view.get_children():
-		if surface is MeshInstance3D:
-			surface.visible = (surface.name == "RavineMap") == below
-	park_view.get_node("RavineMap").position = Farangi.WRECK - map_center
+	map_span = 160.0 if below else MAP_SPAN
+	var eye := park_view.get_camera_3d()
+	eye.position = Vector3(map_center.x-MAP_CENTER.x,260,map_center.z-MAP_CENTER.z)
 	park_view.get_camera_3d().size = map_span
 	park_view.get_node("ContourLight").visible = below
 	park_view.get_camera_3d().environment.ambient_light_energy = .65 if below else 1.35
@@ -190,13 +155,7 @@ func _map_rect() -> Rect2:
 
 func _to_map(p: Vector3) -> Vector2:
 	var box: = _box()
-	if round_style:
-		var kr: = box.x / _round_span()
-		return box * 0.5 + _rel_to_map(Vector2(p.x, p.z) - Vector2(player_pos.x, player_pos.z)) * kr
-	var safe: Rect2 = _map_rect()
-	var k: = minf(box.x / maxf(1.0, safe.size.x), box.y / maxf(1.0, safe.size.y))
-	var origin: = (box - safe.size * k) * 0.5
-	return origin + (Vector2(p.x, p.z) - safe.position) * k
+	return box * 0.5 + _rel_to_map(Vector2(p.x, p.z) - Vector2(player_pos.x, player_pos.z)) * box.x / _round_span()
 
 
 func zone_icons() -> Array:
@@ -214,16 +173,15 @@ func zone_icons() -> Array:
 
 func _draw() -> void :
 	var box: = _box()
-	if round_style and material is ShaderMaterial:
-		material.set_shader_parameter("centre", box * 0.5)
-		material.set_shader_parameter("radius", box.x * 0.5)
+	material.set_shader_parameter("centre", box * 0.5)
+	material.set_shader_parameter("radius", box.x * 0.5)
 	draw_rect(Rect2(Vector2.ZERO, box), C_FRAME)
 	var safe: Rect2 = _map_rect()
 	var tl: = _to_map(Vector3(safe.position.x, 0, safe.position.y))
 	var br: = _to_map(Vector3(safe.end.x, 0, safe.end.y))
 	if park_view:
 		var center:=_to_map(map_center)
-		var span:=map_span*box.x/_round_span() if round_style else minf(box.x,box.y)
+		var span:=map_span*box.x/_round_span()
 		# Keep vertices in control coordinates so the watch mask clips around
 		# the player instead of clipping around the moving texture origin.
 		var uv := PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN])
@@ -231,7 +189,7 @@ func _draw() -> void :
 		for corner in uv:
 			corners.append(center + _rel_to_map((corner-Vector2.ONE*.5)*span))
 		draw_polygon(corners,PackedColorArray([Color.WHITE]),uv,park_view.get_texture())
-		var fringe:=_to_map(PineForestBase.ORIGIN+Vector3(-65,0,-83))
+		var fringe:=_to_map(PineForestBase.MAP_OFFSET+Vector3(-75,0,300))
 		draw_string_outline(ThemeDB.fallback_font,fringe,"Swamp",HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,C_INK)
 		draw_string(ThemeDB.fallback_font,fringe,"Swamp",HORIZONTAL_ALIGNMENT_LEFT,-1,11,C_LABEL)
 	else:
@@ -259,29 +217,32 @@ func _draw() -> void :
 			draw_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), c)
 		for icon in zone_icons():
 			_draw_icon(icon.kind, icon.at)
-	for zp in zombie_positions:
-		if zp.distance_to(player_pos) <= zombie_range:
-			draw_circle(_to_map(zp), 3.4, C_ZOMBIE)
-			draw_arc(_to_map(zp), 3.4, 0, TAU, 12, C_INK, 1)
+	for i in zombie_positions.size():
+		var zp:=zombie_positions[i]
+		if zp.distance_squared_to(player_pos)>zombie_range*zombie_range:continue
+		var dot:=_to_map(zp)
+		if i<searching.size() and searching[i]:
+			draw_circle(dot,4.5,C_INK)
+			draw_arc(dot,3.2,0,TAU,16,Color("ffda60"),1.8)
+		else:
+			draw_circle(dot,3.4,C_ZOMBIE)
+			draw_arc(dot,3.4,0,TAU,12,C_INK,1)
 	for m in markers:
 		var mp: = _to_map(m.pos)
 		draw_arc(mp, 7, 0, TAU, 20, m.color, 2.4)
 		draw_circle(mp, 3.0, m.color)
 	var me: = _to_map(player_pos)
+	if supply_target!=Vector3.INF and below==cache_below(supply_target):
+		_draw_supply_route(me,box.x*.5-15.)
 	if zombie_range < ZOMBIE_RANGE:
 		draw_arc(me, zombie_range * (br.x - tl.x) / maxf(1.0, safe.size.x), 0, TAU, 32, Color(0.85, 0.85, 0.85, 0.4), 1.2)
-	var fwd: = Vector2(0, -1) if round_style else Vector2(sin(player_yaw), cos(player_yaw))
+	var fwd: = Vector2(0, -1)
 	var side: = Vector2(fwd.y, - fwd.x)
 	var arrow: = PackedVector2Array([me + fwd * 9, me - fwd * 5 + side * 5.5, me - fwd * 2, me - fwd * 5 - side * 5.5])
 	draw_colored_polygon(arrow, C_PLAYER)
 	arrow.append(arrow[0])
 	draw_polyline(arrow, C_INK, 1.4)
-	if round_style:
-		_draw_compass(box)
-		return
-
-	_draw_heading_rose(box)
-	draw_rect(Rect2(Vector2.ZERO, box), Color(1, 1, 1, 0.28), false, 1.5)
+	_draw_compass(box)
 
 
 func _draw_icon(kind: String, at: Vector2) -> void :
@@ -328,16 +289,47 @@ func _draw_compass(box: Vector2) -> void :
 		draw_string_outline(font, at + Vector2(-5, 5), card[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.9))
 		draw_string(font, at + Vector2(-5, 5), card[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
+static func cache_below(at:Vector3)->bool:
+	const Ravine=preload("res://way/farangi.gd")
+	return at.y-PineForestBase.MAP_OFFSET.y<38. and Ravine.contains_point(at)
 
+func update_supply_route(nav:RID)->void:
+	if supply_target==Vector3.INF or cache_below(supply_target)!=below:return
+	if not nav.is_valid() or NavigationServer3D.map_get_iteration_id(nav)==0:return
+	# Advance along the current route. A long park-wide search only runs
+	# when a pin changes, or when the player strays off the route.
+	while supply_route.size()>1:
+		var next:=supply_route[1]
+		var closest:=Geometry3D.get_closest_point_to_segment(player_pos,supply_route[0],next)
+		if closest.distance_to(next)<.65 and player_pos.distance_to(next)<3.:
+			supply_route.remove_at(0)
+			continue
+		if closest.distance_to(player_pos)<4.:
+			supply_route[0]=closest
+			return
+		break
+	if player_pos.distance_to(_last_query)<4.:return
+	_last_query=player_pos
+	supply_route=PineForestBase.route(nav,player_pos,supply_target)
+	if supply_route.size()<2 or supply_route[-1].distance_to(supply_target)>2.5 or supply_route[0].distance_to(player_pos)>4.:
+		supply_route.clear()
 
-func _draw_heading_rose(box: Vector2) -> void :
-	var c: = Vector2(box.x - 22.0, 22.0)
-	var r: = 14.0
-	draw_circle(c, r + 1.0, Color(0.02, 0.05, 0.03, 0.7))
-	draw_arc(c, r, 0, TAU, 32, Color(C_GLOW, 0.9), 1.4)
-	var font: = get_theme_default_font()
-	draw_string_outline(font, c + Vector2(-5, - r + 2), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 3, Color(0, 0, 0, 0.9))
-	draw_string(font, c + Vector2(-5, - r + 2), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_GLOW)
-	var fwd: = Vector2(sin(player_yaw), cos(player_yaw))
-	draw_line(c - fwd * (r * 0.35), c + fwd * (r - 2.0), Color(0.95, 0.35, 0.28), 2.0)
-	draw_circle(c, 2.0, C_PLAYER)
+func _draw_supply_route(me:Vector2,radius:float)->void:
+	var cyan:=Color("55e6ea")
+	var pin:=_to_map(supply_target)
+	var previous:=me
+	for point in supply_route:
+		var next:=_to_map(point)
+		if next.distance_to(me)>radius:
+			var t:=Geometry2D.segment_intersects_circle(previous,next,me,radius)
+			pin=previous.lerp(next,t) if t>=0. else me+(next-me).limit_length(radius)
+			draw_line(previous,pin,cyan,2.)
+			break
+		draw_line(previous,next,cyan,2.)
+		previous=next
+	# A direct bearing remains available where the navigation mesh ends.
+	pin=me+(pin-me).limit_length(maxf(0.,radius))
+	draw_circle(pin,6.,C_INK)
+	draw_arc(pin,4.,0,TAU,18,cyan,2.5)
+	if pin.distance_to(me)>=radius-1.:
+		draw_line(pin,pin+me.direction_to(pin)*8.,cyan,2.5)

@@ -155,7 +155,7 @@ func update(delta: float) -> void :
 		st = "dry" if depth<.05 else ("wade" if depth<EnvWater.SWIM_DEPTH else "swim")
 	_set_water(st,depth)
 	var hurt: = EnvWater.tick_breath(breath, st == "under", delta)
-	if hurt > 0.0 and not game.debug_god:
+	if hurt > 0.0 and not game.protected_from_damage():
 		game.run.hp -= hurt * Difficulty.hazard_mult(game.run)
 		_hurt_t -= delta
 		if _hurt_t <= 0.0:
@@ -269,7 +269,6 @@ func enter_site(s: String) -> void :
 			return
 	_busy = true
 	game.mode = "loading"
-	game.shop_ui.set_prompt(false)
 	game._show_loading()
 	game.ui.set_loading_place(s)
 	var shown_at: = Time.get_ticks_msec()
@@ -349,7 +348,6 @@ func leave_site() -> void :
 	var door: Vector3 = EnvLayout.SITES[site_name].door
 	var leaving_site: = site_name
 	game.mode = "loading"
-	game.shop_ui.set_prompt(false)
 	_note_looted()
 	_local_in = false
 	if guests_inside().is_empty():

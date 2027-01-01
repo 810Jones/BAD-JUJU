@@ -228,8 +228,11 @@ const MENU_HIT_STOP_SCALE: = 0.04
 const MENU_SHAKE_AMP: = 0.15
 
 
-const BARREN_EYE := PineForestBase.ORIGIN + Vector3(72,1.8,-52)
-const BARREN_LOOK := PineForestBase.ORIGIN + Vector3(58,1,-70)
+# The clearing by the river where the menu and the character screen stand.
+const MENU_SITE := PineForestBase.MAP_OFFSET + Vector3(226,0,214)
+# The difficulty screen looks at the place where a new game starts.
+const START_EYE := PineForestBase.MAP_OFFSET + Vector3(372,32.5,108)
+const START_LOOK := PineForestBase.MAP_OFFSET + Vector3(352,31.6,134)
 var menu_shake := 0.0
 var menu_kick_done: = false
 var menu_push_t: = -1.0
@@ -297,6 +300,7 @@ var debug_at_mission: = false
 var debug_at_bag: = false
 var respawn_grace: = 0.0
 var _ai_frame: = 0
+var _step_noise_left:=0.
 
 
 func _ready() -> void :
@@ -386,6 +390,7 @@ func _ready() -> void :
 
 
 
+	if PhoneTour.wanted(): add_child(PhoneTour.new())
 	world = World.new()
 	add_child(world)
 	get_viewport().size_changed.connect(_on_resize)
@@ -402,10 +407,12 @@ func _ready() -> void :
 	shop_ui = ShopUI.new()
 	ui.root.add_child(shop_ui)
 	shop_ui.setup(ui)
-	shop_ui.enter_pressed.connect(_interact)
-	ui.loot_take.connect( func(i): loot._drop_item(i) if loot.bag_open else loot._take_loot(i))
+	ui.loot_take.connect(loot.select_row)
+	ui.cache_toggle.connect(loot.toggle_journal)
 	ui.loot_take_all.connect(loot._take_all_loot)
-	ui.loot_close.connect(loot._close_loot)
+	ui.loot_fit.connect(loot.take_what_fits)
+	ui.storage_toggle.connect(loot.toggle_storage)
+	ui.loot_close.connect(loot.leave_loot)
 	ui.bag_pressed.connect( func(): loot._close_loot() if loot.bag_open else loot._show_bag())
 	mission_ui = MissionUI.new()
 	ui.root.add_child(mission_ui)
@@ -547,7 +554,7 @@ func _ensure_campaign() -> void :
 		_boot_set_progress(0.35 + frac * 0.45)
 	)
 	if world.pine_soil:
-		ui.minimap.bind_forest(world.get_node("WayThrough/Yaar"))
+		ui.minimap.bind_forest(world.get_node("WayThrough/Land"))
 	else:
 		ContainerPlacer.place(world)
 	env_world = EnvWorld.new()
@@ -650,6 +657,9 @@ func _town_paths() -> PackedStringArray:
 		_collect_res(root, out)
 	for extra in [
 		"res://assets/anim/player.res", 
+		"res://assets/anim/universal.res", 
+		"res://assets/anim/mixamo_packs.res", 
+		"res://assets/anim/cmu.res", 
 		"res://assets/anim/zombie.res", 
 		"res://assets/anim/boss.res", 
 		"res://assets/ui/splash.png", 
@@ -1288,7 +1298,7 @@ func _parse_args() -> void :
 
 func _on_resize() -> void :
 	if player:
-		_frame_camera(mode if mode in ["menu", "create"] else "play")
+		_frame_camera(mode if mode in ["menu", "create", "outfit"] else "play")
 
 
 
@@ -1397,8 +1407,8 @@ func _frame_camera(which: String) -> void :
 	var p: = player.position if player else Vector3.ZERO
 	if which == "menu" and menu_deep:
 		var drift := sin(elapsed * 0.16) * 0.17
-		cam_pos = BARREN_EYE + Vector3(drift, 0, 0)
-		cam_target = BARREN_LOOK
+		cam_pos = START_EYE + Vector3(drift, 0, 0)
+		cam_target = START_LOOK
 	elif which == "menu" and menu_forest and _menu_forest_view():
 		var drift_f: = Vector3(0, sin(elapsed * 0.09) * 0.03, 0) + menu_right * cos(elapsed * 0.11) * 0.05
 		drift_f -= menu_fwd * 0.06 * menu_cam_kick * menu_cam_kick
@@ -1426,15 +1436,16 @@ func _frame_camera(which: String) -> void :
 		drift += Vector3(-0.05, 0.03, 0.04) * menu_cam_kick * menu_cam_kick
 		cam_pos = Vector3(mid.x - MENU_CAM_BACK, eye.y, mid.z) + drift
 		cam_target = Vector3(mid.x + 1, eye.y, mid.z) + drift
-	elif which == "create":
+	elif which in ["create", "outfit"]:
 
 
+		var editor: Control = ui.create_panel if which == "create" else ui.clothing_store
 		var cvs: = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720)
 		var pose: Array = CreateFraming.create_camera(p, CreateFraming.is_portrait(cvs))
 		cam_pos = pose[0]
 		cam_target = pose[1]
-		if ui.create_panel.close_up:
-			var focus := p + Vector3.UP * (1.54 if ui.create_panel.draft.body == 1 else 1.65)
+		if editor.close_up:
+			var focus := p + Vector3.UP * (1.54 if editor.draft.body == 1 else 1.65)
 			var portrait := CreateFraming.is_portrait(cvs)
 			var offset := Vector3(0, -0.45, 0) if portrait else Vector3(0.37, -0.07, -0.14)
 			cam_pos = focus + Vector3(0.36, 0.02, 0.94) * (1.6 if portrait else 1.0) + offset
@@ -1445,7 +1456,7 @@ func _frame_camera(which: String) -> void :
 			var story_pose: Array = get_meta("forest_cam")
 			cam_pos = story_pose[0]
 			cam_target = story_pose[1]
-		elif has_meta("jones_lab"):
+		elif indoors():
 			var pivot:=p+Vector3.UP*1.52
 			var arm:=Platform.orbit_offset(Vector3(.38,.44,2.45),cam_yaw,cam_pitch)
 			var ray:=PhysicsRayQueryParameters3D.create(pivot,pivot+arm,1,[player.get_rid()])
@@ -1509,30 +1520,35 @@ func _update_hud() -> void :
 	WornVisuals.refresh(player)
 	ui.update_hud({
 		"title": Season.title(run.day, cycle.phase), 
-		"stage": "Miklat" if has_meta("jones_lab") else "Farangi" if Ravine.active(run) else PineForestBase.area_name(player.position),
+		"stage": "Miklat" if has_meta("jones_lab") else "Storm Drain" if has_meta("school_drain") else "Farangi" if Ravine.active(run) else PineForestBase.area_name(player.position),
 		"hint": _forest_or_guide_hint(), 
 		"radio_found": run.get("radio_found", false), "jobs_open": Missions.available(run.day), 
 		"clock": "%d:%02d to %s" % [int(cycle.length() - cycle.t) / 60, int(cycle.length() - cycle.t) % 60, "dawn" if cycle.phase == "night" else "night"], 
 		"hp": run.hp, "max_hp": _max_hp(), "hunger": run.hunger, "money": profile.coins, 
 		"day": run.day, "clip": _clip(), "reserve": _reserve(), "reloading_flag": 1 if run.reloading > 0 else 0, 
-		"weight": Carry.weight(run), "weight_limit": Carry.LIMIT, 
+		"weight": Carry.weight(run), "weight_limit": Carry.capacity(run),
+		"recovery_left":respawn_grace,
 		"level": profile.level(), "xp": profile.xp - Profile.xp_to_reach(profile.level()), 
 		"xp_next": Profile.xp_to_reach(profile.level() + 1) - Profile.xp_to_reach(profile.level()), "food": LootFlow.edible_count(run), 
 		"medicine": run.medicine + Carry.count(run, "bandages"), 
 		"ammo_text": "Reloading" if run.reloading > 0 else "%d/%d · %d" % [_clip(), _clip_size(), _reserve()], 
 		"weapon": run.weapon, "pistol_owned": not ShopStock.owned_guns(run).is_empty(), 
 		"gun_name": ShopStock.GUNS[_gun()].name, "grenades": run.grenades, "molotovs": run.molotovs, "smoke_bombs": int(run.get("smoke_bombs", 0)), "armor": run.armor, 
-		"melee_name": MELEE[run.melee].name, 
+		"melee_name": MELEE[run.melee].name, "melee": run.melee, "gun": _gun(), 
 		"goal_text": Progression.goal_text(profile.coins), 
 	})
 	HudLive.sync(self)
 	ui.minimap.player_pos = _outside_pos()
 	ui.minimap.player_yaw = player.rotation.y
+	if ui.minimap.supply_target!=Vector3.INF:ui.minimap.update_supply_route(get_world_3d().navigation_map)
 	var zs: PackedVector3Array = []
+	var searching:=PackedByteArray()
 	for z in zombies:
 		if not z.dead and not z.has_meta("warehouse") and not z.has_meta("env_site"):
 			zs.append(z.position)
+			searching.append(int(z.has_meta("heard")))
 	ui.minimap.zombie_positions = zs
+	ui.minimap.searching=searching
 	ui.minimap.queue_redraw()
 
 
@@ -1540,10 +1556,11 @@ func _update_hud() -> void :
 
 func _enter_create() -> void :
 	mode = "create"
+	(ui.look_save.get_meta("title") as Label).text = "Begin"
 	player.visible = true
 	world.set_menu_breach(false)
 	player.apply_look(profile.look)
-	player.position = world.on_terrain(PineForestBase.ORIGIN+Vector3(30,0,-32))
+	player.position = world.on_terrain(MENU_SITE)
 	player.rotation = Vector3(0, 0.5, 0)
 	_clear_zombies()
 	light_state = "day"
@@ -1572,6 +1589,7 @@ func _enter_create_in_run() -> void :
 	if mode != "play" or run.is_empty():
 		return
 	create_in_run = true
+	(ui.look_save.get_meta("title") as Label).text = "Save"
 	_create_return = [player.position, player.rotation]
 	if cycle:
 		cycle.running = false
@@ -1589,7 +1607,7 @@ func _enter_create_in_run() -> void :
 func _finish_create_in_run() -> void :
 	create_in_run = false
 	run["look_chosen"] = true
-	player.apply_look(profile.look)
+	player.apply_look(Clothing.dressed(profile.look, run))
 	if _create_return.size() == 2:
 		player.position = _create_return[0]
 		player.rotation = _create_return[1]
@@ -1634,9 +1652,13 @@ const Ravine = preload("res://way/farangi.gd")
 
 func _show_region(below:bool) -> void:
 	if not world or not world.has_node("Farangi"): return
-	world.get_node("Farangi").visible = below
-	world.get_node("WayThrough").visible = not below
 	ui.minimap.select_region(below)
+	# From the ravine floor only the ground itself can be seen.
+	for part in world.get_node("WayThrough").get_children():
+		if part is not Land: part.visible = not below
+		else:
+			for tile in part.get_children(): if tile is VisualInstance3D and not tile.name.begins_with("Ground_"): tile.visible = not below
+	if profile: _update_markers()
 
 func _woods_spawn() -> Vector3:
 	if Ravine.active(run): return Ravine.WRECK
@@ -1644,7 +1666,9 @@ func _woods_spawn() -> Vector3:
 
 
 func _in_forest(p: Vector3) -> bool:
-	return Ravine.contains_point(p) if Ravine.active(run) else PineForestBase.contains(p)
+	if Ravine.active(run): return Ravine.contains_point(p)
+	if Land.SWAMP_NEEDS_SCHOOL and not run.get("school_passed",false) and Land.swamp(Land.plan(p))>.5: return false
+	return PineForestBase.contains(p)
 
 
 func _saved_school_passed() -> bool:
@@ -1664,6 +1688,7 @@ func on_school_passed() -> void :
 		return
 	run["school_passed"] = true
 	_save_run()
+	MarshStory.attach(self)
 
 
 func _on_start() -> void :
@@ -1685,6 +1710,7 @@ func _on_start() -> void :
 
 
 func _enter_play() -> void :
+	respawn_grace=clampf(float(run.get("recovery_left",0.)),0.,RESPAWN_GRACE)
 	run["pine_map"] = true
 	_show_region(Ravine.active(run))
 	_drop_warehouse()
@@ -1713,6 +1739,7 @@ func _enter_play() -> void :
 	if not coop or not coop.is_networked():
 		StoryDirector.of(self).on_run_ready()
 		ForestStory.attach(self)
+		MarshStory.attach(self)
 	_spawn_roamers()
 	_update_hud()
 
@@ -1727,18 +1754,52 @@ func _spawn_roamers() -> void :
 	var nav_map: = get_world_3d().navigation_map
 	var points: Array[Vector3] = []
 	var existing := zombies.filter(func(z): return not z.dead and z.has_meta("roam")).size()
-	for i in maxi(0,20-existing):
-		var site := PineForestBase.ORIGIN + Vector3(rng.randf_range(-85,85),0,rng.randf_range(-85,85))
-		if site.distance_to(player.position)>25: points.append(world.on_terrain(site))
+	# Check the final navigable position, including height changes from snapping.
+	# Keep two small groups near different scavenging sites and the rest scattered.
+	var needed:=maxi(0,20-existing)
+	var sites:=["Fylakas","Horvot","Xylo","Livadi","Telos","Agam"]
+	var first:=rng.randi_range(0,sites.size()-1)
+	var patrols:=[[],[]]
+	for attempt in needed*6:
+		if points.size()>=needed:break
+		var site:Vector3
+		var group:=-1
+		if attempt<24 and patrols[attempt%2].size()<3:
+			group=attempt%2
+			var center:=Land.place(sites[(first+group)%sites.size()])
+			site=center+Vector3.RIGHT.rotated(Vector3.UP,rng.randf()*TAU)*rng.randf_range(9.,16.)
+		else:
+			site=Land.spot(Vector2(rng.randf_range(20,390),rng.randf_range(110,445)))
+		var floor_pos:=world.on_terrain(site)
+		if not _in_forest(floor_pos) or Minimap.cache_below(floor_pos):continue
+		var at:=NavigationServer3D.map_get_closest_point(nav_map,floor_pos)
+		if at.distance_to(floor_pos)>3. or at.distance_to(player.position)<25. or not _in_forest(at):continue
+		if Minimap.cache_below(at) or WaterQuery.depth_at(get_tree(),at)>.6:continue
+		if points.any(func(other:Vector3):return other.distance_squared_to(at)<16.):continue
+		points.append(at)
+		if group>=0:patrols[group].append(points.size()-1)
+	var spawned: Array[Zombie]=[]
 	for i in points.size():
-		var at: = NavigationServer3D.map_get_closest_point(nav_map, points[i])
+		var at:=points[i]
 		var z: = _spawn_at("runner" if i % 5 == 4 else "walker", at)
 		z.set_meta("roam", true)
 		z.set_meta("home", at)
+		spawned.append(z)
+	for patrol in patrols:
+		if patrol.size()==3:Roamers.patrol([spawned[patrol[0]],spawned[patrol[1]],spawned[patrol[2]]],nav_map)
 	print("roamers: %d out on day %d" % [points.size(), run.day])
 
 
+func _sound_alert(at:Vector3,radius:float)->void:
+	if mode!="play" or cycle.phase!="day" or indoors() or Ravine.active(run):return
+	var nearest:Zombie
+	for z in zombies:
+		if Roamers.hear(z,at,radius) and (nearest==null or z.position.distance_squared_to(at)<nearest.position.distance_squared_to(at)):
+			nearest=z
+	if nearest:audio.play("zombie_groan",nearest.position+Vector3.UP,-5.,.15)
+
 func _on_nightfall() -> void :
+	for z in zombies:Roamers.forget(z)
 	audio.play("night_start", null, -4, 0.0)
 	audio.play("siren", null, -3, 0.0)
 	run.weather = Season.night_weather(run.day)
@@ -1803,7 +1864,7 @@ func _edge_proximity() -> float:
 
 
 func _update_survival(delta: float) -> void :
-	if has_meta("jones_lab"):return
+	if indoors():return
 	if debug_god:
 		run.hp = _max_hp()
 		run.hunger = 100.0
@@ -1817,7 +1878,7 @@ func _update_survival(delta: float) -> void :
 					_attack(z, z.impact_point())
 					break
 	run.hunger = maxf(0, run.hunger - delta * HUNGER_PER_SECOND)
-	if run.hunger <= 0:
+	if run.hunger <= 0 and not protected_from_damage():
 		run.hp -= delta * STARVE_HP_PER_SECOND * Difficulty.hazard_mult(run)
 		if run.hp <= 0:
 			_die("starved")
@@ -1853,11 +1914,9 @@ func _update_survival(delta: float) -> void :
 
 	if not sheltered and world != null and world.map_zones != null:
 		world.map_zones.tick_gas(self, delta)
+	if protected_from_damage():return
 	if player.in_dead_zone:
-
-
-		if not debug_god:
-			run.hp -= delta * burn * Difficulty.hazard_mult(run)
+		run.hp -= delta * burn * Difficulty.hazard_mult(run)
 		rad_tick -= delta
 		if rad_tick <= 0:
 			rad_tick = 1.0
@@ -1869,8 +1928,7 @@ func _update_survival(delta: float) -> void :
 		rad_tick -= delta
 		if rad_tick <= 0:
 			rad_tick = World.RADIATION_TICK
-			if not debug_god:
-				run.hp -= World.RADIATION_DAMAGE
+			run.hp -= World.RADIATION_DAMAGE
 			ui.hurt_flash()
 			if run.hp <= 0:
 				_die("radiation")
@@ -1903,7 +1961,7 @@ func game_paused_for_story() -> bool:
 	return has_meta("forest_lock") or (ui and ui.loading_hold)
 
 func _update_zombies(delta: float) -> void :
-	if has_meta("jones_lab") or has_meta("riding_lift"):return
+	if indoors() or has_meta("riding_lift"):return
 	if create_in_run:
 		return
 	zombie_updates += 1
@@ -1929,7 +1987,8 @@ func _update_zombies(delta: float) -> void :
 		_menu_runner_tick(delta)
 	for i in range(zombies.size() - 1, -1, -1):
 		var z: = zombies[i]
-		pp = _prey_player(z.position).position if z.has_meta("env_site") else pp_world
+		var prey:Player=_prey_player(z.position) if z.has_meta("env_site") or (not night and z.has_meta("roam")) else null
+		pp = prey.position if prey else pp_world
 		if z.update_visuals(delta):
 			z.queue_free()
 			zombies.remove_at(i)
@@ -1961,8 +2020,16 @@ func _update_zombies(delta: float) -> void :
 		if mode == "play" and game_paused_for_story():
 			continue
 
+		# A fresh wave can spawn while the survivor gets up. Give the
+		# player space before pursuit resumes, even on the first objective.
+		if (mode=="play" and respawn_grace>RESPAWN_GRACE-RECOVERY_HEAD_START
+				and not z.dead and z.position.distance_squared_to(player.position)<RESPAWN_CLEAR_RADIUS*RESPAWN_CLEAR_RADIUS
+				and _prey_player(z.position)==player):
+			_cancel_windup(z)
+			z.play("walk",0.)
+			continue
 		if not night and mode == "play" and not z.dead and z.has_meta("roam"):
-			var state: = Roamers.tick(z, delta, pp, nav_map, NEST_WAKE_RANGE)
+			var state: = Roamers.tick(z, delta, pp, nav_map, NEST_WAKE_RANGE, prey.motion.crouch)
 			if state == "notice":
 				audio.play("zombie_groan", z.position + Vector3.UP, 2.0, 0.1)
 			if state != "chase":
@@ -1992,10 +2059,10 @@ func _update_zombies(delta: float) -> void :
 				if on_machine:
 					if z.position.distance_to(machine.position) < reach + 1.6:
 						machine.damage(z.t.player_dmg * 1.5)
-				elif AttackRules.connects(z.position, pp, reach) and not debug_god:
+				elif AttackRules.connects(z.position, pp, reach) and not debug_god and (not Roamers.outdoor(z) or Roamers.clear_sight(z,pp,false)):
 					var victim: = _prey_player(z.position)
 					_hurt_player(victim, Difficulty.zombie_dmg(z.t.player_dmg * _fog_mult(), run))
-					if victim == player:
+					if victim == player and not protected_from_damage():
 						ui.hurt_flash()
 						if run.hp <= 0:
 							_die(_attack_cause())
@@ -2542,6 +2609,8 @@ func _unhandled_input(event: InputEvent) -> void :
 				_interact()
 			KEY_B:
 				_build_defense()
+			KEY_I:
+				ui.bag_pressed.emit()
 			KEY_J:
 				if run.get("radio_found", false):
 					_open_board()
@@ -2549,8 +2618,9 @@ func _unhandled_input(event: InputEvent) -> void :
 		if is_chat_open():
 			return
 		_fire_nearest()
-	elif mode == "create" and _is_preview_drag(event):
-		if not ui.create_panel.get_global_rect().has_point(event.position):
+	elif mode in ["create", "outfit"] and _is_preview_drag(event):
+		var panel: Control = ui.create_panel if mode == "create" else ui.clothing_store
+		if not panel.get_global_rect().has_point(event.position):
 			var sens: = float(_look_settings().get("look_sensitivity", 1.0))
 			player.rotation.y += event.relative.x * Platform.LOOK_PIXEL_SCALE * sens
 			create_drag_pause = CREATE_DRAG_PAUSE
@@ -2754,9 +2824,14 @@ func _melee_land(zv: Variant, w: Dictionary, whov: Variant = null, melee_id: Str
 		return
 	var point: = z.impact_point()
 	audio.play("melee_hit", point, 0)
-	if who==player: play_cam_kick=maxf(play_cam_kick,0.23)
+	_sound_alert(point,Roamers.IMPACT_RANGE)
+	if who==player and profile.settings.get("camera_shake",true) and not ui.reduced_flash:
+		play_cam_kick=maxf(play_cam_kick,0.42 if w.has("knockback") else 0.30)
 	var dmg: = int(w.dmg) if w.has("dmg") else _melee_dmg()
+	var previous_hp:=z.hp
 	_damage_zombie(z, dmg, point)
+	if who==player and run.has("forest_story") and (z.dead or z.hp<previous_hp):
+		run.forest_story.landed_melee=true
 	if z.dead:
 		return
 	if melee_id == "" or not MELEE.has(melee_id):
@@ -2804,6 +2879,7 @@ func _fire_at(z: Zombie, point: Vector3) -> void :
 		return
 	_set_clip(_clip() - 1)
 	var spec: Dictionary = ShopStock.GUNS[_gun()]
+	_sound_alert(_actor().position,Roamers.SHOTGUN_RANGE if spec.pellets>1 else Roamers.SHOT_RANGE)
 	preload("res://scripts/map/wild.gd").scatter(self,_actor().position)
 	audio.play(audio.gun_sound(_gun(), spec.sound), null, -3 + (3 if spec.pellets > 1 else 0), 0.08 if _gun() != "hunting_rifle" else 0.02)
 	st["fire_cd"] = spec.cd
@@ -2844,8 +2920,12 @@ func _damage_zombie(z: Zombie, dmg: int, point: Vector3, hits: = 1, quiet: = fal
 		run.kills += 1
 		if has_node("ForestStory"):
 			get_node("ForestStory").credited(z)
+		if has_node("MarshStory"):
+			get_node("MarshStory").credited(z)
 		run.night_kills += 1
 		var reward: = int(z.get_meta("elite_pay", Progression.kill_pay(z.type, run.day)))
+		# In the park, combat protects the haul. Preserve legacy modes and XP.
+		if world.forest_only and reward>0:reward=maxi(1,roundi(float(reward)*.25))
 		profile.coins += reward
 		if bot:
 			bot.record("kills", reward)
@@ -2948,7 +3028,7 @@ func _update_player(delta: float) -> void :
 		move_target = null
 		return
 	run.fire_cd -= delta
-	if not has_meta("jones_lab") and run.fire_cd <= 0 and _fire_held():
+	if not indoors() and run.fire_cd <= 0 and _fire_held():
 		_fire_nearest()
 	if run.reloading > 0:
 		run.reloading -= delta
@@ -2980,15 +3060,17 @@ func _update_player(delta: float) -> void :
 	fwd = fwd.normalized()
 	var right: = Vector3( - fwd.z, 0, fwd.x)
 	var world_dir: = right * dir.x - fwd * dir.y
-	if Input.is_key_pressed(KEY_CTRL): world_dir*=0.44
+	if Input.is_key_pressed(KEY_CTRL): world_dir=world_dir.limit_length()*0.44
 	if bot:
 		world_dir = Vector3(bot.dir.x, 0, bot.dir.y)
-	player.speed_mult = Carry.speed_factor(Carry.weight(run)) * weather.move_factor(player.position) * (env_world.move_factor(player.position) if env_world else 1.0)
+	player.speed_mult = Carry.speed_factor(Carry.weight(run),Carry.capacity(run)) * weather.move_factor(player.position) * (env_world.move_factor(player.position) if env_world else 1.0)
 	if coop != null and coop.is_networked() and coop.role == CoopSession.Role.HOST:
 		coop.set_local_input(Vector2(world_dir.x, world_dir.z), _fire_held())
 	var previous := player.position
 	var moving: = player.move(Vector2(world_dir.x, world_dir.z), delta)
-	if has_meta("jones_lab"):
+	if has_meta("school_drain"):
+		if player.position.y<SchoolDrain.ORIGIN.y-1: player.position=previous
+	elif has_meta("jones_lab"):
 		var room:=preload("res://way/jones_lab.gd")
 		var at:Vector3=(player.position-room.ORIGIN)/room.SCALE
 		if maxf(absf(at.x),absf(at.z))>7.75 or at.y<-.2:
@@ -2996,22 +3078,17 @@ func _update_player(delta: float) -> void :
 			player.velocity=Vector3.ZERO
 			player.fall_speed=0
 			moving=false
-	elif Ravine.active(run):
-		if not Ravine.contains_point(player.position) or player.position.y > 29:
-			player.position = previous
+	elif not _in_forest(player.position) or Land.sheer(previous, player.position):
+		var before := player.position
+		if Land.SWAMP_NEEDS_SCHOOL and not run.get("school_passed",false) and Marsh.contains(before) and Time.get_ticks_msec()>swamp_note:
+			swamp_note = Time.get_ticks_msec()+20000
+			ui.toast("The swamp is too deep to cross. Something is holding the water back")
+		player.position = Land.hold(previous, player.position, _in_forest)
+		if player.position == previous:
 			player.velocity = Vector3.ZERO
-			moving = false
-	elif PineForestBase.on_heights(previous) and world.on_terrain(player.position).y < previous.y - .72:
-		player.position = previous
-		player.velocity = Vector3.ZERO
-		moving = false
-	elif not PineForestBase.contains(player.position):
-		var local := player.position - PineForestBase.MAP_OFFSET
-		if previous.x>PineForestBase.MAP_OFFSET.x+366: local=previous-PineForestBase.MAP_OFFSET
-		var bounds := PineForestBase.BOUNDS
-		local.x = clampf(local.x,bounds.position.x,maxf(bounds.end.x-.01,previous.x-PineForestBase.MAP_OFFSET.x))
-		local.z = clampf(local.z,bounds.position.y,bounds.end.y-.01)
-		player.position = PineForestBase.MAP_OFFSET + local
+			player.fall_speed = 0
+		else:
+			player.position.y = maxf(before.y, world.on_terrain(player.position, 0.0).y)
 		moving = player.position.distance_squared_to(previous)>0.000001
 	player_moving = moving
 	play_cam_kick = maxf(0.0, play_cam_kick - delta * 6.0)
@@ -3022,12 +3099,16 @@ func _update_player(delta: float) -> void :
 
 	var hold_kind: String = "melee" if run.weapon == "melee" else ("gun" if has_gun else "")
 	var hold_id: String = str(run.melee) if run.weapon == "melee" else _gun()
-	if has_meta("jones_lab") or bool(ForestStory.ensure(run).get("fists", false)):
+	if indoors() or bool(ForestStory.ensure(run).get("fists", false)):
 		hold_kind = ""
 		hold_id = ""
 	player.avatar.hold(hold_kind, hold_id, 
 		aim_target != null or run.fire_cd > -1.5, ItemModels.gear_sig(run.get("attachments", {})))
 	AnimHooks.drive_local(self, moving, delta)
+	_step_noise_left=maxf(0.,_step_noise_left-delta)
+	if moving and player.motion.sprinting and _step_noise_left<=0.:
+		_sound_alert(player.position,Roamers.SPRINT_RANGE)
+		_step_noise_left=.65
 	if moving:
 		if not player.avatar.anim_ctl: player.play("run",1.5)
 		step_timer -= delta
@@ -3039,8 +3120,8 @@ func _update_player(delta: float) -> void :
 				audio.play(audio.footstep_key(self, player.position), player.position, -10, 0.08)
 				step_timer = clampf(1.25/maxf(0.1,player.velocity.length()),0.19,0.62)
 	else:
-		if aim_target and player.avatar.pose.action=="":
-			player.face(aim_target.position)
+		if aim_target and not player.avatar.pose.is_acting():
+			player.turn_to(aim_target.position)
 		if not player.avatar.anim_ctl: player.play("idle")
 
 
@@ -3284,8 +3365,9 @@ func _process(delta: float) -> void :
 		coop.receive_network(delta)
 		coop.tick_session_worlds(delta)
 	if mode == "shop":
-		shop_interior.update(delta, ui.reduced_flash)
-		_update_owner(delta)
+		if shop_interior:
+			shop_interior.update(delta, ui.reduced_flash)
+			_update_owner(delta)
 		audio.set_music(false, delta, true)
 		audio.set_health(1.0, delta)
 	else:
@@ -3314,7 +3396,9 @@ func _process(delta: float) -> void :
 		_update_effects(delta)
 		_update_ambience(delta)
 	var hint: = _interact_text()
-	shop_ui.set_prompt(hint != "" and not ui.touch_controls and not mission_ui.is_open() and ui.current=="play", hint)
+	ui.set_interact_prompt("" if mission_ui.is_open() or shop_ui.panel.visible else hint)
+	if world and world.west and player:
+		world.west.tick(delta, player.position)
 	if mode == "play" and not run.is_empty():
 		AnimHooks.tick_world(self, delta)
 	if mode == "play" and not run.is_empty() and not coop_client:
@@ -3367,7 +3451,7 @@ func _process(delta: float) -> void :
 		camera.position=cam_pos
 		cam_look=cam_target
 	camera.position = camera.position.lerp(cam_pos, minf(1, delta * follow))
-	if mode == "play" and not has_meta("forest_cam") and not has_meta("jones_lab") and not warehouse:
+	if mode == "play" and not has_meta("forest_cam") and not indoors() and not warehouse:
 		var pivot := player.global_position + Vector3.UP * EnvCamClamp.PIVOT_HEIGHT
 		camera.position = EnvCamClamp.clear_arm(get_world_3d().direct_space_state, pivot, camera.position, EnvCamClamp.exclude_actor(player))
 	cam_look = cam_look.lerp(cam_target, minf(1, delta * follow))
@@ -3810,6 +3894,7 @@ func _push_into_forest() -> void :
 		fade.queue_free()
 		return
 	menu_deep = true
+	if world.has_node("Farangi"): world.get_node("Farangi").visible = true
 	light_state = "deep_night"
 	if weather and weather.has_method("set_menu_sky"):
 		weather.set_menu_sky("deep_night")
@@ -3987,7 +4072,7 @@ func _on_back() -> void :
 		machine.close_panel()
 		return
 	if ui.current == "play" and loot and (loot.bag_open or is_instance_valid(loot.open_loot)):
-		loot._close_loot()
+		loot.leave_loot()
 		return
 	match ui.current:
 		"play":
@@ -4010,6 +4095,8 @@ func _on_back() -> void :
 			_enter_menu()
 		"shop":
 			_leave_shop()
+		"outfit":
+			ui.clothing_store.cancel()
 
 
 func _on_settings_pressed() -> void :
@@ -4101,8 +4188,9 @@ func _on_restore_backup_pressed() -> void :
 
 func _save_run(interrupted: = false) -> void :
 	if has_meta("riding_lift"): return
-	if run_save_locked or run.is_empty() or mode != "play":
+	if run_save_locked or run.is_empty() or (mode!="play" and not (mode=="shop" and not shop_interior)):
 		return
+	run.recovery_left=respawn_grace
 	run.phase = cycle.phase
 	run.phase_t = cycle.t
 	run.phase_frac = cycle.frac()
@@ -4148,8 +4236,8 @@ func _load_run() -> bool:
 		run.loot_searched = {}
 	for k in run.lvl:
 		run.lvl[k] = int(run.lvl[k])
-	player.apply_look(profile.look)
-	player.position = Vector3(d.player[0], 0, d.player[1])
+	player.apply_look(Clothing.dressed(profile.look, run))
+	player.position = world.on_terrain(Vector3(d.player[0], 0, d.player[1]))
 	if not run.get("pine_map",false) or not _in_forest(player.position):
 		player.position = _woods_spawn()
 	player.position = world.on_terrain(player.position)
@@ -4200,8 +4288,8 @@ func _attack_cause() -> String:
 
 
 func _spit_land() -> void :
-	if not debug_god:
-		_hurt(Difficulty.zombie_dmg(Zombie.TYPES.spitter.player_dmg, run))
+	if protected_from_damage():return
+	_hurt(Difficulty.zombie_dmg(Zombie.TYPES.spitter.player_dmg, run))
 	ui.hurt_flash()
 	if run.hp <= 0:
 		_die(_attack_cause())
@@ -4325,9 +4413,25 @@ func _enter_shop() -> void :
 		if not z.dead and z.position.distance_to(player.position) < 12.0:
 			ui.toast("Clear the zombies first")
 			return
+	if world.forest_only and _shop_open_category=="":
+		loot._close_loot()
+		_shop_return={"pos":player.position,"rot":player.rotation}
+		mode="shop"
+		cycle.running=false
+		ui.show_screen("shop")
+		shop_ui.locked_category=""
+		shop_ui.show_craft=false
+		shop_ui.open(profile,run,true)
+		var counter:=world.on_terrain(ForestStory.FOOD_TRUCK)+Vector3.UP*1.55
+		cam_pos=counter+Vector3(6.3,2.1,11.2)
+		cam_target=counter+Vector3(-4.85,0,2.73)
+		camera.position=cam_pos
+		cam_look=cam_target
+		camera.look_at(cam_target)
+		camera.reset_physics_interpolation()
+		return
 	mode = "loading"
 	cycle.running = false
-	shop_ui.set_prompt(false)
 	_show_loading()
 	await _fake_load("Walking into the store")
 	audio.play("store_door", null, -2)
@@ -4436,6 +4540,41 @@ func _on_owner_job(accepted: bool) -> void :
 	print("owner: job accepted pays %d" % run.mission.payout)
 
 
+# Try clothes on in front of the shopkeeper. Nothing is spent until the player buys.
+func _enter_clothing_store(id: String) -> void :
+	if mode != "play":
+		return
+	for z in zombies:
+		if not z.dead and z.position.distance_to(player.position) < 12.0:
+			ui.toast("Clear the zombies first")
+			return
+	mode = "outfit"
+	cycle.running = false
+	move_target = null
+	player.velocity = Vector3.ZERO
+	# Stand beside the shopkeeper, clear of the building, so the camera has a view.
+	player.position = world.on_terrain(WestValley.spot(WestValley.STORES[id].stand))
+	ui.clothing_store.open(id, profile, run)
+	ui.show_screen("outfit")
+	_frame_camera("outfit")
+	camera.position = cam_pos
+	cam_look = cam_target
+
+
+func _leave_clothing_store() -> void :
+	if mode != "outfit":
+		return
+	player.apply_look(Clothing.dressed(profile.look, run))
+	mode = "play"
+	cycle.running = true
+	ui.show_screen("play")
+	_frame_camera("play")
+	camera.position = cam_pos
+	cam_look = cam_target
+	_update_hud()
+	_save_run()
+
+
 func _leave_shop() -> void :
 	if mode != "shop":
 		return
@@ -4443,15 +4582,16 @@ func _leave_shop() -> void :
 	shop_ui.locked_category = ""
 	shop_ui.show_craft = false
 	shop_ui.close()
-	_owner_say("leave")
-	shop_interior.queue_free()
-	shop_interior = null
-	_show_loading()
-	await _fake_load("Heading back out")
-	loading_zombie.queue_free()
-	loading_zombie = null
-	env.fog_enabled = true
-	camera.far = 3000
+	if shop_interior:
+		_owner_say("leave")
+		shop_interior.queue_free()
+		shop_interior = null
+		_show_loading()
+		await _fake_load("Heading back out")
+		loading_zombie.queue_free()
+		loading_zombie = null
+		env.fog_enabled = true
+		camera.far = 3000
 	if typeof(_shop_return) == TYPE_DICTIONARY:
 		player.position = _shop_return.pos
 		player.rotation = _shop_return.rot
@@ -4478,7 +4618,15 @@ const WAREHOUSE_DOOR_RANGE: = 3.5
 
 
 
+var swamp_note := 0
+
+# In Jones's lair or the drain under the school, away from the map.
+func indoors() -> bool:
+	return has_meta("jones_lab") or has_meta("school_drain")
+
+
 func _outside_pos() -> Vector3:
+	if has_meta("school_drain"):return ForestStory.SCHOOL
 	if has_meta("jones_lab"):return Ravine.LAIR
 	if env_world and env_world.inside():
 		return env_world.outside_pos()
@@ -4496,7 +4644,6 @@ func _enter_warehouse() -> void :
 			ui.toast("Clear the zombies first")
 			return
 	mode = "loading"
-	shop_ui.set_prompt(false)
 	_show_loading()
 	warehouse = WarehouseInterior.new()
 	add_child(warehouse)
@@ -4558,7 +4705,6 @@ func _leave_warehouse() -> void :
 	if mode != "play" or warehouse == null:
 		return
 	mode = "loading"
-	shop_ui.set_prompt(false)
 	_drop_warehouse()
 	_show_loading()
 	await _fake_load("Heading back out")
@@ -4652,6 +4798,9 @@ func _coop_friend_may_shop(id: String) -> bool:
 
 
 func _on_buy(id: String) -> void :
+	if id.begins_with("order:") or id=="sell:all":
+		if mode!="shop" or not shop_ui.panel.visible or shop_ui.locked_category!="":return
+		if id.begins_with("order:") and shop_interior:return
 	if coop and coop.role == CoopSession.Role.CLIENT:
 		coop.send_action("shop", {"id": id})
 		return
@@ -4665,12 +4814,12 @@ func _on_buy(id: String) -> void :
 	var before: = profile.coins
 	var reason: = ShopStock.buy(profile, stash, id)
 	if bot and reason == "":
-		bot.record("sales" if id.begins_with("sell:") else "shop", profile.coins - before)
+		bot.record("sales" if profile.coins>before else "shop", profile.coins - before)
 	owner_idle = 0.0
 	if reason != "":
 		audio.play("denied", null, -4)
 		ui.toast(reason)
-		if reason == "Not enough cash":
+		if reason == "Not enough cash" and shop_interior:
 			_owner_say("broke")
 		return
 	var it: = ShopStock.item(id)
@@ -4681,9 +4830,15 @@ func _on_buy(id: String) -> void :
 		stash["weapon"] = "pistol"
 	elif it.kind == "melee":
 		stash["melee"] = id
-	ui.toast({"upgrade": "Upgraded %s", "sell": "Sold %s"}.get(it.kind, "Bought %s") % it.name.to_lower())
+	if it.kind in ["bulk","order","sell"]:
+		ui.toast("%s  +$%d"%[it.name,profile.coins-before])
+	else:
+		ui.toast(("Upgraded %s" if it.kind=="upgrade" else "Bought %s")%it.name.to_lower())
 	if shop_ui and shop_ui.profile:
 		shop_ui.refresh()
+	if mode=="shop" and not shop_interior:
+		_save_run()
+		return
 	if ShopOwner.pending_story(profile) != "":
 		_owner_greet()
 	else:
@@ -4691,10 +4846,12 @@ func _on_buy(id: String) -> void :
 	print("shop: bought %s coins=%d" % [id, profile.coins])
 
 
+func protected_from_damage()->bool:
+	return debug_god or respawn_grace>0.
+
 func _hurt(dmg: float) -> void :
 	if game_paused_for_story(): return
-	if respawn_grace > 0:
-		return
+	if protected_from_damage():return
 	player.avatar.hurt()
 	var soak: = minf(run.armor, dmg * 0.5)
 	run.armor -= soak
@@ -4744,6 +4901,7 @@ func _on_burst(pos: Vector3, radius: float, dmg: int, kind: String) -> void :
 			if d.length() <= radius:
 				z.snare = maxf(float(z.snare), LoopTuning.SMOKE_SNARE)
 		return
+	_sound_alert(pos,Roamers.BLAST_RANGE if kind=="grenade" else Roamers.SPRINT_RANGE)
 	if kind == "grenade":
 		audio.play("explosion", pos, 6, 0.1)
 		audio.play("thunder", pos, -4, 0.2)
@@ -4761,7 +4919,7 @@ func _on_burst(pos: Vector3, radius: float, dmg: int, kind: String) -> void :
 		if kind == "grenade" and not z.dead and z.type != "boss":
 			z.position += d.normalized() * 2.0
 	var pd: = Vector3(player.position.x - pos.x, 0, player.position.z - pos.z).length()
-	if pd < radius * 0.6 and not debug_god:
+	if pd < radius * 0.6 and not protected_from_damage():
 		_hurt(dmg * 0.5 if kind == "grenade" else 1.0)
 		ui.hurt_flash()
 
@@ -4810,6 +4968,7 @@ const BAG_PICKUP_RANGE: = 2.0
 const NEST_WAKE_RANGE: = 25.0
 
 const RESPAWN_GRACE: = 12.0
+const RECOVERY_HEAD_START:=5.0
 const RESPAWN_CLEAR_RADIUS: = 18.0
 
 
@@ -4817,10 +4976,9 @@ func _forest_or_guide_hint() -> String:
 	if has_node("ForestStory") and run.has("forest_story"): return ""
 	if run.get("pine_map",false):
 		match PineForestBase.area_name(player.position):
-			"Swamp fringe": return "Swamp boundary reached"
-			"Overgrown banks": return "Follow the river downhill to the swamp"
-			"Barren ridge": return "Head southwest to the dense pines"
-			_: return "Follow the river northwest"
+			"The Swamp": return "Keep to the shallow water"
+			"Burned Heights": return "Follow the trail north through Foggy Pass"
+			_: return "The river runs west to the swamp"
 
 	if run.has("forest_story"): return ""
 	var story_hint: = ForestStory.objective(self)
@@ -4836,6 +4994,8 @@ func _interact_text() -> String:
 	var forest_prompt: = ForestStory.prompt(self)
 	if forest_prompt != "":
 		return forest_prompt
+	if has_node("MarshStory") and get_node("MarshStory").prompt() != "":
+		return get_node("MarshStory").prompt()
 
 	if bool(run.get("downed", false)) or _coop_self_downed:
 		return "You're down. A teammate can revive you"
@@ -4863,6 +5023,9 @@ func _interact_text() -> String:
 		return bed_text
 	if not as_guest and _late_pass_text() != "":
 		return _late_pass_text()
+	var store: = WestValley.store_near(player.position)
+	if store != "" and world.west and not as_guest:
+		return WestValley.STORES[store].prompt
 	if _near_shop():
 		return "Enter store"
 	if warehouse == null and player.position.distance_to(world.get_warehouse_point()) < WAREHOUSE_DOOR_RANGE:
@@ -4888,6 +5051,8 @@ func _interact() -> void :
 
 	if ForestStory.interact(self):
 		return
+	if has_node("MarshStory") and get_node("MarshStory").interact():
+		return
 	if StoryDirector.of(self).interact():
 		return
 	if coop and coop.role == CoopSession.Role.CLIENT:
@@ -4911,6 +5076,10 @@ func _interact() -> void :
 	if env_world and env_world.interact(env_world.interact_text()):
 		return
 	if _try_job_interact():
+		return
+	var store: = WestValley.store_near(player.position)
+	if store != "" and _interact_text() == WestValley.STORES[store].prompt:
+		_enter_clothing_store(store)
 		return
 	if _interact_text().begins_with("Repair barricade"):
 		loot._repair_barricade()
@@ -5011,23 +5180,58 @@ func _update_markers() -> void :
 	if profile.warehouse_known:
 		ms.append({"pos": MapLayout.WAREHOUSE, "color": Color("c9a0ff")})
 	if not run.is_empty() and bool(run.get("forest_story", {}).get("school_known", false)):
-		ms.append({"pos": Vector3(-322, 0, 22), "color": Color("ffd27a")})
+		ms.append({"pos": ForestStory.SCHOOL, "color": Color("ffd27a")})
 	if not run.is_empty() and bool(run.get("forest_story", {}).get("food_truck_known", false)):
 		ms.append({"pos": ForestStory.FOOD_TRUCK, "color": Color("f7c46b")})
+	if not run.is_empty() and world.west and not Ravine.active(run):
+		for id in WestValley.STORES:
+			ms.append({"pos": WestValley.spot(WestValley.STORES[id].at), "color": Color("8fd694")})
 	var story = get_node_or_null("ForestStory")
 	if story and story.route_goal != Vector3.INF and run.get("forest_story", {}).get("step", "") == "campaign":
 		ms.append({"pos": story.route_goal, "color": Color("ffb347")})
+	if has_node("MarshStory") and not get_node("MarshStory").done():
+		ms.append({"pos": get_node("MarshStory").goal(), "color": Color("ffb347")})
 	ui.minimap.markers = ms
 
 
+
+func _cancel_windup(z:Zombie)->void:
+	z.windup_t=0.
+	z.attack_cd=maxf(z.attack_cd,.8)
+	if z.attack_ring:z.attack_ring.visible=false
+
+func _make_recovery_space()->void:
+	var nav:=get_world_3d().navigation_map
+	var index:=0
+	for z in zombies.duplicate():
+		if not is_instance_valid(z) or z.dead or z.position.distance_to(player.position)>=RESPAWN_CLEAR_RADIUS:continue
+		if not z.has_meta("forest_wave"):
+			zombies.erase(z)
+			z.queue_free()
+			continue
+		# Mission enemies can carry unique state, including a wounded boss.
+		# Reposition the same actor using a reachable point on this floor.
+		_cancel_windup(z)
+		z.path.clear()
+		z.path_timer=0.
+		index+=1
+		for i in 12:
+			var angle:=index*2.399963+i*TAU/12.
+			var guess:=player.position+Vector3.RIGHT.rotated(Vector3.UP,angle)*15.
+			var point:=NavigationServer3D.map_get_closest_point(nav,guess)
+			if absf(point.y-player.position.y)>4. or point.distance_to(player.position)<10.:continue
+			if point.distance_to(guess)>5.:continue
+			var path:=NavigationServer3D.map_get_path(nav,player.position,point,true)
+			if path.is_empty() or path[-1].distance_to(point)>1.:continue
+			z.position=point
+			z.reset_physics_interpolation()
+			break
 
 func _respawn(cause: String) -> void :
 	var at: = _outside_pos()
 	_drop_warehouse()
 	var items: = DeathBag.pack(run)
-	if DeathBag.is_empty_bag(items) and not run.bag.is_empty():
-		at = Vector3(run.bag.pos[0], 0, run.bag.pos[1])
-	else:
+	if not DeathBag.is_empty_bag(items):
 		if not run.bag.is_empty():
 			items = DeathBag.merge(run.bag.items, items)
 		run.bag = {"pos": [at.x, at.z], "items": items, "left": DeathBag.HARD_LIFETIME}
@@ -5047,13 +5251,14 @@ func _respawn(cause: String) -> void :
 	# A completed truck search is a safe checkpoint for the long supply crossing.
 	var story_state: Dictionary = run.get("forest_story", {})
 	if int(story_state.get("chapter", -1)) == 2 and int(story_state.get("count", 0)) >= 1:
-		player.position = _free_forest_point(Ravine.SUPPLY if Ravine.active(run) else Vector3(-310, 0, -78))
+		player.position = _free_forest_point(Ravine.SUPPLY if Ravine.active(run) else ForestStory.CAMP)
+	if has_node("MarshStory") and Marsh.contains(at):
+		player.position = _free_forest_point(Marsh.spot(Marsh.CAMP))
 	player.position = world.on_terrain(player.position)
-	# A previous wave can remain at camp after death. Keep the wake-up point playable.
-	for z in zombies.duplicate():
-		if z and is_instance_valid(z) and z.position.distance_to(player.position) < RESPAWN_CLEAR_RADIUS:
-			zombies.erase(z)
-			z.queue_free()
+	player.velocity=Vector3.ZERO
+	player.fall_speed=0.
+	player.reset_physics_interpolation()
+	_make_recovery_space()
 	player.rotation = Vector3(0, PI / 2, 0)
 	_frame_camera("play")
 	camera.position = cam_pos
@@ -5062,15 +5267,15 @@ func _respawn(cause: String) -> void :
 	if run.has("forest_story"): run.forest_story.watch=0
 	_place_bag()
 	_update_markers()
-	ui.flash_banner("You regained consciousness")
-	ui.toast("Your gear is where you fell%s" % (". You lost $%d" % lost if lost > 0 else ""))
+	# The health bar already shows the remaining protection time.
+	if lost>0:ui.toast("Lost $%d"%lost)
 	_save_run()
 	_update_hud()
-	print("respawn: cause=%s bag=(%.0f, %.0f) lost=%d" % [cause, at.x, at.z, lost])
+	print("respawn: cause=%s gear=%s lost=%d" % [cause,run.bag.get("pos",[]),lost])
 
 
 func _update_run_props(delta: float) -> void :
-	respawn_grace -= delta
+	respawn_grace=maxf(0.,respawn_grace-delta)
 	if not run.bag.is_empty():
 		if not is_instance_valid(bag_node): _place_bag()
 		if player.position.distance_to(bag_node.position) < BAG_PICKUP_RANGE:
@@ -5892,11 +6097,11 @@ func _coop_client_input(delta: float) -> void :
 	fwd = fwd.normalized()
 	var right: = Vector3( - fwd.z, 0, fwd.x)
 	var world_dir: = right * dir.x - fwd * dir.y
-	if Input.is_key_pressed(KEY_CTRL): world_dir*=0.44
+	if Input.is_key_pressed(KEY_CTRL): world_dir=world_dir.limit_length()*0.44
 	coop.set_local_input(Vector2(world_dir.x, world_dir.z), _fire_held(), AnimHooks.input_extras(self))
 	if coop_test and _coop_test_phase == "client_move":
 		coop.set_local_input(Vector2(1, 0), false)
-	player.speed_mult = Carry.speed_factor(Carry.weight(run)) * (env_world.move_factor(player.position) if env_world else 1.0)
+	player.speed_mult = Carry.speed_factor(Carry.weight(run),Carry.capacity(run)) * (env_world.move_factor(player.position) if env_world else 1.0)
 	AnimHooks.drive_local(self, player.move(Vector2(world_dir.x, world_dir.z), delta), delta)
 
 
@@ -6108,7 +6313,7 @@ func _coop_apply_snapshot(state: Dictionary) -> void :
 	AnimHooks.apply_snap(self, state)
 	if coop and coop.role == CoopSession.Role.CLIENT:
 		_update_hud()
-		if loot and loot.bag_open:
+		if loot and loot.bag_open and not loot.journal_open:
 			loot._show_bag()
 
 
@@ -6760,7 +6965,7 @@ func _menu_forest_view() -> bool:
 		return false
 	menu_fwd = Vector3.LEFT
 	menu_right = Vector3.FORWARD
-	menu_eye = PineForestBase.ORIGIN + Vector3(37,1.65,-32)
+	menu_eye = world.on_terrain(MENU_SITE,1.65)
 	menu_look = menu_eye + menu_fwd*7 - menu_right*1.5 - Vector3.UP*0.55
 	menu_view_ready = true
 	return true

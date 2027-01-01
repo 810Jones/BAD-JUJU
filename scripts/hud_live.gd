@@ -140,8 +140,6 @@ static func sync(game: Node) -> void :
 	var mission_ui = game.get("mission_ui")
 	if mission_ui and mission_ui.has_method("tracker_text"):
 		tracker = str(mission_ui.tracker_text())
-	elif mission_ui and mission_ui.get("tracker"):
-		tracker = str(mission_ui.tracker.text) if mission_ui.tracker else ""
 	if audio and audio.objective_panel and audio.objective_panel.has_method("set_objectives"):
 		var village: Node = game.get("world")
 		var sites_ready: = village != null and not bool(village.get("forest_only")) and village.get_node_or_null("VillageGrounds") != null
@@ -164,5 +162,3 @@ static func sync(game: Node) -> void :
 			preview.fuel_text = ""
 			preview.refuel_hint = ""
 		ui.set_outlook(preview)
-	if ui and ui.has_method("set_interact_prompt") and game.has_method("_interact_text"):
-		ui.set_interact_prompt(str(game.call("_interact_text")))

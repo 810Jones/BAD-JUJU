@@ -57,7 +57,6 @@ var smoke_mat: ShaderMaterial
 
 const SMOKE_ALPHA: = 0.85
 var bolt_ons: Node3D
-var hud: Label
 var panel: PanelContainer
 var rows: = {}
 var in_smoke: = false
@@ -100,7 +99,6 @@ func setup(g: Node) -> void :
 	_build_body()
 	_build_bubble()
 	_build_smoke()
-	_build_hud()
 	_build_panel()
 
 
@@ -170,7 +168,7 @@ func step(delta: float) -> void :
 		smoke.visible = false
 		in_smoke = false
 		_owed = 0.0
-		hud.visible = false
+		game.ui.play_hud.set_notice("machine", "")
 		return
 	var night: bool = game.cycle.phase == "night"
 	var frac: float = game.cycle.frac()
@@ -228,7 +226,7 @@ func _hurt_player(night: bool, delta: float) -> void :
 	var at: Vector3 = game._outside_pos()
 	var d: = Vector2(at.x - position.x, at.z - position.z).length()
 	in_smoke = night and d > smoke_r - 0.3
-	if not in_smoke or game.debug_god:
+	if not in_smoke or game.protected_from_damage():
 		_owed = 0.0
 		return
 	var rate: = SMOKE_FIRST_NIGHT if int(game.run.day) <= 1 else SMOKE_HP_PER_SEC
@@ -633,24 +631,10 @@ func _update_look(delta: float) -> void :
 
 
 
-func _build_hud() -> void :
-	hud = game.ui._label("", 17, Color("d9ffd9"))
-	hud.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	hud.grow_horizontal = Control.GROW_DIRECTION_BOTH
-
-	hud.offset_top = 128
-	hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hud.add_theme_constant_override("outline_size", 6)
-	hud.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.visible = false
-	game.ui.root.add_child(hud)
-
-
 func _update_hud(night: bool) -> void :
 	var wanted: bool = game.mode == "play" and (night or game.cycle.frac() > 0.85)
-	hud.visible = wanted
 	if not wanted:
+		game.ui.play_hud.set_notice("machine", "")
 		return
 	var m: Dictionary = game.run.machine
 	var fuel: = roundi(100.0 * float(m.fuel) / tank())
@@ -661,8 +645,8 @@ func _update_hud(night: bool) -> void :
 		line += "\nIn the smoke: get inside the bubble"
 	elif not night:
 		line = "Smoke at nightfall  ·  " + line
-	hud.text = line
-	hud.add_theme_color_override("font_color", Color("ff8a6a") if in_smoke or not running() else Color("d9ffd9"))
+	game.ui.play_hud.set_notice("machine", line, PlayHud.DANGER if in_smoke or not running() else PlayHud.TEXT)
+
 
 
 func _build_panel() -> void :

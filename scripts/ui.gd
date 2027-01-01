@@ -37,6 +37,9 @@ signal emote_chosen(id: int)
 signal sprint_pressed
 signal loot_take(index: int)
 signal loot_take_all
+signal loot_fit
+signal storage_toggle
+signal cache_toggle
 signal loot_close
 signal bag_pressed
 signal host_loopback_pressed
@@ -55,7 +58,7 @@ signal add_friend_by_code_pressed(code: String)
 signal add_friend_from_list_pressed(public_id: String)
 signal favorite_requested(public_id: String, favored: bool)
 
-const PRIVACY_TEXT: = "Last updated September 27, 2026\n\nThis policy explains what Bad Juju stores and shares.\n\nOn your device\nYour survivor name, cash, owned looks, settings and your current run are saved on your device so you can pick up where you left off.\n\nGoogle Play Games\nIf you connect to Google, your saved progress, best night, leaderboard score and achievements are stored with Google Play Games under your Google account. Google's privacy policy covers that data.\n\nAds\nThe game only shows an ad when you choose to watch one for cash. Ads are provided by Google AdMob, which may collect device identifiers and usage data to show and measure ads. You can reset or limit ad tracking in your device settings.\n\nNothing else\nThe game does not collect any other personal data and does not sell data.\n\nChildren\nThe game is not directed at children under 13.\n\nContact\nUse the developer contact details on the game's Play Store listing."
+const PRIVACY_TEXT: = "Last updated December 28, 2026\n\nThis policy explains what Bad Juju stores, what it shares, and the choices you have.\n\nOn your device\nYour survivor name, look, cash, progress, settings, leaderboard results and current run are saved on your device, or in your browser if you play on the web. A random player ID and a private key are saved with them so online servers can recognise you. Recent backups are kept too.\n\nOnline play\nWhen you play online, the game server receives your survivor name, player ID, private key and IP address, and what you do in the game. Other players in your game see your survivor name, a public ID and what your survivor does.\nThe server saves your survivor name, IDs, a scrambled copy of your private key, when you first and last played, your friend code, your friends list and requests, and any players you have blocked. Friends can see whether you are online and when you last played.\nIf you are kicked or banned, the server saves that. A ban also saves the reason and your IP address, so that it can be enforced.\nOur hosting may also keep standard connection logs, which include IP addresses.\n\nText chat\nMessages go through the game server to the other players in your game. The game keeps only the last few messages in memory and does not save them to a file. Other players could still copy or record what you write.\n\nVoice chat\nVoice chat is optional. Your microphone starts muted each time you join a game, and your voice is sent only after you unmute, and then only while you hold the talk button unless you turn push to talk off. The game asks for microphone permission where your device requires it. Your voice goes through the game server to the other players in your game. The server does not record or save it, but other players could record what they hear.\nYou can mute yourself or other players at any time, or take away microphone permission in your device settings.\n\nClip recording\nClip recording is off until you turn it on. Clips are saved only on your device and are not uploaded. They can include other players' voices, and your own if you turn on the microphone option. Ask before you record or share other people.\n\nGames hosted by other players\nIf you join a game by typing in another player's address, that player's computer acts as the server. It receives and can save the same information, and we do not control it. These connections may not be encrypted. If you host a game, your device saves this information about the players who join.\n\nGoogle Play Games (Android)\nIf you are signed in, your saved progress, survivor name, player ID, settings, leaderboard scores and achievements are stored with Google Play Games under your Google account. Google's privacy policy covers that data.\n\nAds (Android)\nYou only see an ad when you choose to watch one for cash. Ads come from Google AdMob, which starts when the app opens so that an ad is ready. It may collect your IP address, device identifiers, and usage and diagnostic data to show and measure ads. Where the law requires it, you are asked for consent first. You can reset or limit ad tracking in your device settings.\n\nDiscord\nThe Discord button opens Discord outside the game. Discord's own privacy policy applies there.\n\nWhat we do not do\nWe do not sell your data, and we do not use your chat or voice for ads.\n\nHow long data is kept\nData on your device stays until you delete the game or clear its data. Online records stay until you ask us to delete them or the server clears them. Ban records may be kept for as long as they are needed to keep players safe.\n\nYour choices\nYou can play without going online. You can request a copy of your online data, or request that it be deleted. Tell us your survivor name and public ID (the code beside your name in chat) so we can find it. Deleted data can remain in backups for a while. To delete data held by Google, use your Google account settings.\n\nChildren\nThe game is not directed at children under 13, and online play is for players aged 13 and over. If you think a child under 13 has played online, contact us and we will delete their online data.\n\nChanges\nIf this policy changes, we will update the date at the top.\n\nContact\nUse the developer contact details on the game's Play Store listing, or message the team on the Discord server linked from the main menu."
 
 
 
@@ -77,7 +80,7 @@ const PRIVACY_TEXT: = "Last updated September 27, 2026\n\nThis policy explains w
 
 
 
-const TERMS_TEXT: = "Last updated September 27, 2026\n\nBy playing Bad Juju you agree to these terms.\n\nThe game\nThe game is provided as is. Features, balance and content may change in updates.\n\nCash and looks\nCash is earned in the game by finishing missions, scavenging and watching optional ads. Cash and looks have no real-world value, cannot be exchanged for money, and may be lost if you reset progress or uninstall without a cloud save.\n\nFair play\nDon't cheat, modify the game, or exploit bugs to gain cash or leaderboard positions. Leaderboard entries that look tampered with may be removed.\n\nThird-party services\nGoogle Play Games and Google AdMob are provided by Google and have their own terms.\n\nLiability\nTo the extent the law allows, the developer is not liable for lost progress or other losses from using the game.\n\nContact\nUse the developer contact details on the game's Play Store listing."
+const TERMS_TEXT: = "Last updated December 28, 2026\n\nBy playing Bad Juju you agree to these terms.\n\nThe game\nThe game is provided as is. Features, balance and content may change in updates. Online servers may be changed, reset or shut down, and may not always be available.\n\nCash and looks\nCash is earned in the game by finishing missions, scavenging and watching optional ads. Cash and looks have no real-world value, cannot be exchanged for money, and may be lost if you reset progress or uninstall without a cloud save.\n\nFair play\nDon't cheat, modify the game, or exploit bugs to gain cash or leaderboard positions. Leaderboard entries that look tampered with may be removed.\n\nOnline play, chat and voice\nOnline play is for players aged 13 and over. You are responsible for what you say and for the survivor name you choose. Don't:\n- harass, threaten or bully anyone\n- use hate speech or sexual content\n- share anyone's private information\n- impersonate other people\n- send spam or scams\n- do anything illegal\nYou can mute other players and vote to kick them from a game. We may remove or ban players who break these rules. To report a player, contact us with their name and public ID (the code beside their name in chat) and tell us what happened.\n\nGames hosted by other players\nSome games run on another player's computer. We do not control those games or what happens in them.\n\nClips\nIf you record or share clips, you are responsible for having permission from anyone whose voice is in them.\n\nThird-party services\nGoogle Play Games and Google AdMob are provided by Google, and Discord is provided by Discord. They have their own terms.\n\nLiability\nTo the extent the law allows, the developer is not liable for lost progress or other losses from using the game.\n\nContact\nUse the developer contact details on the game's Play Store listing, or message the team on the Discord server linked from the main menu."
 
 
 
@@ -140,59 +143,34 @@ const C_ACTIVE: = Color("42534b")
 var root: Control
 var loot_panel: PanelContainer
 var loot_title: Label
+var loot_note: Label
+var loot_scroll: ScrollContainer
 var loot_rows: VBoxContainer
 var loot_weight: Label
+var cache_toggle_btn: Button
+var loot_fit_btn: Button
+var storage_btn: Button
 var loot_all_btn: Button
 var loot_leave_btn: Button
 var audio: GameAudio
-var hud: PanelContainer
-var watch_hud: WatchHud
-var hud_title: Label
-var bars: = {}
-var weapon_bar: HBoxContainer
-var pistol_btn: Button
-var grenade_btn: Button
-var molotov_btn: Button
-var smoke_btn: Button
-var melee_btn: Button
-var reload_btn: Button
 var create_panel: PanelContainer
+var clothing_store: Control
 var name_edit: LineEdit
 var banner_label: Label
 var joystick: Joystick
+# The play screen. It also makes fire_btn and interact_btn.
+var play_hud: PlayHud
 var fire_btn: Button
-var more_btn: Button
 var more_open: bool = false
 var level_up_screen: LevelUpScreen
-var fire_icon: TextureRect
 var minimap: Minimap
 
 var interact_btn: Button
-var chat_btn: Button
-var craft_btn: Button
-var ping_btn: Button
-var stakes_btn: Button
-var jump_btn: Button
-var crouch_btn: Button
-var emote_btn: Button
-var sprint_btn: Button
-var fund_label: Label
-var outlook_panel: Control
-var outlook_label: Label
 var settings_tabs: Control
-var layout_preview: Control
 var on_screen_pad: OnScreenPad
 var emote_wheel: Control
 var touch_layout: = {}
-var weapon_wrap: Control
-var money_label: Label
-var goal_card: PanelContainer
-var goal_detail: Label
-var hint_label: Label
-var field_tray: VBoxContainer
-var radio_button: Button
 var reduced_flash: = false
-var health_edge: Panel
 var _reduced_hurt_at: = -1000
 
 signal chat_submitted(text: String)
@@ -234,16 +212,11 @@ var confirm_title: Label
 var confirm_btn: Button
 var confirm_keep_btn: Button
 var best_label: Label
-var eat_btn: Button
-var bag_btn: Button
-var medicine_btn: Button
 var _banner_tween: Tween
 var game_over: Control
 var game_over_text: Label
-var toast_label: Label
 var hurt_rect: ColorRect
 var rad_rect: ColorRect
-var _toast_tween: Tween
 var journal_btn:Button
 var chapter_progress:int
 var customize_btn:Button
@@ -270,9 +243,7 @@ var opt_readouts: Dictionary = {}
 var difficulty_setting_btns: Dictionary = {}
 var settings_show_tab: Callable = Callable()
 var tips_on: = true
-var subtitles_on: = true
 var fps_label: Label
-var subtitle_label: Label
 const TIP_FONT: = 22
 var resume_btn: Button
 var leaderboard_btn: Button
@@ -449,16 +420,6 @@ func _ready() -> void :
 	hurt_rect.color = Color(0.7, 0.05, 0.02, 0)
 	hurt_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hurt_rect)
-	health_edge = Panel.new()
-	health_edge.set_anchors_preset(Control.PRESET_FULL_RECT)
-	health_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var edge: = StyleBoxFlat.new()
-	edge.bg_color = Color.TRANSPARENT
-	edge.border_color = Color("b94836")
-	edge.set_border_width_all(5)
-	health_edge.add_theme_stylebox_override("panel", edge)
-	health_edge.visible = false
-	root.add_child(health_edge)
 	rad_rect = ColorRect.new()
 	rad_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var rad_mat: = ShaderMaterial.new()
@@ -467,9 +428,8 @@ func _ready() -> void :
 	rad_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(rad_rect)
 
-	_build_hud()
+	_build_chat()
 	_build_moderation()
-	_build_weapon_bar()
 	_build_touch_controls()
 	TouchHud.attach(self)
 	emote_pressed.connect(toggle_emote_wheel)
@@ -506,22 +466,6 @@ func _ready() -> void :
 
 	_build_loot_panel()
 
-	toast_label = Label.new()
-	toast_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	toast_label.anchor_top = 0.62
-	toast_label.anchor_bottom = 0.62
-	toast_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.add_theme_font_size_override("font_size", 22)
-	toast_label.add_theme_constant_override("outline_size", 8)
-	toast_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_label.modulate.a = 0
-	root.add_child(toast_label)
-
-	watch_hud = WatchHud.new()
-	root.add_child(watch_hud)
-	watch_hud.setup(self, get_parent())
 	show_screen("none")
 
 
@@ -600,27 +544,20 @@ func _refresh_join_copy() -> void :
 
 func show_screen(which: String) -> void :
 	current = which
-	if which=="play":
-		if banner_label: banner_label.modulate.a=0
-		if toast_label: toast_label.modulate.a=0
-		if subtitle_label: subtitle_label.text=""
+	if which == "play":
+		banner_label.modulate.a = 0
+	more_open = false
 	account_link(which == "menu" and menu_screen == "menu")
 	if online_confirm and which != "menu":
 		online_confirm.visible = false
 		_online_pending = Callable()
-	health_edge.visible = false
-	hud.visible = which in ["play", "dead"]
-	_sync_goal_card()
-	field_tray.visible = which == "play"
-	var touch: = touch_controls
-	joystick.visible = which == "play" and touch
-	fire_btn.visible = which == "play" and touch
+	joystick.visible = which == "play" and touch_controls
 	minimap.visible = which == "play"
-	if watch_hud and which != "play":
-		watch_hud.visible = false
-	weapon_bar.visible = which == "play"
-	_sync_touch_visibility(which, touch)
+	play_hud.visible = which == "play"
+	if emote_wheel:
+		emote_wheel.visible = false
 	create_panel.visible = which == "create"
+	clothing_store.visible = which == "outfit"
 	difficulty_panel.visible = which == "difficulty"
 	if difficulty_panel.visible:
 		_set_difficulty(difficulty if DIFFICULTIES.has(difficulty) else "normal")
@@ -659,7 +596,7 @@ func show_screen(which: String) -> void :
 
 	if which == "play":
 		layout_play()
-	elif which == "create":
+	elif which in ["create", "outfit"]:
 		_layout_create_for(_create_view_size())
 	else:
 		var shown: = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2.ZERO
@@ -670,31 +607,17 @@ func show_screen(which: String) -> void :
 
 
 func place_top_right(which: String = "") -> void :
-	if which == "":
-		which = current
-	var sz: = _menu_layout_size
-	if sz.x <= 1.0:
-		sz = root.size if root else Vector2(1280, 720)
-	var portrait: = sz.y > sz.x or sz.x < 500.0
-	if settings_btn:
-		var x: = -14.0
-
-
-		if which == "play" and minimap and not portrait:
-			var mw: = maxf(minimap.custom_minimum_size.x, minimap.size.x)
-			x = minimap.offset_right - mw - 8.0
-			settings_btn.offset_left = x
-			settings_btn.offset_right = x
-		elif not portrait:
-			settings_btn.offset_left = x
-			settings_btn.offset_right = x
-	if roster_panel and minimap:
-		var mh: = maxf(minimap.custom_minimum_size.y, minimap.size.y)
-		var roster_w: = 156.0 if portrait else 268.0
-		roster_panel.offset_right = minimap.offset_right
-		roster_panel.offset_left = minimap.offset_right - roster_w
-		roster_panel.offset_top = minimap.offset_top + mh + 8.0
-		roster_panel.offset_bottom = roster_panel.offset_top
+	# While playing, the gear belongs to the play screen's own layout.
+	if settings_btn == null or (which if which != "" else current) == "play":
+		return
+	settings_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	settings_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var g: = 60.0 if _menu_layout_size.y > _menu_layout_size.x else 52.0
+	settings_btn.custom_minimum_size = Vector2(g, g)
+	settings_btn.offset_left = -14 - g
+	settings_btn.offset_right = -14
+	settings_btn.offset_top = 14
+	settings_btn.offset_bottom = 14 + g
 
 
 func _build_online_confirm() -> void :
@@ -784,7 +707,7 @@ func render_menu(saved_day: int, best_day: int, best_nightmare: int = 0) -> void
 	var files=preload("res://scripts/story/case_file.gd")
 	menu_blurb.text = "DEEP FOREST" + ("    /    DAY %02d" % saved_day if _has_save else "")
 	menu_blurb.add_theme_color_override("font_color",Color("e2c997"))
-	best_label.text = ("Mission %02d    %s" % [chapter_progress + 1, files.TITLES[chapter_progress]] if chapter_progress < 10 else "Free roam    /    Swamp signal received")
+	best_label.text = ("Mission %02d    %s" % [chapter_progress + 1, files.TITLES[chapter_progress]] if chapter_progress < 10 else "Free roam    /    Deep Forest secured")
 	best_label.visible = _has_save and menu_screen == "menu"
 	_style_menu_filled(play_btn, not _has_save)
 	(play_btn.get_meta("title") as Label).text = "New Game"
@@ -844,57 +767,19 @@ func render_settings(s: Dictionary, google_sub: String) -> void :
 
 
 func update_hud(d: Dictionary) -> void :
-	if watch_hud:
-		watch_hud.set_data(d)
-	health_edge.visible = current == "play" and d.hp / maxf(1.0, d.get("max_hp", 100.0)) < 0.3
-	hud_title.text = d.title
-	goal_detail.text = "" if d.get("stage","") == "" else "%s · %s" % [d.get("stage", ""), d.get("clock", "")]
-	hint_label.text = d.get("hint", "") if tips_on else ""
-	hint_label.visible = tips_on
-	hint_label.modulate = Color("ff967d") if d.hp < 30 else Color.WHITE
-	radio_button.visible = d.get("radio_found", false) and d.get("jobs_open", true)
-	(fire_btn.get_meta("title") as Label).text = "Swing" if d.weapon == "melee" else "Fire"
-	money_label.text = """Cash: %d · Level %d (%d/%d xp)
-Weight %d/%d%s""" %[d.money, d.get("level", 1), d.get("xp", 0), d.get("xp_next", 50), 
-		d.get("weight", 0), d.get("weight_limit", 30), " · overloaded" if d.get("weight", 0) > d.get("weight_limit", 30) else ""]
-	money_label.self_modulate = Color("ff6b5a") if d.get("weight", 0) > d.get("weight_limit", 30) else Color.WHITE
-	if fund_label:
-		fund_label.text = str(d.get("goal_text", Progression.goal_text(int(d.get("money", 0)))))
-	set_attack_icon(str(d.get("weapon", "pistol")), str(d.get("gun_name", "")))
-	_sub(eat_btn).text = "%d left" % d.food
-	_sub(medicine_btn).text = "%d left" % d.medicine
-	_enable(eat_btn, d.food > 0)
-	_enable(medicine_btn, d.medicine > 0)
-	var armor: = roundi(d.get("armor", 0.0))
-	_set_bar("hp", d.hp, d.get("max_hp", 100.0), str(maxi(0, roundi(d.hp))) + (" · armor %d" % armor if armor > 0 else ""))
-	_set_bar("hunger", d.hunger, 100, str(roundi(d.hunger)))
-	_sub(pistol_btn).text = d.ammo_text
-	_sub(melee_btn).text = d.melee_name
-	pistol_btn.visible = d.pistol_owned
-	(pistol_btn.get_meta("title") as Label).text = d.get("gun_name", "Pistol")
-	_sub(grenade_btn).text = "%d · Q" % d.get("grenades", 0)
-	_sub(molotov_btn).text = "%d · X" % d.get("molotovs", 0)
-	grenade_btn.visible = ShopStock.LETHALS_ENABLED and d.get("grenades", 0) > 0
-	molotov_btn.visible = ShopStock.LETHALS_ENABLED and d.get("molotovs", 0) > 0
-	_sub(smoke_btn).text = "%d · V" % d.get("smoke_bombs", 0)
-	smoke_btn.visible = ShopStock.LETHALS_ENABLED and d.get("smoke_bombs", 0) > 0
-	reload_btn.visible = d.pistol_owned
-	pistol_btn.button_pressed = d.weapon == "pistol"
-	melee_btn.button_pressed = d.weapon == "melee"
-	_sync_goal_card()
+	play_hud.set_data(d)
 
 
 func render_create(profile: Profile) -> void :
 	create_panel.begin(profile)
 
 
-var save_warning:Label
-func save_failed(failed:bool) -> void:
-	if not save_warning and failed and root:
-		save_warning=_label("Save failed • Keep this tab open",15,Color("ffbe79"))
-		root.add_child(save_warning)
-		save_warning.position=Vector2(12,172)
-	if save_warning: save_warning.visible=failed
+func save_failed(failed: bool) -> void :
+	var words: = "Save failed. Keep this tab open." if failed else ""
+	play_hud.set_notice("save", words, PlayHud.WARN)
+	if failed and current != "play":
+		flash_banner(words)
+
 
 func flash_banner(text: String) -> void :
 	if current == "play":
@@ -925,9 +810,8 @@ func show_game_over(text: String) -> void :
 func set_fps(fps: float) -> void :
 	if fps_label == null and root:
 		fps_label = _label("", 14, C_ACCENT)
-		fps_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		fps_label.offset_left = 16
-		fps_label.offset_top = 8
+		fps_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		fps_label.offset_top = -20
 		fps_label.z_index = 40
 		root.add_child(fps_label)
 	if fps_label == null:
@@ -938,26 +822,7 @@ func set_fps(fps: float) -> void :
 
 
 func toast(msg: String, color: = Color.WHITE) -> void :
-	if subtitle_label == null and root:
-		subtitle_label = _label("", 18, C_TEXT)
-		subtitle_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-		subtitle_label.offset_top = -72
-		subtitle_label.offset_bottom = -72
-		subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		subtitle_label.z_index = 40
-		root.add_child(subtitle_label)
-	if subtitle_label:
-		subtitle_label.visible = subtitles_on
-		subtitle_label.text = msg if subtitles_on else ""
-	toast_label.text = msg
-	toast_label.self_modulate = color
-	if _toast_tween:
-		_toast_tween.kill()
-	_toast_tween = create_tween()
-	toast_label.modulate.a = 1
-	_toast_tween.tween_interval(1.4)
-	_toast_tween.tween_property(toast_label, "modulate:a", 0.0, 0.3)
-
+	play_hud.say(msg, color)
 
 
 func _build_loot_panel() -> void :
@@ -972,15 +837,34 @@ func _build_loot_panel() -> void :
 	v.add_theme_constant_override("separation", 8)
 	loot_title = _label("", 18)
 	v.add_child(loot_title)
+	loot_note=_label("",13,C_MUTED)
+	loot_note.custom_minimum_size.x=268
+	loot_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(loot_note)
 	loot_rows = VBoxContainer.new()
 	loot_rows.add_theme_constant_override("separation", 6)
-	v.add_child(loot_rows)
+	loot_scroll=ScrollContainer.new()
+	loot_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	loot_rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	loot_scroll.add_child(loot_rows)
+	v.add_child(loot_scroll)
+	root.resized.connect(_size_loot)
 	loot_weight = _label("", 12, C_MUTED)
 	v.add_child(loot_weight)
 	var h: = HBoxContainer.new()
+	loot_fit_btn=_button("Take what fits")
+	loot_fit_btn.custom_minimum_size.y=56
+	loot_fit_btn.pressed.connect(func():loot_fit.emit())
+	v.add_child(loot_fit_btn)
+	cache_toggle_btn=_button("Supplies")
+	cache_toggle_btn.pressed.connect(func():cache_toggle.emit())
+	h.add_child(cache_toggle_btn)
 	loot_all_btn = _button("Take all")
 	loot_all_btn.pressed.connect( func(): loot_take_all.emit())
 	h.add_child(loot_all_btn)
+	storage_btn=_button("Store")
+	storage_btn.pressed.connect(func():storage_toggle.emit())
+	h.add_child(storage_btn)
 	loot_leave_btn = _button("Leave")
 	loot_leave_btn.pressed.connect( func(): loot_close.emit())
 	h.add_child(loot_leave_btn)
@@ -992,11 +876,30 @@ func _build_loot_panel() -> void :
 
 
 
-func show_loot(title: String, rows: Array, weight_text: String, over: bool, bag: = false) -> void :
+func _size_loot()->void:
+	var available:=root.size.y-174.
+	if loot_fit_btn.visible:available-=loot_fit_btn.custom_minimum_size.y+8.
+	if loot_note.visible:available-=52.
+	var content_height:=clampf(loot_rows.get_child_count()*64.,64.,360.)
+	loot_scroll.custom_minimum_size.y=clampf(available,64.,content_height)
+	loot_panel.reset_size()
+	loot_panel.position=Vector2(root.size.x-loot_panel.size.x-12.,(root.size.y-loot_panel.size.y)*.5)
+
+func show_loot(title: String, rows: Array, weight_text: String, over: bool, bag: = false, note: = "", storage: = "") -> void :
+	storage_btn.visible=storage!=""
+	(storage_btn.get_meta("title") as Label).text=storage
+	loot_note.text=note
+	loot_note.visible=not note.is_empty()
+	if not loot_panel.visible or loot_title.text!=title:loot_scroll.scroll_vertical=0
+	_size_loot()
 	loot_title.text = title
+	cache_toggle_btn.visible=bag and storage!="Back"
+	(cache_toggle_btn.get_meta("title") as Label).text="Bag" if title in ["Supply journal","Routes","Install kit?"] else "Supplies"
 	loot_all_btn.visible = not bag
+	loot_fit_btn.visible = not bag
 	(loot_leave_btn.get_meta("title") as Label).text = "Close" if bag else "Leave"
 	for c in loot_rows.get_children():
+		loot_rows.remove_child(c)
 		c.queue_free()
 	for i in rows.size():
 		var r: Dictionary = rows[i]
@@ -1009,6 +912,7 @@ func show_loot(title: String, rows: Array, weight_text: String, over: bool, bag:
 
 	loot_panel.move_to_front()
 	loot_panel.visible = true
+	_size_loot.call_deferred()
 
 
 func hide_loot() -> void :
@@ -1258,82 +1162,6 @@ func _side_panel() -> Array:
 	return [p, v]
 
 
-func _build_hud() -> void :
-	hud = PanelContainer.new()
-	hud.position = Vector2(12, 12)
-	hud.custom_minimum_size = Vector2(292, 0)
-	var v: = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	hud_title = _label("Day 1", 16)
-	v.add_child(hud_title)
-	money_label = _label("Cash: 0", 13, C_MUTED)
-	v.add_child(money_label)
-	for spec in [["hp", "Health", Color("c64a3a")], ["hunger", "Hunger", Color("c9a227")]]:
-		var row: = HBoxContainer.new()
-		var name_l: = _label(spec[1], 13)
-		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(name_l)
-		var val: = _label("", 13)
-		row.add_child(val)
-		v.add_child(row)
-		var bar: = ProgressBar.new()
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(0, 7)
-		var bg: = StyleBoxFlat.new()
-		bg.bg_color = Color("2a241e")
-		bg.set_corner_radius_all(4)
-		var fill: = StyleBoxFlat.new()
-		fill.bg_color = spec[2]
-		fill.set_corner_radius_all(4)
-		bar.add_theme_stylebox_override("background", bg)
-		bar.add_theme_stylebox_override("fill", fill)
-		v.add_child(bar)
-		bars[spec[0]] = {"bar": bar, "label": val}
-	var tray: = HBoxContainer.new()
-	tray.add_theme_constant_override("separation", 6)
-	eat_btn = _button("Eat", "0")
-	eat_btn.pressed.connect( func(): eat_pressed.emit())
-	medicine_btn = _button("Heal", "0")
-	medicine_btn.pressed.connect( func(): medicine_pressed.emit())
-	bag_btn = _button("Bag", "Items")
-	bag_btn.pressed.connect( func(): bag_pressed.emit())
-	for b in [eat_btn, medicine_btn, bag_btn]:
-		b.custom_minimum_size = Vector2(0, 58)
-		tray.add_child(b)
-	v.add_child(tray)
-	hud.add_child(v)
-	root.add_child(hud)
-	goal_card = PanelContainer.new()
-	goal_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	goal_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	goal_card.offset_left = -190
-	goal_card.offset_right = 190
-	goal_card.offset_top = 12
-	goal_card.add_theme_stylebox_override("panel", _box(C_PANEL, C_ACCENT, 8, 12))
-	var goal_rows: = VBoxContainer.new()
-	goal_rows.add_theme_constant_override("separation", 7)
-	goal_detail = _label("", 14, C_MUTED)
-	goal_rows.add_child(goal_detail)
-	hint_label = _label("", 14, C_TEXT)
-	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_label.custom_minimum_size.x = 356
-	goal_rows.add_child(hint_label)
-	goal_card.add_child(goal_rows)
-	root.add_child(goal_card)
-	field_tray = VBoxContainer.new()
-	field_tray.position = Vector2(12, 250)
-	field_tray.custom_minimum_size.x = 292
-	var build: = _button("Build stakes", "2 wood + 1 scrap · B")
-	build.visible = FieldDefenses.ENABLED
-	build.pressed.connect( func(): defense_pressed.emit())
-	field_tray.add_child(build)
-	radio_button = _button("Radio jobs", "New offers at dawn · J")
-	radio_button.pressed.connect( func(): radio_pressed.emit())
-	field_tray.add_child(radio_button)
-	root.add_child(field_tray)
-	_build_chat()
-
-
 func _build_chat() -> void :
 	chat_root = Control.new()
 	chat_root.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -1409,43 +1237,6 @@ func tick_chat(_delta: float) -> void :
 		lab.modulate = Color(1, 1, 1, alpha)
 
 
-func _set_bar(key: String, value: float, max_value: float, text: String) -> void :
-	bars[key].bar.max_value = max_value
-	bars[key].bar.value = maxf(0, value)
-	bars[key].label.text = text
-
-
-func _build_weapon_bar() -> void :
-	weapon_bar = HBoxContainer.new()
-	weapon_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	weapon_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	weapon_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	weapon_bar.offset_left = -12
-	weapon_bar.offset_right = -12
-	weapon_bar.offset_top = -12
-	weapon_bar.offset_bottom = -12
-	weapon_bar.add_theme_constant_override("separation", 8)
-	pistol_btn = _button("Pistol", "12/12 · 36")
-	melee_btn = _button("Melee", "Bat")
-	reload_btn = _button("Reload", "R")
-	grenade_btn = _button("Grenade", "0 · Q")
-	molotov_btn = _button("Molotov", "0 · X")
-	grenade_btn.pressed.connect( func(): throw_pressed.emit("grenade"))
-	molotov_btn.pressed.connect( func(): throw_pressed.emit("molotov"))
-	smoke_btn = _button("Smoke", "0 · V")
-	smoke_btn.pressed.connect( func(): throw_pressed.emit("smoke_bomb"))
-	for b in [grenade_btn, molotov_btn, smoke_btn, pistol_btn, melee_btn, reload_btn]:
-		b.custom_minimum_size = Vector2(112, 64)
-		weapon_bar.add_child(b)
-	melee_btn.custom_minimum_size = Vector2(120, 72)
-	pistol_btn.toggle_mode = true
-	melee_btn.toggle_mode = true
-	pistol_btn.pressed.connect( func(): weapon_pressed.emit("pistol"))
-	melee_btn.pressed.connect( func(): weapon_pressed.emit("melee"))
-	reload_btn.pressed.connect( func(): reload_pressed.emit())
-	root.add_child(weapon_bar)
-
-
 func _build_touch_controls() -> void :
 	joystick = Joystick.new()
 	joystick.anchor_left = 0
@@ -1455,20 +1246,6 @@ func _build_touch_controls() -> void :
 	root.add_child(joystick)
 
 	root.move_child(joystick, 0)
-	fire_btn = _button("Attack", "Space / hold" if DisplayServer.is_touchscreen_available() == false else "Hold to attack")
-	fire_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	fire_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	fire_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	fire_btn.offset_left = -12
-	fire_btn.offset_right = -12
-	fire_btn.offset_top = -92
-	fire_btn.offset_bottom = -92
-	fire_btn.custom_minimum_size = Vector2(160, 72)
-	fire_btn.add_theme_stylebox_override("normal", _box(C_ACTIVE, C_ACCENT, 22, 12))
-	(fire_btn.get_meta("title") as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sub(fire_btn).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	fire_btn.button_down.connect( func(): fire_pressed.emit())
-	root.add_child(fire_btn)
 	minimap = Minimap.new()
 	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	minimap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -1477,12 +1254,19 @@ func _build_touch_controls() -> void :
 	minimap.offset_top = 12
 	root.add_child(minimap)
 	minimap.visible = false
+	play_hud = PlayHud.new()
+	root.add_child(play_hud)
+	play_hud.setup(self, get_parent())
 
 
 func _build_create_panel() -> void :
 	create_panel = preload("res://scripts/menu/survivor_editor.gd").new()
 	root.add_child(create_panel)
 	create_panel.build(self)
+	clothing_store = preload("res://scripts/clothing_store.gd").new()
+	clothing_store.visible = false
+	root.add_child(clothing_store)
+	clothing_store.build(self)
 
 
 func _create_view_size() -> Vector2:
@@ -1492,6 +1276,7 @@ func _create_view_size() -> Vector2:
 func _layout_create_for(sz: Vector2) -> void:
 	if create_panel:
 		create_panel.layout(sz)
+		clothing_store.layout(sz)
 
 
 func _build_difficulty_panel() -> void :
@@ -2576,9 +2361,6 @@ func open_settings(from: String) -> void :
 func apply_options(settings: Dictionary) -> void :
 	reduced_flash = bool(settings.get("reduced_flash", false))
 	tips_on = bool(settings.get("tips", true))
-	subtitles_on = bool(settings.get("subtitles", true))
-	if subtitle_label:
-		subtitle_label.visible = subtitles_on
 	var touch_scale: = float(settings.get("touch_scale", 1.0))
 	var touch_opacity: = float(settings.get("touch_opacity", 1.0))
 	var touch: = Platform.wants_touch(settings)
@@ -2587,32 +2369,15 @@ func apply_options(settings: Dictionary) -> void :
 		joystick.deadzone = clampf(float(settings.get("stick_deadzone", 0.12)), 0.0, 0.45)
 		joystick.modulate.a = touch_opacity
 	if current == "play":
-		if joystick:
-			joystick.visible = touch
-		if fire_btn:
-			fire_btn.visible = touch
-	_sync_touch_visibility(current, touch)
-	if settings.has("touch_layout") and typeof(settings.touch_layout) == TYPE_DICTIONARY:
+		joystick.visible = touch
+	joystick.right_side = bool(settings.get("left_handed", false))
+	if typeof(settings.get("touch_layout")) == TYPE_DICTIONARY:
 		touch_layout = settings.touch_layout
 	layout_play()
-	for key in ["chat_btn", "craft_btn", "ping_btn", "stakes_btn", "jump_btn", "crouch_btn", "emote_btn", "sprint_btn", "fire_btn", "interact_btn"]:
-		var pad = get(key)
-		if pad is Control:
-			(pad as Control).modulate.a = touch_opacity
-			(pad as Control).scale = Vector2(touch_scale, touch_scale)
+	play_hud.set_feel(touch_opacity, touch_scale)
 	if menu_hint:
 		menu_hint.text = _menu_hint_text(_menu_layout_size)
-	var left: = bool(settings.get("left_handed", false))
-	joystick.anchor_left = 0.55 if left else 0.0
-	joystick.anchor_right = 1.0 if left else 0.45
-	joystick.right_side = left
-	joystick.queue_redraw()
-	for control in [fire_btn, weapon_bar]:
-		control.anchor_left = 0.0 if left else 1.0
-		control.anchor_right = control.anchor_left
-		control.grow_horizontal = Control.GROW_DIRECTION_END if left else Control.GROW_DIRECTION_BEGIN
-		control.offset_left = 12 if left else -12
-		control.offset_right = control.offset_left
+
 
 
 func show_input_choice() -> void :
@@ -2721,6 +2486,11 @@ func _open_legal(title: String, text: String) -> void :
 	legal_title.text = title
 	legal_text.text = text
 	show_screen("legal")
+	var node: Node = legal_text.get_parent()
+	while node and not node is ScrollContainer:
+		node = node.get_parent()
+	if node:
+		(node as ScrollContainer).scroll_vertical = 0
 
 
 func _popup_open() -> bool:
@@ -2747,342 +2517,12 @@ func _layout_online_confirm(sz: Vector2, safe: Rect2 = Rect2()) -> void :
 
 
 
-func _shrink_named_buttons(node: Node, names: Array, width: float) -> void :
-	if node is Button:
-		var title: = ""
-		if node.has_meta("title") and node.get_meta("title") is Label:
-			title = str((node.get_meta("title") as Label).text)
-		if title in names or str(node.name) in names:
-			(node as Button).custom_minimum_size.x = width
-	for c in node.get_children():
-		_shrink_named_buttons(c, names, width)
-
-
-
-func _goal_has_content() -> bool:
-	var detail: = ""
-	if goal_detail:
-		detail = goal_detail.text.replace("·", " ").strip_edges()
-	var hint: = hint_label.text.strip_edges() if hint_label else ""
-	return detail != "" or hint != ""
-
-
-func _sync_goal_card() -> void :
-	if goal_card == null:
-		return
-	goal_card.visible = current == "play" and _goal_has_content()
-
-
 func _menu_hint_text(sz: Vector2 = Vector2.ZERO) -> String:
 	var portrait: = sz.y > sz.x or (sz.x > 1.0 and sz.x < 500.0)
 
 	return ""
 
 
-func _layout_joystick(sz: Vector2, safe: Rect2) -> void :
-	if joystick == null:
-		return
-	var portrait: = sz.y > sz.x or sz.x < 500.0
-	var m: Dictionary = SafeAreaLayout.margins(sz, safe)
-	var pad: = Joystick.EDGE_MARGIN
-	var left: = maxf(pad, float(m.left))
-	var right: = maxf(pad, float(m.right))
-	var bottom: = maxf(pad, float(m.bottom))
-
-
-	if portrait:
-		joystick.anchor_left = 0.0
-		joystick.anchor_right = 0.42
-		joystick.anchor_top = 0.83
-		joystick.anchor_bottom = 1.0
-		joystick.right_side = false
-	else:
-		if not joystick.right_side:
-			joystick.anchor_left = 0.0
-			joystick.anchor_right = 0.45
-		joystick.anchor_top = 0.25
-		joystick.anchor_bottom = 1.0
-	joystick.offset_left = left
-	joystick.offset_right = - right if joystick.right_side else 0.0
-	joystick.offset_top = 0.0
-	joystick.offset_bottom = - bottom
-	joystick.queue_redraw()
-
-
-func _layout_hud_chrome(sz: Vector2, safe: Rect2) -> void :
-	var metrics: = button_metrics(sz)
-	var portrait: = sz.y > sz.x or sz.x < 500.0
-	var title_fs: = 14 if portrait else 16
-	var body_fs: = 12 if portrait else 13
-	if hud_title:
-		hud_title.add_theme_font_size_override("font_size", title_fs)
-	if money_label:
-		money_label.add_theme_font_size_override("font_size", body_fs)
-	if goal_detail:
-		goal_detail.add_theme_font_size_override("font_size", body_fs)
-	if hint_label:
-		hint_label.add_theme_font_size_override("font_size", body_fs)
-	for b in [eat_btn, medicine_btn]:
-		if b:
-			_style_popup_button(b, 44.0 if portrait else metrics.h, 12 if portrait else int(metrics.fs))
-	if more_btn:
-		_style_popup_button(more_btn, metrics.h, int(metrics.fs))
-		more_btn.custom_minimum_size.x = maxf(more_btn.custom_minimum_size.x, 88.0)
-	if fire_btn:
-		_style_popup_button(fire_btn, metrics.attack_h, int(metrics.fs))
-		fire_btn.custom_minimum_size.x = 168.0 if portrait else 148.0
-	if melee_btn:
-		_style_popup_button(melee_btn, metrics.attack_h, int(metrics.fs))
-		if not portrait and sz.x >= 700.0:
-			melee_btn.custom_minimum_size.x = 120.0
-	for key in ["chat_btn", "craft_btn", "ping_btn", "stakes_btn", "sprint_btn", "interact_btn"]:
-		var pad = get(key)
-		if pad:
-			_style_popup_button(pad, metrics.h, int(metrics.fs))
-
-	for key in ["jump_btn", "crouch_btn", "emote_btn"]:
-		var icon_pad = get(key)
-		if icon_pad:
-			icon_pad.custom_minimum_size.y = metrics.h if portrait else maxf(metrics.h, 72.0)
-	if portrait:
-		var inset: Dictionary = SafeAreaLayout.margins(sz, safe)
-		var left: = float(inset.left) + 12.0
-		var top: = float(inset.top) + 12.0
-		var right: = float(inset.right) + 12.0
-
-		var map_w: = 112.0
-		var gear_w: = 60.0
-		if minimap:
-			minimap.fit_for(sz)
-			minimap.custom_minimum_size = Vector2(map_w, map_w)
-			minimap.size = Vector2(map_w, map_w)
-			minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-			minimap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-			minimap.offset_left = - right
-			minimap.offset_right = - right
-			minimap.offset_top = top
-		if settings_btn and current == "play":
-			settings_btn.custom_minimum_size = Vector2(gear_w, gear_w)
-			settings_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-			settings_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-
-			var gear_right: = right + map_w + 8.0
-			settings_btn.offset_right = - gear_right
-			settings_btn.offset_left = - gear_right
-			settings_btn.offset_top = top
-			settings_btn.offset_bottom = top
-		var map_left: = sz.x - right - map_w
-		var gear_left: = map_left
-		if settings_btn and current == "play" and settings_btn.visible:
-			gear_left = map_left - 8.0 - gear_w
-		var col_w: = maxf(120.0, gear_left - left - 8.0)
-		if hud:
-			hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
-			hud.anchor_left = 0
-			hud.anchor_right = 0
-			hud.anchor_top = 0
-			hud.anchor_bottom = 0
-			hud.grow_horizontal = Control.GROW_DIRECTION_END
-			hud.grow_vertical = Control.GROW_DIRECTION_END
-			hud.custom_minimum_size.x = minf(292.0, col_w)
-
-			hud.clip_contents = false
-			hud.position = Vector2(left, top)
-			hud.offset_left = left
-			hud.offset_top = top
-			hud.offset_right = left + hud.custom_minimum_size.x
-			hud.offset_bottom = top
-
-
-			var bw: = maxf(48.0, (hud.custom_minimum_size.x - 44.0) / 3.0)
-			for b in [eat_btn, medicine_btn]:
-				if b:
-					b.custom_minimum_size.x = bw
-			if hud.get_child_count() > 0:
-				_shrink_named_buttons(hud, ["Bag", "Eat", "Heal"], bw)
-
-
-			if eat_btn and eat_btn.get_parent():
-				eat_btn.get_parent().visible = bool(more_open)
-			if fund_label:
-				fund_label.visible = bool(more_open)
-			hud.add_theme_stylebox_override("panel", _box(C_PANEL, C_LINE, 8, 8))
-			hud.reset_size()
-			hud.size.x = hud.custom_minimum_size.x
-
-
-
-
-		_portrait_stack_args = [sz, safe, left, top, col_w]
-		if hud and not hud.resized.is_connected(_on_portrait_stack_changed):
-			hud.resized.connect(_on_portrait_stack_changed)
-		if goal_card and not goal_card.resized.is_connected(_on_portrait_stack_changed):
-			goal_card.resized.connect(_on_portrait_stack_changed)
-			goal_card.visibility_changed.connect(_on_portrait_stack_changed)
-		_place_portrait_stack()
-		_size_shop_prompt(metrics.h)
-		if field_tray:
-
-			var tray_w: = map_w
-			var tray_x: = map_left
-			var tray_top: = top + 220.0
-			if minimap:
-				tray_top = float(minimap.offset_top) + map_w + 8.0
-			if roster_panel and roster_panel.visible:
-				tray_top = maxf(tray_top, roster_panel.offset_top + 80.0)
-			field_tray.custom_minimum_size.x = tray_w
-			field_tray.size.x = tray_w
-			field_tray.position = Vector2(tray_x, tray_top)
-			_shrink_named_buttons(field_tray, ["Build stakes", "Radio jobs"], tray_w)
-			field_tray.reset_size()
-		TouchHud.place_weapon_bar(self, sz, safe)
-		TouchHud.apply_layout(self, touch_layout if touch_layout != null else {}, sz, safe)
-		if joystick and current == "play":
-			_layout_joystick(sz, safe)
-		TouchHud.apply_portrait_extras(self, sz, safe)
-		place_top_right()
-	else:
-		if hud:
-			hud.custom_minimum_size.x = 292.0
-			hud.clip_contents = false
-			hud.remove_theme_stylebox_override("panel")
-			for b in [eat_btn, medicine_btn, bag_btn]:
-				if b:
-					b.custom_minimum_size.x = 0
-					b.visible = true
-			if eat_btn and eat_btn.get_parent():
-				eat_btn.get_parent().visible = true
-			if fund_label:
-				fund_label.visible = true
-		if goal_card:
-			goal_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
-			goal_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-			var half := clampf(sz.x*.5-326.0,100.0,190.0)
-			goal_card.offset_left = -half
-			goal_card.offset_right = half
-			goal_card.offset_top = 12
-			goal_card.offset_bottom = 12
-			if hint_label:
-				hint_label.custom_minimum_size.x = half*2.0-24.0
-				hint_label.max_lines_visible = -1
-				hint_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-		if field_tray:
-			field_tray.custom_minimum_size.x = 292.0
-			field_tray.reset_size()
-		if minimap:
-			minimap.fit_for(sz)
-		if more_btn:
-			more_btn.visible = false
-		more_open = false
-		if joystick:
-			_layout_joystick(sz, safe)
-		TouchHud.place_weapon_bar(self, sz, safe)
-		place_top_right()
-		_layout_trackers(sz, safe, 96.0)
-		_portrait_stack_args = []
-		_portrait_stack_below = 0.0
-		_size_shop_prompt(54.0)
-	preload("res://scripts/landscape_layout.gd").fit_hud(self, sz, safe)
-
-
-
-var _portrait_stack_args: Array = []
-var _portrait_stack_below: = 0.0
-var _portrait_stack_placing: = false
-var _portrait_stack_queued: = false
-
-
-func _on_portrait_stack_changed() -> void :
-	if _portrait_stack_placing or _portrait_stack_queued or _portrait_stack_args.is_empty():
-		return
-	_portrait_stack_queued = true
-	call_deferred("_place_portrait_stack")
-
-
-
-
-func _stats_card_bottom(top: float) -> float:
-	if hud == null or not hud.visible:
-		return top
-	var h: = maxf(hud.get_combined_minimum_size().y, hud.size.y)
-	return top + h
-
-
-func _place_portrait_stack() -> void :
-	_portrait_stack_queued = false
-	if _portrait_stack_args.is_empty():
-		return
-	_portrait_stack_placing = true
-	var sz: Vector2 = _portrait_stack_args[0]
-	var safe: Rect2 = _portrait_stack_args[1]
-	var left: float = _portrait_stack_args[2]
-	var top: float = _portrait_stack_args[3]
-	var col_w: float = _portrait_stack_args[4]
-	var hud_bottom: = _stats_card_bottom(top)
-	if goal_card:
-		goal_card.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		goal_card.anchor_left = 0
-		goal_card.anchor_right = 0
-		goal_card.anchor_top = 0
-		goal_card.anchor_bottom = 0
-		goal_card.grow_horizontal = Control.GROW_DIRECTION_END
-		goal_card.grow_vertical = Control.GROW_DIRECTION_END
-		var mid: = sz.y * 0.25
-		var goal_top: = hud_bottom + 6.0
-		goal_card.add_theme_stylebox_override("panel", _box(C_PANEL, C_ACCENT, 6, 6))
-		if goal_card.get_child_count() > 0 and goal_card.get_child(0) is BoxContainer:
-			(goal_card.get_child(0) as BoxContainer).add_theme_constant_override("separation", 2)
-		if hint_label:
-			hint_label.custom_minimum_size.x = maxf(140.0, col_w - 16.0)
-			hint_label.max_lines_visible = 2
-			hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			hint_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		goal_card.offset_left = left
-		goal_card.offset_top = goal_top
-		goal_card.offset_right = left + col_w
-		goal_card.size.x = col_w
-		goal_card.offset_bottom = goal_top
-		goal_card.reset_size()
-
-
-		var gh: = maxf(goal_card.get_combined_minimum_size().y, goal_card.size.y)
-		if goal_top + gh > mid - 2.0 and hint_label:
-			hint_label.max_lines_visible = 1
-			goal_card.reset_size()
-			gh = maxf(goal_card.get_combined_minimum_size().y, goal_card.size.y)
-		goal_card.offset_top = goal_top
-		goal_card.offset_bottom = goal_top
-		if goal_card.visible:
-			hud_bottom = goal_top + gh
-	_portrait_stack_below = hud_bottom + 6.0
-	_layout_trackers(sz, safe, _portrait_stack_below)
-	_portrait_stack_placing = false
-
-
-
-
-func portrait_stack_below() -> float:
-	return _portrait_stack_below if _portrait_stack_below > 0.0 else 96.0
-
-
-func _size_shop_prompt(h: float) -> void :
-	if root == null:
-		return
-	for c in root.get_children():
-		if c.has_method("set_prompt") and c.get("prompt") is Button:
-			var b: Button = c.get("prompt")
-			b.custom_minimum_size = Vector2(162.0, minf(40.0,h))
-
-
-func _layout_trackers(sz: Vector2, safe: Rect2, below: float) -> void :
-	var host: = get_parent()
-	var sd = host.get_node_or_null("StoryDirector") if host else null
-	if sd and sd.has_method("layout_tracker"):
-		sd.layout_tracker(sz, safe, below)
-	if root:
-		for c in root.get_children():
-			if c is MissionUI and c.has_method("layout_tracker"):
-				c.layout_tracker(sz, safe, below)
 
 
 func _sync_popup_gear() -> void :
@@ -3400,20 +2840,11 @@ func _apply_menu_boxes() -> void :
 
 
 func _hide_play_chrome() -> void :
-	if minimap:
-		minimap.visible = false
-	if watch_hud:
-		watch_hud.visible = false
-	if weapon_bar and current != "play":
-		weapon_bar.visible = false
-	if fire_btn and current != "play":
-		fire_btn.visible = false
-	if joystick and current != "play":
-		joystick.visible = false
-	if hud and current != "play":
-		hud.visible = false
-	if field_tray and current != "play":
-		field_tray.visible = false
+	if current == "play":
+		return
+	for c in [minimap, play_hud, joystick]:
+		if c:
+			c.visible = false
 
 
 func _quit_on_menu(_which: String) -> bool:
@@ -3545,7 +2976,9 @@ func _content_safe(sz: Vector2) -> Rect2:
 		return area
 	var sx: = sz.x / win.x
 	var sy: = sz.y / win.y
-	return Rect2(area.position.x * sx, area.position.y * sy, area.size.x * sx, area.size.y * sy)
+	var inner: = Rect2(area.position.x * sx, area.position.y * sy, area.size.x * sx, area.size.y * sy)
+	# In a window the safe area is the whole monitor, which reaches past our edges.
+	return inner.intersection(Rect2(Vector2.ZERO, sz))
 
 
 func _fit_loading(sz: Vector2, safe: Rect2) -> void :
@@ -3693,72 +3126,47 @@ func layout_play() -> void :
 	if vp.x <= 0.0:
 		vp = Vector2(1280, 720)
 	var safe: = _content_safe(vp)
-	TouchHud.apply_safe_area(self, vp, safe)
 	_fit_loading(vp, safe)
 	_fit_settings_panel(vp, safe)
 	_fit_shop_mission(vp, safe)
 	place_top_right()
-	_layout_hud_chrome(vp, safe)
-	_PortraitFit.apply(self, vp)
-	if current != "play":
+	_place_joystick(vp, safe)
+	if current == "play":
+		play_hud.place(vp, safe)
+	else:
 		_hide_play_chrome()
+	_PortraitFit.apply(self, vp)
 
 
-func layout_for_test(view_size: Vector2, safe: Rect2) -> void :
-	if root:
-		root.custom_minimum_size = view_size
-		root.size = view_size
-	_menu_layout_size = view_size
-	_menu_layout_safe = safe
-	TouchHud.apply_safe_area(self, view_size, safe)
-	place_top_right()
-	_layout_hud_chrome(view_size, safe)
-	_layout_input_choice(view_size, safe)
-	_layout_online_confirm(view_size, safe)
+# The whole lower corner on the stick's side answers to the thumb.
+func _place_joystick(sz: Vector2, safe: Rect2) -> void :
+	var m: Dictionary = SafeAreaLayout.margins(sz, safe)
+	var reach: = 0.42 if sz.y > sz.x else 0.45
+	var right: = joystick.right_side
+	joystick.anchor_left = 1.0 - reach if right else 0.0
+	joystick.anchor_right = 1.0 if right else reach
+	joystick.anchor_top = 0.83 if sz.y > sz.x else 0.25
+	joystick.anchor_bottom = 1.0
+	joystick.offset_left = 0.0 if right else maxf(Joystick.EDGE_MARGIN, m.left)
+	joystick.offset_right = - maxf(Joystick.EDGE_MARGIN, m.right) if right else 0.0
+	joystick.offset_top = 0.0
+	joystick.offset_bottom = - maxf(Joystick.EDGE_MARGIN, m.bottom)
+	joystick.queue_redraw()
 
 
 func set_interact_prompt(text: String) -> void :
-	TouchHud.set_interact(self, text)
-
-
-func set_attack_icon(weapon: String, gun_name: String = "") -> void :
-	TouchHud.set_weapon_icon(self, weapon, gun_name)
+	play_hud.set_prompt(text)
 
 
 func set_outlook(data: Dictionary) -> void :
-	if outlook_panel == null:
-		return
-	var show: = bool(data.get("visible", false))
-	outlook_panel.visible = show and current == "play"
-	if outlook_label and show:
-		var lines: Array = []
+	var lines: Array = []
+	if bool(data.get("visible", false)):
 		if str(data.get("forecast", "")) != "":
 			lines.append("Tonight: %s" % data.forecast)
-		if str(data.get("fuel_text", "")) != "":
-			lines.append(str(data.fuel_text))
-		if str(data.get("refuel_hint", "")) != "":
-			lines.append(str(data.refuel_hint))
-		outlook_label.text = "\n".join(lines)
-
-
-func _sync_touch_visibility(which: String, touch: bool) -> void :
-	var on: = which == "play" and touch
-	for key in ["chat_btn", "craft_btn", "ping_btn", "stakes_btn", "jump_btn", "crouch_btn", "emote_btn", "sprint_btn"]:
-		var b = get(key)
-		if b:
-			b.visible = on
-	if interact_btn and not on:
-		interact_btn.visible = false
-	if emote_wheel and not on:
-		emote_wheel.visible = false
-	if more_btn and not on:
-		more_btn.visible = false
-	var sz: = _menu_layout_size
-	var safe: = _menu_layout_safe
-	if sz.x > 1.0:
-		if safe.size.x <= 1.0:
-			safe = Rect2(Vector2.ZERO, sz)
-		TouchHud.apply_portrait_extras(self, sz, safe)
+		for key in ["fuel_text", "refuel_hint"]:
+			if str(data.get(key, "")) != "":
+				lines.append(str(data[key]))
+	play_hud.set_notice("dusk", "\n".join(lines), PlayHud.WARN)
 
 
 func toggle_emote_wheel() -> void :

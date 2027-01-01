@@ -13,6 +13,7 @@ const MIN_DIST: = 2.0
 const MIN_H: = 0.6
 const FLOOR_PROBE: = 60.0
 const PIVOT_HEIGHT: = 1.6
+const SWINGS: Array[Vector2] = [Vector2(0.45, 0), Vector2(-0.45, 0), Vector2(0.9, 0), Vector2(-0.9, 0), Vector2(1.35, 0), Vector2(-1.35, 0), Vector2(0, 0.4), Vector2(0, 0.8)]
 
 
 static func exclude_actor(node: Node) -> Array[RID]:
@@ -59,6 +60,16 @@ static func clamp_pos(space: PhysicsDirectSpaceState3D, want: Vector3, look: Vec
 		pos = _floor_fallback(pos, look)
 
 	if pos.distance_to(origin) < MIN_DIST:
+		# Swing around the obstacle before giving up and looking straight down.
+		var arm := want - origin
+		var side := arm.cross(Vector3.UP).normalized()
+		for turn in SWINGS:
+			var swung := arm.rotated(Vector3.UP, turn.x)
+			swung = swung.rotated(side.rotated(Vector3.UP, turn.x), turn.y)
+			var clear := clear_arm(space, origin, origin + swung, exclude)
+			var waist := PhysicsRayQueryParameters3D.create(clear, origin + Vector3.DOWN * 0.7, MASK, exclude)
+			if clear.distance_to(origin) >= MIN_DIST and space.intersect_ray(waist).is_empty():
+				return _water(clear, look)
 		var high := origin + Vector3.UP * 3.5
 		var overhead := clear_arm(space, origin, high, exclude)
 		if overhead.distance_to(origin) > pos.distance_to(origin):

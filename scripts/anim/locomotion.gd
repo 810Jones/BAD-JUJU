@@ -13,11 +13,13 @@ enum State{STAND, CROUCH, AIR, SWIM, TREAD, DROWN, DOWNED, DEAD, EMOTE}
 const CROUCH_MULT: = 0.5
 const SPRINT_MULT: = 1.55
 const DOWNED_MULT: = 0.15
+const DRAG_MULT: = 0.35
 const SPRINT_DRAIN: = 1.0 / 6.0
 const SPRINT_REGEN: = 1.0 / 4.0
 const SPRINT_MIN: = 0.2
 const JUMP_V: = 4.2
 const GRAVITY: = 12.0
+const AIR_TIME: = 2.0 * JUMP_V / GRAVITY
 const WADE_DEPTH: = 0.45
 const SWIM_DEPTH: = EnvWater.SWIM_DEPTH
 const UNDER_DEPTH: = EnvWater.SINK_DEPTH
@@ -98,6 +100,8 @@ func speed_factor() -> float:
 	if in_deep_water():
 		return 1.0
 	var m: = 1.0
+	if dragging:
+		return DRAG_MULT
 	if crouch:
 		m *= CROUCH_MULT
 	elif sprinting:
@@ -172,7 +176,6 @@ func state() -> int:
 
 func body_offset() -> float:
 	if in_deep_water():
-		return -1.25 - (0.3 if drowning() else 0.0)
-	if water_depth > 0.05:
-		return - minf(water_depth, SWIM_DEPTH) * 0.6
+		return minf(water_depth, UNDER_DEPTH) - SWIM_DEPTH - (0.3 if drowning() else 0.0)
+	# The player already stands on the submerged ground. Keep feet there.
 	return air_y

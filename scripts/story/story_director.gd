@@ -388,27 +388,12 @@ func _build_ui() -> void :
 	add_child(_layer)
 	_voice = AudioStreamPlayer.new()
 	add_child(_voice)
+	# Holds the objective's words. The play screen draws them, so the label itself never shows.
+	var held: = Control.new()
+	held.visible = false
+	_layer.add_child(held)
 	_tracker = Label.new()
-	_tracker.add_theme_font_size_override("font_size", 24)
-	_tracker.add_theme_color_override("font_outline_color", Color.BLACK)
-	_tracker.add_theme_constant_override("outline_size", 6)
-	_tracker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tracker.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_tracker.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_tracker.offset_left = -200
-	_tracker.offset_right = 200
-	_tracker.offset_top = 96
-	_tracker.offset_bottom = 96
-	_tracker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(_tracker)
-	var game_ui = main.get("ui") if main else null
-	if game_ui:
-		var sz: Vector2 = game_ui._menu_layout_size
-		if sz.x > 1.0:
-			var safe: Rect2 = game_ui._menu_layout_safe if game_ui._menu_layout_safe.size.x > 1.0 else Rect2(Vector2.ZERO, sz)
-
-			var below: float = game_ui.portrait_stack_below() if game_ui.has_method("portrait_stack_below") else 96.0
-			layout_tracker(sz, safe, below)
+	held.add_child(_tracker)
 	_sub_panel = PanelContainer.new()
 	_sub_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_sub_panel.offset_left = -360
@@ -445,22 +430,9 @@ func _build_ui() -> void :
 			dv.add_child(b)
 		_layer.add_child(_debug_panel)
 
-		if game_ui and game_ui._menu_layout_size.x > 1.0:
-			var lsz: Vector2 = game_ui._menu_layout_size
-			preload("res://scripts/landscape_layout.gd").fit_hud(game_ui, lsz, game_ui._menu_layout_safe if game_ui._menu_layout_safe.size.x > 1.0 else Rect2(Vector2.ZERO, lsz))
 
-func layout_tracker(sz: Vector2, safe: Rect2, below: float) -> void :
-	if _tracker == null:
-		return
-	var portrait: = sz.y > sz.x or sz.x < 500.0
-	_tracker.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	_tracker.add_theme_font_size_override("font_size",14)
-	_tracker.add_theme_constant_override("outline_size",4)
-	_tracker.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	_tracker.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_tracker.grow_horizontal=Control.GROW_DIRECTION_END
-	_tracker.position=Vector2(safe.position.x+14,maxf(below+5,safe.position.y+200))
-	_tracker.size=Vector2(minf(320,sz.x-32),44)
+func objective_text() -> String:
+	return _tracker.text if _tracker and _tracker.visible and _active() else ""
 
 
 func _fit_story_card(sz: Vector2) -> void :
